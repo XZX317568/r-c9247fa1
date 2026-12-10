@@ -30,4 +30,5 @@ npm run build
 - `src/game.ts`：对局原型状态机
 - `src/main.ts`：Three.js 场景、UI 与交互
 - `src/game.test.ts`：对局规则测试
+- `src/gameData.ts`：从已导出 Unreal 资源得到的酒杯/技能资产索引；效果数值仍标为临时占位
 - `.github/workflows/build-ios.yml`：macOS GitHub Actions 云构建流程

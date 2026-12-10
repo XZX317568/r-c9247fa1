@@ -1,5 +1,7 @@
+import { extractedDrinks } from './gameData';
+
 export type Phase = 'intro' | 'coin' | 'choose' | 'reveal' | 'result' | 'gameOver';
-export type Drink = { id: number; name: string; alcohol: number; trick?: 'safe' | 'strong' | 'reverse' };
+export type Drink = { id: number; name: string; alcohol: number; trick?: 'safe' | 'strong' | 'reverse'; sourceAsset: string };
 export type GameState = {
   phase: Phase;
   playerAlcohol: number;
@@ -14,13 +16,15 @@ export type GameState = {
   winner: 'player' | 'goddess' | null;
 };
 
-const makeGlasses = (): Drink[] => [
-  { id: 0, name: '琥珀烈酒', alcohol: 2, trick: 'strong' },
-  { id: 1, name: '夜色气泡', alcohol: 1 },
-  { id: 2, name: '女神特调', alcohol: 3, trick: 'reverse' },
-  { id: 3, name: '清醒之水', alcohol: 0, trick: 'safe' },
-  { id: 4, name: '樱桃利口酒', alcohol: 1 },
-];
+// Five real extracted drink asset identifiers are used for the current table preview.
+// Their effects are intentionally provisional until cooked properties are decoded.
+const makeGlasses = (): Drink[] => extractedDrinks.slice(0, 5).map((source, id) => ({
+  id,
+  name: source.displayName,
+  alcohol: source.alcohol,
+  trick: source.trick,
+  sourceAsset: source.sourceAsset,
+}));
 
 export function newGame(): GameState {
   return {
