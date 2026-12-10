@@ -1,0 +1,56 @@
+# See https://docs.github.com/actions/security-guides/automatic-token-authentication
+name: Build unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'src/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.ts'
+      - '.github/workflows/build-ios.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install and test web app
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Create Capacitor iOS project
+        run: |
+          npx cap add ios
+          npx cap sync ios
+      - name: Build unsigned iOS archive
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj \
+            -scheme App -configuration Release -sdk iphoneos \
+            -archivePath "$RUNNER_TEMP/Pukey.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO archive
+      - name: Package IPA
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$RUNNER_TEMP/Pukey.xcarchive/Products/Applications/App.app" "$RUNNER_TEMP/ipa/Payload/App.app"
+          ditto -c -k --sequesterRsrc --keepParent "$RUNNER_TEMP/ipa/Payload" "$RUNNER_TEMP/PukeyGoddess-unsigned.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PukeyGoddess-unsigned-IPA
+          path: ${{ runner.temp }}/PukeyGoddess-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
