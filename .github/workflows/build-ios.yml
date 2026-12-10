@@ -39,7 +39,7 @@ jobs:
           npx cap sync ios
       - name: Build unsigned iOS archive
         run: |
-          xcodebuild -project ios/App/App.xcodeproj \
+          xcodebuild -workspace ios/App/App.xcworkspace \
             -scheme App -configuration Release -sdk iphoneos \
             -archivePath "$RUNNER_TEMP/Pukey.xcarchive" \
             CODE_SIGNING_ALLOWED=NO archive
