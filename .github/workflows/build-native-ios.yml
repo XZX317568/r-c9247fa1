@@ -174,6 +174,31 @@ jobs:
           echo "--- test exit captured; xcresult contents ---"
           ls -la "$RESULT_BUNDLE" 2>/dev/null || echo "no xcresult bundle produced"
 
+      - name: Dump xcresult schema diagnostics
+        if: always()
+        env:
+          DEVICE_SLUG: ${{ matrix.device_slug }}
+        run: |
+          RESULT_BUNDLE="$RUNNER_TEMP/Screenshots-${DEVICE_SLUG}.xcresult"
+          DIAG="$RUNNER_TEMP/diag-${DEVICE_SLUG}"
+          mkdir -p "$DIAG"
+          if [ -d "$RESULT_BUNDLE" ]; then
+            echo "--- xcresulttool version/help ---" > "$DIAG/version.txt" 2>&1
+            xcrun xcresulttool version >> "$DIAG/version.txt" 2>&1 || true
+            xcrun xcresulttool --help >> "$DIAG/version.txt" 2>&1 || true
+            echo "--- legacy json head ---" > "$DIAG/legacy-head.txt"
+            xcrun xcresulttool get --legacy --path "$RESULT_BUNDLE" --format json 2>/dev/null | head -c 20000 >> "$DIAG/legacy-head.txt" || echo "legacy get failed" >> "$DIAG/legacy-head.txt"
+            echo "--- new api: test-results ---" > "$DIAG/test-results.txt"
+            xcrun xcresulttool get test-results tests --path "$RESULT_BUNDLE" >> "$DIAG/test-results.txt" 2>&1 | head -c 20000 || true
+            echo "--- new api: activities ---" > "$DIAG/activities.txt"
+            xcrun xcresulttool get test-results activities --path "$RESULT_BUNDLE" >> "$DIAG/activities.txt" 2>&1 | head -c 30000 || true
+            echo "--- new api: attachments ---" > "$DIAG/attachments.txt"
+            xcrun xcresulttool get test-results attachments --path "$RESULT_BUNDLE" >> "$DIAG/attachments.txt" 2>&1 | head -c 20000 || true
+            echo "--- raw plist keys ---" > "$DIAG/plist-keys.txt"
+            plutil -p "$RESULT_BUNDLE/Info.plist" >> "$DIAG/plist-keys.txt" 2>&1 || true
+          fi
+          ls -la "$DIAG" || true
+
       - name: Extract screenshot PNGs from xcresult
         env:
           DEVICE_SLUG: ${{ matrix.device_slug }}
@@ -181,6 +206,7 @@ jobs:
           RESULT_BUNDLE="$RUNNER_TEMP/Screenshots-${DEVICE_SLUG}.xcresult"
           OUT_DIR="$RUNNER_TEMP/screenshots-${DEVICE_SLUG}"
           mkdir -p "$OUT_DIR"
+          export EXTRACT_DIAG_DIR="$RUNNER_TEMP/diag-${DEVICE_SLUG}"
           if [ -d "$RESULT_BUNDLE" ]; then
             python3 Scripts/extract-xcresult-screenshots.py "$RESULT_BUNDLE" "$OUT_DIR" \
               2>&1 | tee "$RUNNER_TEMP/extract-${DEVICE_SLUG}.log" || true
@@ -196,6 +222,14 @@ jobs:
           path: ${{ runner.temp }}/screenshots-${{ matrix.device_slug }}
           if-no-files-found: warn
           retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ matrix.device_slug }}-diag
+          path: ${{ runner.temp }}/diag-${{ matrix.device_slug }}
+          if-no-files-found: ignore
+          retention-days: 7
 
       - uses: actions/upload-artifact@v4
         if: always()
