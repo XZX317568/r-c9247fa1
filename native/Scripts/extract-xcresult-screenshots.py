@@ -112,26 +112,48 @@ def main():
         with open(os.path.join(diag_dir, "root-unwrapped.json"), "w") as f:
             json.dump(unwrap(root), f, indent=1)
 
+    # 递归引用追踪：xcresult 的 legacy JSON 是多级引用结构——
+    #   根 ActionTestPlanRunSummaries(testsRef)
+    #     -> ActionTestMetadata(summaryRef)
+    #       -> ActionTestSummary(activitySummaries -> attachments -> payloadRef)
+    # 因此对每棵树收集 payloadRef 的同时，收集所有 Reference id 并
+    # 继续 fetch 未访问过的对象，直到没有新引用为止（带深度上限）。
     root_unwrapped = unwrap(root)
-    tests_ref_ids = []
-    find_refs(root_unwrapped, "TestPlanRunSummaries", tests_ref_ids)
-    print(f"[diag] testsRef ids found: {len(tests_ref_ids)}")
-
-    # 第二层：每个 testsRef 取回完整 test summaries，扫附件
     found = []
-    for rid in tests_ref_ids:
+    collect_payload_refs(root_unwrapped, found)
+
+    queue = []
+    all_refs = []
+    find_refs(root_unwrapped, "", all_refs)  # 所有 Reference
+    queue.extend(all_refs)
+    visited = set()
+    depth_guard = 0
+
+    while queue and depth_guard < 40:
+        rid = queue.pop(0)
+        if rid in visited:
+            continue
+        visited.add(rid)
+        depth_guard += 1
         tree = get_legacy_json(xcresult, rid)
         if tree is None:
             continue
         tree_unwrapped = unwrap(tree)
         if diag_dir:
-            with open(os.path.join(diag_dir, f"testsref-{rid[:16]}.json"), "w") as f:
+            safe_id = "".join(c if c.isalnum() else "_" for c in rid[:20])
+            with open(os.path.join(diag_dir, f"obj-{safe_id}.json"), "w") as f:
                 json.dump(tree_unwrapped, f, indent=1)
+        before = len(found)
         collect_payload_refs(tree_unwrapped, found)
+        if len(found) > before:
+            print(f"[diag] obj {rid[:24]}... yielded {len(found)-before} payloadRef(s)")
+        new_refs = []
+        find_refs(tree_unwrapped, "", new_refs)
+        for r in new_refs:
+            if r not in visited:
+                queue.append(r)
 
-    # 兜底：根对象本身也扫一遍（某些 Xcode 版本附件可能在浅层）
-    collect_payload_refs(root_unwrapped, found)
-    print(f"[diag] payloadRef attachments found: {len(found)}")
+    print(f"[diag] objects fetched: {len(visited)}, payloadRef attachments found: {len(found)}")
 
     # 去重
     seen = set()
