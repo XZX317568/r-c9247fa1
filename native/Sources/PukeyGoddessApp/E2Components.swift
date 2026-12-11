@@ -160,15 +160,16 @@ struct E2GlassCard: View {
                 .fill(isStaged || isPlayerPicked ? Color.orange.opacity(0.18) : E2Theme.cardFill)
                 .overlay(
                     RoundedRectangle(cornerRadius: 12)
-                        .stroke(
-                            isStaged || isPlayerPicked ? Color.orange
-                                : isTargetable ? Color.teal.opacity(0.7)
-                                : E2Theme.cardStroke,
-                            lineWidth: isStaged || isPlayerPicked ? 2 : 1
-                        )
+                        .stroke(glassStrokeColor, lineWidth: isStaged || isPlayerPicked ? 2 : 1)
                 )
         )
         .opacity(glass.consumed ? 0.35 : 1)
+    }
+
+    private var glassStrokeColor: Color {
+        if isStaged || isPlayerPicked { return Color.orange }
+        if isTargetable { return Color.teal.opacity(0.7) }
+        return E2Theme.cardStroke
     }
 }
 
@@ -259,20 +260,26 @@ struct E2HandCardView: View {
         .frame(width: 148, height: 128, alignment: .topLeading)
         .background(
             RoundedRectangle(cornerRadius: 11)
-                .fill(isDiscardSelected ? Color.red.opacity(0.25)
-                      : error == nil && !card.faceDown ? Color(red: 0.16, green: 0.09, blue: 0.12) : Color.white.opacity(0.04))
+                .fill(cardFillColor)
                 .overlay(
                     RoundedRectangle(cornerRadius: 11)
-                        .stroke(
-                            isDiscardSelected ? Color.red
-                                : error == nil && !card.faceDown
-                                ? (isPassive ? Color.pink.opacity(0.4) : Color.orange.opacity(0.5))
-                                : Color.white.opacity(0.1),
-                            lineWidth: isDiscardSelected ? 2 : 1.2
-                        )
+                        .stroke(cardStrokeColor, lineWidth: isDiscardSelected ? 2 : 1.2)
                 )
         )
         .opacity(error != nil || card.faceDown ? 0.55 : 1)
+    }
+
+    /// 填充色（拆出的计算属性：嵌套三目在 ViewBuilder 闭包里会让类型检查器超时）
+    private var cardFillColor: Color {
+        if isDiscardSelected { return Color.red.opacity(0.25) }
+        if error == nil && !card.faceDown { return Color(red: 0.16, green: 0.09, blue: 0.12) }
+        return Color.white.opacity(0.04)
+    }
+
+    private var cardStrokeColor: Color {
+        if isDiscardSelected { return Color.red }
+        if error != nil || card.faceDown { return Color.white.opacity(0.1) }
+        return isPassive ? Color.pink.opacity(0.4) : Color.orange.opacity(0.5)
     }
 }
 
