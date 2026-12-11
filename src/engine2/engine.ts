@@ -72,14 +72,6 @@ export function computeBartenderLimit(levelIndex: number, roundIndex: number, di
   return difficulty === 'hard' ? Math.round(base * hardFamAlcoholMultiplier) : base;
 }
 
-/** spec §7: 重掷费用（数据已证实；A1 L1 免费，L5 round11+ 覆写 60） */
-export function rerollCost(state: EngineState, asm: Assumptions = ASSUMPTIONS): number {
-  const level = levels[state.levelIndex] ?? levels[0];
-  const round = level.rounds[Math.min(state.roundIndex, level.rounds.length - 1)];
-  if (round && round.rerollCostBaseOverride > 0) return round.rerollCostBaseOverride;
-  return level.rerollCostBase ?? asm.a1_level1RerollCost;
-}
-
 /** spec §4 (A9): rank 由醉意阈值判定。呕吐之舌为 OffsetFromAlcoholMax（数据已证实） */
 export function skillRank(
   skillAsset: string,
@@ -198,7 +190,7 @@ export function compileModifiers(rules: string[], magnitudeScale = 1): RoundModi
   return mods;
 }
 
-// ---------- spec §3: 6 杯制桌面 ----------
+// ---------- spec §3/§2.5: 3 杯制桌面 + 有序回收牌堆 ----------
 
 /** 候选池（spec §3：已解锁酒 + 规则混入；末日决战/殊死一搏改写） */
 export function candidatePool(unlockedDrinks: string[], mods: RoundModifiers): DrinkDef[] {
@@ -232,8 +224,8 @@ export function applyTransformRules(drink: DrinkDef, unlockedDrinks: string[], r
   return drink;
 }
 
-function makeGlass(drink: DrinkDef, id: number, random: RandomFn): Glass {
-  const skillEntry = drink.additionalSkills.length > 0 ? pickWeighted(drink.additionalSkills, random) : null;
+function makeGlass(drink: DrinkDef, id: number): Glass {
+  // spec §2.6（字节码裁决）：普通 AdditionalSkills 抽卡改为喝酒时被动抽取，上桌不再预抽。
   return {
     id,
     drinkAsset: drink.asset,
@@ -241,89 +233,123 @@ function makeGlass(drink: DrinkDef, id: number, random: RandomFn): Glass {
     baseAlcohol: drink.alcohol,
     revealed: false,
     consumed: false,
-    attachedSkill: skillEntry?.skill ?? null,
     specialSkill: drink.additionalSpecialSkill,
   };
 }
 
-/**
- * spec §3 (A7): 模板加权发杯 —— 开局按模板发满 6 杯。
- * 强/弱以 weakAlcoholThreshold 分界；特殊酒以基础概率混入（炼狱七宗罪 ×2）。
- */
-export function dealTable(
-  unlockedDrinks: string[],
-  mods: RoundModifiers,
+/** 按 DrinkDeckPatterns（3 杯一批强弱配比，数据已证实）抽一杯候选酒 */
+function drawBatchDrink(
+  pool: DrinkDef[],
+  pattern: { strongCount: number; weakCount: number },
+  slotInBatch: number,
   random: RandomFn,
-  asm: Assumptions = ASSUMPTIONS,
-): Glass[] {
-  const template = pickWeighted(asm.a7_deckTemplates, random);
-  const pool = candidatePool(unlockedDrinks, mods);
+  asm: Assumptions,
+): DrinkDef {
   const weakPool = pool.filter((d) => d.alcohol <= asm.weakAlcoholThreshold);
   const strongPool = pool.filter((d) => d.alcohol > asm.weakAlcoholThreshold);
+  const wantStrong = slotInBatch < pattern.strongCount;
+  const list = wantStrong ? strongPool : weakPool;
   const fallback = pool[0] ?? drinks[0];
-
-  // 特殊酒（bIsSpecial，需已解锁）作为额外候选注入强池 —— spec §3 特殊酒字段
-  const unlockedSpecials = unlockedDrinks
-    .map((a) => drinkByAsset.get(a))
-    .filter((d): d is DrinkDef => d !== undefined && d.isSpecial && !d.drawOnlyByTransform);
-  const specialBaseChance = 0.25 * mods.specialDrinkRateMultiplier; // 实现补充假设：基础 25%，炼狱七宗罪 ×2
-
-  const pickFrom = (list: DrinkDef[]): DrinkDef => {
-    if (unlockedSpecials.length > 0 && clampRoll(random) < specialBaseChance) {
-      return pickRandom(unlockedSpecials, random);
-    }
-    if (list.length > 0) return pickRandom(list, random);
-    return fallback;
-  };
-
-  const chosen: DrinkDef[] = [];
-  for (let i = 0; i < template.strongCount; i += 1) chosen.push(applyTransformRules(pickFrom(strongPool), unlockedDrinks, random));
-  for (let i = 0; i < template.weakCount; i += 1) chosen.push(applyTransformRules(pickFrom(weakPool), unlockedDrinks, random));
-  while (chosen.length < 6) chosen.push(applyTransformRules(pickFrom(pool), unlockedDrinks, random));
-
-  shuffleInPlace(chosen, random);
-  return chosen.slice(0, 6).map((drink, id) => makeGlass(drink, id, random));
+  return list.length > 0 ? pickRandom(list, random) : pickRandom(pool.length ? pool : [fallback], random);
 }
 
 /**
- * spec §3 (A7): 每轮喝完的杯子位置按 DrinkDeckPatterns 补 3 杯一批。
+ * spec §2.5（字节码裁决）：构建有序牌堆。
+ * ShuffleDrinkDeck(5) + TakeDrinkFromDeck 语义：牌堆为有序候选，补杯从堆顶取。
+ * DrinkDeckPatterns 是 3 杯一批的强弱配比（A7 方向证实）；牌堆规模为实现补充假设（asm.deckBatchCount）。
  */
-export function refillGlasses(
-  glasses: Glass[],
+export function buildDeck(
   unlockedDrinks: string[],
   mods: RoundModifiers,
   random: RandomFn,
   asm: Assumptions = ASSUMPTIONS,
-): Glass[] {
-  const emptyCount = glasses.filter((g) => g.consumed).length;
-  if (emptyCount === 0) return glasses;
-  const result = glasses.map((g) => ({ ...g }));
-  let remaining = emptyCount;
-  while (remaining > 0) {
-    const batch = Math.min(asm.a7_refillBatchSize, remaining);
-    // 只有凑满一批 3 杯时才按 pattern 配比；不足一批时按比例取整
+): string[] {
+  const pool = candidatePool(unlockedDrinks, mods);
+  const deck: string[] = [];
+  for (let batch = 0; batch < asm.deckBatchCount; batch += 1) {
     const pattern = pickWeighted(drinkDeckPatterns, random);
-    const scale = batch / asm.a7_refillBatchSize;
-    const strongCount = Math.round(pattern.strongCount * scale);
-    const weakCount = batch - strongCount;
-    const pool = candidatePool(unlockedDrinks, mods);
-    const weakPool = pool.filter((d) => d.alcohol <= asm.weakAlcoholThreshold);
-    const strongPool = pool.filter((d) => d.alcohol > asm.weakAlcoholThreshold);
-    const fallback = pool[0] ?? drinks[0];
-    const composition: DrinkDef[] = [];
-    for (let i = 0; i < strongCount; i += 1) composition.push(pickRandom(strongPool.length ? strongPool : pool, random));
-    for (let i = 0; i < weakCount; i += 1) composition.push(pickRandom(weakPool.length ? weakPool : pool, random));
-    for (const drink of composition) {
-      const slot = result.findIndex((g) => g.consumed);
-      if (slot < 0) break;
-      const transformed = applyTransformRules(drink, unlockedDrinks, random) ?? fallback;
-      const glass = makeGlass(transformed, slot, random);
-      result[slot] = glass;
-      remaining -= 1;
+    for (let slot = 0; slot < 3; slot += 1) {
+      deck.push(drawBatchDrink(pool, pattern, slot, random, asm).asset);
     }
-    if (composition.length === 0) break;
   }
-  return result;
+  // spec §2.5 ShuffleDrinkDeck(5)：洗牌
+  return shuffleInPlace(deck, random);
+}
+
+/** spec §2.5 AddDrinkToDeckRandom：喝掉/换下的酒随机插回牌堆（不是丢弃） */
+export function addDrinkToDeckRandom(deck: string[], drinkAsset: string, random: RandomFn): string[] {
+  const pos = Math.floor(clampRoll(random) * (deck.length + 1));
+  const next = [...deck];
+  next.splice(pos, 0, drinkAsset);
+  return next;
+}
+
+/**
+ * 从牌堆顶取一杯；空了则重新构建（实现补充假设：牌堆循环使用，原作 native 行为未知）。
+ * 返回 [drinkAsset, newDeck]。
+ */
+export function takeDrinkFromDeck(
+  deck: string[],
+  unlockedDrinks: string[],
+  mods: RoundModifiers,
+  random: RandomFn,
+  asm: Assumptions = ASSUMPTIONS,
+): [string, string[]] {
+  if (deck.length === 0) {
+    const rebuilt = buildDeck(unlockedDrinks, mods, random, asm);
+    return [rebuilt[0], rebuilt.slice(1)];
+  }
+  return [deck[0], deck.slice(1)];
+}
+
+/** 上桌：转换规则在 serve 时应用（spec §3 上桌/饮用时变身） */
+function serveGlass(drinkAsset: string, id: number, unlockedDrinks: string[], random: RandomFn): Glass {
+  const base = drinkByAsset.get(drinkAsset) ?? drinks[0];
+  const transformed = applyTransformRules(base, unlockedDrinks, random);
+  return makeGlass(transformed, id);
+}
+
+/**
+ * spec §2.2/§2.5（字节码裁决，A7 部分证实）：桌面 3 杯制。
+ * 开局固定 Drink Options[0..2] 三杯上桌——推翻旧版 6 杯发满；模板「3强3弱」等 6 杯构成无消费点，不再使用。
+ */
+export function dealTable(
+  deck: string[],
+  unlockedDrinks: string[],
+  mods: RoundModifiers,
+  random: RandomFn,
+  asm: Assumptions = ASSUMPTIONS,
+): { glasses: Glass[]; deck: string[] } {
+  let rest = deck;
+  const glasses: Glass[] = [];
+  for (let i = 0; i < 3; i += 1) {
+    const [asset, nextDeck] = takeDrinkFromDeck(rest, unlockedDrinks, mods, random, asm);
+    rest = nextDeck;
+    glasses.push(serveGlass(asset, i, unlockedDrinks, random));
+  }
+  return { glasses, deck: rest };
+}
+
+/**
+ * spec §2.5（字节码裁决）：每轮结算后补满 3 杯一批——空位从牌堆顶补。
+ */
+export function refillGlasses(
+  glasses: Glass[],
+  deck: string[],
+  unlockedDrinks: string[],
+  mods: RoundModifiers,
+  random: RandomFn,
+  asm: Assumptions = ASSUMPTIONS,
+): { glasses: Glass[]; deck: string[] } {
+  const result = glasses.map((g) => ({ ...g }));
+  let rest = deck;
+  for (let slot = 0; slot < result.length; slot += 1) {
+    if (!result[slot].consumed) continue;
+    const [asset, nextDeck] = takeDrinkFromDeck(rest, unlockedDrinks, mods, random, asm);
+    rest = nextDeck;
+    result[slot] = serveGlass(asset, slot, unlockedDrinks, random);
+  }
+  return { glasses: result, deck: rest };
 }
 
 // spec §3: 阿斯塔龙舌兰度数 = 梵当前醉意（bAlcoholFollowsBartender 数据已证实）
@@ -335,6 +361,12 @@ function followsBartenderAlcohol(glass: Glass, bartenderAlcohol: number): number
 
 // ---------- spec §2: 战斗初始化与回合循环 ----------
 
+/** spec §2.1（A6 证伪）：掷骰子 1-6，≥4 玩家先手。仅战斗开始掷一次，整场不变。
+ *  注：GA_SkillEffect_FixCoinFlipResult 技能资产在语义目录中不存在（全目录 grep 无命中），不实现强制 6。 */
+export function rollDice(random: RandomFn): number {
+  return 1 + Math.floor(clampRoll(random) * 6);
+}
+
 export function newBattle(
   levelIndex = 0,
   roundIndex = 0,
@@ -342,28 +374,37 @@ export function newBattle(
   random: RandomFn = Math.random,
   asm: Assumptions = ASSUMPTIONS,
 ): EngineState {
-  const state: EngineState = {
+  // spec §2.1：骰子决定先手，全场一次
+  const diceRoll = rollDice(random);
+  const roundStarter: 'player' | 'bartender' = diceRoll >= 4 ? 'player' : 'bartender';
+  const mods = emptyModifiers();
+  const unlockedDrinks = [...initialUnlockedDrinks];
+  // spec §2.5：ShuffleDrinkDeck(5) 建堆 + 开局上 3 杯（1stCheers 循环 3 次 TakeDrinkFromDeck）
+  let deck = buildDeck(unlockedDrinks, mods, random, asm);
+  const dealt = dealTable(deck, unlockedDrinks, mods, random, asm);
+  deck = dealt.deck;
+  return {
     phase: 'playDrinkToBoard',
     difficulty,
     levelIndex,
     roundIndex,
     turnCount: 1,
-    playerAlcohol: 0,
+    playerAlcohol: 0, // spec §2.9：玩家醉意每场清零
     bartenderAlcohol: 0,
     playerLimitBase: initialAlcoholMax,
     bartenderLimit: computeBartenderLimit(levelIndex, roundIndex, difficulty),
     coins: 0,
-    glasses: [],
+    glasses: dealt.glasses,
     playerGlassIds: [],
     bartenderGlassIds: [],
-    unlockedDrinks: [...initialUnlockedDrinks],
+    unlockedDrinks,
     hand: asm.initialHand.map((asset) => ({ asset, remainingTurns: null, faceDown: false })),
     skillRankUps: {},
     ownedSouls: [],
     keyItems: [],
     levelWinCount: 0,
     tpTrack: 0,
-    modifiers: emptyModifiers(),
+    modifiers: mods,
     proposedRules: [],
     proposedChangeCost: 0,
     pendingTrick: {
@@ -377,25 +418,60 @@ export function newBattle(
     },
     nextRoundBuffs: emptyNextRoundBuffs(),
     soulOffers: [],
-    roundStarter: 'player',
+    diceRoll,
+    roundStarter,
+    isFirstCheer: true,
+    waitingOn: null,
+    drinkDeck: deck,
+    rerollCount: 0,
+    famRuleChangeCount: 0,
+    tpCardOptions: [],
+    discardReturnPhase: null,
+    lastBattleLost: false,
     winner: null,
     unlockedEndings: [],
     messages: [],
-    log: [],
-  };
-  return {
-    ...state,
-    glasses: dealTable(state.unlockedDrinks, state.modifiers, random, asm),
+    log: [`ダイスの目：${diceRoll}（${roundStarter === 'player' ? '玩家' : '梵'}先手）`],
   };
 }
 
-/** spec §2.1 + §7: 重掷（费用数据已证实；双倍/三倍硬币消耗也翻倍） */
+/** spec §2.2/§7：重掷费用 = base × (rerollCount+1) 线性占位（§11-3 native 黑盒递增曲线）；
+ *  免费重掷次数优先消耗（FreeChangeCountBonus 检查必在 native 内部，此处按语义实现） */
+export function rerollCost(state: EngineState, asm: Assumptions = ASSUMPTIONS): number {
+  if (freeChangeCount(state) > 0) return 0;
+  return rerollCostBase(state, asm) * (state.rerollCount + 1);
+}
+
+/** 重掷费用基数：关卡数据已证实（L2=20/L3=30/L4=40/L5=50，L5 round11+ 覆写 60）；L1 无 base（A1 仍未定） */
+export function rerollCostBase(state: EngineState, asm: Assumptions = ASSUMPTIONS): number {
+  const level = levels[state.levelIndex] ?? levels[0];
+  const round = level.rounds[Math.min(state.roundIndex, level.rounds.length - 1)];
+  if (round && round.rerollCostBaseOverride > 0) return round.rerollCostBaseOverride;
+  return level.rerollCostBase ?? asm.a1_level1RerollCost;
+}
+
+/**
+ * spec §2.2（字节码裁决）：重掷实体行为 = ShuffleDrinkDeck(5) + TakeDrinkFromDeck + AddGlassToBoard
+ * —— 一次一杯换杯（实现补充假设：随机选桌面一杯替换，被换下的酒随机插回牌堆）。
+ * 扣费 AddCoin(-cost) → rerollCount+1 → 重算费用。钱不够禁按（返回原状态+日志）。
+ */
 export function rerollBoard(state: EngineState, random: RandomFn = Math.random, asm: Assumptions = ASSUMPTIONS): EngineState {
   if (state.phase !== 'playDrinkToBoard') return state;
+  const cost = rerollCost(state, asm);
+  if (state.coins < cost) {
+    return { ...state, log: [...state.log, `重掷失败：硬币不足（需 ${cost}）`] }; // spec §2.2 钱不够禁按
+  }
   const free = freeChangeCount(state) > 0;
-  const cost = free ? 0 : rerollCost(state, asm) * state.modifiers.magnitude; // spec §5 双倍：消耗的硬币也 ×N
-  if (state.coins < cost) return { ...state, log: [...state.log, `重掷失败：硬币不足（需 ${cost}）`] };
-  const glasses = dealTable(state.unlockedDrinks, state.modifiers, random, asm);
+  // ShuffleDrinkDeck(5)：重洗整堆
+  let deck = shuffleInPlace([...state.drinkDeck], random);
+  const [asset, rest] = takeDrinkFromDeck(deck, state.unlockedDrinks, state.modifiers, random, asm);
+  deck = rest;
+  // 随机换桌面一杯
+  const openSlots = state.glasses.filter((g) => !g.consumed).map((g) => g.id);
+  const slot = openSlots.length > 0 ? pickRandom(openSlots, random) : 0;
+  const replaced = state.glasses.find((g) => g.id === slot);
+  if (replaced) deck = addDrinkToDeckRandom(deck, replaced.drinkAsset, random);
+  const glasses = state.glasses.map((g) => (g.id === slot ? serveGlass(asset, slot, state.unlockedDrinks, random) : g));
   // 免费更换次数消耗（下一轮加成属一次性）
   const nextBuffs: NextRoundBuffs = free && state.nextRoundBuffs.freeChangeCountBonus > 0
     ? { ...state.nextRoundBuffs, freeChangeCountBonus: state.nextRoundBuffs.freeChangeCountBonus - 1 }
@@ -403,42 +479,124 @@ export function rerollBoard(state: EngineState, random: RandomFn = Math.random, 
   return {
     ...state,
     glasses,
+    drinkDeck: deck,
     coins: state.coins - cost,
+    rerollCount: state.rerollCount + 1,
     nextRoundBuffs: nextBuffs,
-    log: [...state.log, `重掷酒杯，费用 ${cost}`],
+    log: [...state.log, `重掷换掉 ${slot + 1} 号杯，费用 ${cost}`],
   };
 }
 
-/** spec §2.1→2.4: Accept 后洗牌（演出略）+ 掷硬币先手（A6），梵先手则立即随机选杯（A2） */
+/** spec §2.2（字节码裁决，§11-4 native 黑盒）：Accept 上桌时按桌面构成发硬币奖励。
+ *  占位公式：特殊酒数量×perSpecial + 同度数对数×perPair（asm.drinkDeckBonus 可调）。 */
+export function calcDrinkDeckBonus(glasses: Glass[], asm: Assumptions = ASSUMPTIONS): number {
+  let special = 0;
+  const counts = new Map<number, number>();
+  for (const g of glasses) {
+    if (g.consumed) continue;
+    if (drinkByAsset.get(g.drinkAsset)?.isSpecial) special += 1;
+    const alc = drinkByAsset.get(g.drinkAsset)?.alcohol ?? g.baseAlcohol;
+    counts.set(alc, (counts.get(alc) ?? 0) + 1);
+  }
+  let pairs = 0;
+  for (const n of counts.values()) {
+    if (n >= 2) pairs += Math.floor(n / 2);
+  }
+  return special * asm.drinkDeckBonus.perSpecialDrink + pairs * asm.drinkDeckBonus.perSameAlcoholPair;
+}
+
+/** spec §2.2→2.3：Accept 上桌 → 结算桌面构成奖励 → 进入出牌阶段。
+ *  先手已在战斗开始由骰子决定（§2.1），此处不再掷硬币（A6 证伪）。 */
 export function acceptBoard(state: EngineState, random: RandomFn = Math.random, asm: Assumptions = ASSUMPTIONS): EngineState {
   if (state.phase !== 'playDrinkToBoard') return state;
-  // spec §2 (A6): 掷硬币决定谁先选杯
-  const starter = asm.a6_coinFlipEveryRound && clampRoll(random) < 0.5 ? 'bartender' : 'player';
-  let next: EngineState = {
+  const bonus = calcDrinkDeckBonus(state.glasses, asm);
+  return {
     ...state,
     phase: 'selectTrickCard',
-    roundStarter: starter,
+    coins: state.coins + bonus,
     playerGlassIds: [],
     bartenderGlassIds: [],
-    log: [...state.log, starter === 'player' ? '硬币落定：玩家先手' : '硬币落定：梵先手'],
+    log: [...state.log, `接受桌面${bonus > 0 ? `，构成奖励 +${bonus} 硬币（CalcDrinkDeckBonus 占位）` : ''}`],
   };
-  if (starter === 'bartender') {
-    next = bartenderPick(next, random);
-  }
-  return next;
 }
 
-/** spec §2.5 (A2): 酒保随机选杯（权重未知，均匀随机） */
-export function bartenderPick(state: EngineState, random: RandomFn = Math.random): EngineState {
-  const needed = state.pendingTrick.madnessBell ? 2 : 1;
+// ---------- spec §2.1：ping-pong 选杯 ----------
+
+/** 玩家本轮需选杯数（双杯双饮 2，碎杯跳过 0） */
+export function playerPickQuota(state: EngineState): number {
+  if (state.pendingTrick.skipPlayerSelect) return 0;
+  return state.pendingTrick.doubleDrink ? 2 : 1;
+}
+
+/** 梵本轮需选杯数（错乱之钟 2） */
+export function bartenderPickQuota(state: EngineState): number {
+  return state.pendingTrick.madnessBell ? 2 : 1;
+}
+
+/** spec §2.1（字节码裁决）：本轮第一杯谁先选。
+ *  1stCheers 固定玩家先选一杯（CustomDeck→1stCheers）；之后按骰子先手。
+ *  实现注：骰子与 1stCheers 的关系裁决存疑——采用「第一场第一杯玩家先选，之后按骰子先手」（asm.firstCheerPlayerFirst）。 */
+export function roundFirstPicker(state: EngineState, asm: Assumptions = ASSUMPTIONS): 'player' | 'bartender' {
+  if (state.isFirstCheer && asm.firstCheerPlayerFirst) return 'player';
+  return state.roundStarter;
+}
+
+/** spec §2.1 ping-pong：已选数量少的一方先选；平手由本轮先手决定。 */
+export function nextPicker(state: EngineState, asm: Assumptions = ASSUMPTIONS): 'player' | 'bartender' | null {
+  const pq = playerPickQuota(state);
+  const bq = bartenderPickQuota(state);
+  const pDone = state.playerGlassIds.length >= pq;
+  const bDone = state.bartenderGlassIds.length >= bq;
+  if (pDone && bDone) return null;
+  if (pDone) return 'bartender';
+  if (bDone) return 'player';
+  if (state.playerGlassIds.length < state.bartenderGlassIds.length) return 'player';
+  if (state.bartenderGlassIds.length < state.playerGlassIds.length) return 'bartender';
+  return roundFirstPicker(state, asm);
+}
+
+/** spec §2.1（A2 证实）：酒保选杯 RandomIntegerInRange(0, len-1) 均匀随机，无权重/读心/难度调节。 */
+export function bartenderPickOne(state: EngineState, random: RandomFn = Math.random): EngineState {
   const available = state.glasses.filter((g) => !g.consumed && !state.playerGlassIds.includes(g.id) && !state.bartenderGlassIds.includes(g.id));
-  const picks = [...state.bartenderGlassIds];
-  while (picks.length < needed) {
-    const pool = available.filter((g) => !picks.includes(g.id));
-    if (pool.length === 0) break;
-    picks.push(pickRandom(pool, random).id);
+  if (available.length === 0) return state;
+  const pick = pickRandom(available, random);
+  return { ...state, bartenderGlassIds: [...state.bartenderGlassIds, pick.id] };
+}
+
+/**
+ * 进入选杯阶段（出牌结束或强制转选杯时调用）。
+ * 引擎自动推进梵的回合（均匀随机），直到轮到玩家或双方选齐锁定。
+ */
+export function enterGlassSelection(state: EngineState, random: RandomFn = Math.random, asm: Assumptions = ASSUMPTIONS): EngineState {
+  let next: EngineState = { ...state, phase: 'selectGlass' };
+  // 碎杯破局：玩家配额 0 时玩家视为已完成
+  // eslint-disable-next-line no-constant-condition
+  while (true) {
+    const picker = nextPicker(next, asm);
+    if (picker === null) {
+      return lockSelections({ ...next, waitingOn: null }, random, asm);
+    }
+    if (picker === 'bartender') {
+      const before = next.bartenderGlassIds.length;
+      next = bartenderPickOne({ ...next, waitingOn: 'bartender' }, random);
+      if (next.bartenderGlassIds.length === before) break; // 无杯可选，防死循环
+      continue;
+    }
+    return { ...next, waitingOn: 'player' }; // 等玩家 selectGlass
   }
-  return { ...state, bartenderGlassIds: picks };
+  return lockSelections({ ...next, waitingOn: null }, random, asm);
+}
+
+/** 旧 API 兼容：一次性为梵选满配额（测试/工具用） */
+export function bartenderPick(state: EngineState, random: RandomFn = Math.random): EngineState {
+  const quota = bartenderPickQuota(state);
+  let next = state;
+  while (next.bartenderGlassIds.length < quota) {
+    const before = next.bartenderGlassIds.length;
+    next = bartenderPickOne(next, random);
+    if (next.bartenderGlassIds.length === before) break;
+  }
+  return next;
 }
 
 // ---------- spec §4: 酒诡卡系统 ----------
@@ -658,73 +816,78 @@ export function playTrick(
     }
   }
 
-  // spec §4 bForceMoveToSelectGlass：用后直接进入选杯
+  // spec §2.3/§4 bForceMoveToSelectGlass：用后直接进入选杯，不可再出卡（出牌循环终止）
   if (skill.forceMoveToSelectGlass) {
-    next = { ...next, phase: 'selectGlassPlayer' };
-    // 错乱之钟：立即为梵选两杯（A2 随机）
-    if (next.pendingTrick.madnessBell) {
-      next = bartenderPick(next, random);
-    }
+    return enterGlassSelection(next, random, asm);
   }
+  // spec §2.3（字节码裁决 Restart V2）：否则一回合可出多张卡 —— 保持 selectTrickCard 阶段，
+  // 由玩家显式 passTrick 或无可用卡（trickUseError 全失败）时进入选杯。
+  // IsTrickOveruseSelfDestructPending 为 native（§11-9），低优先未实现（asm.a11_selfDestructEnabled）。
   return next;
 }
 
-/** spec §2.3→2.4: 不出卡，直接进入选杯 */
-export function passTrick(state: EngineState, random: RandomFn = Math.random): EngineState {
+/** spec §2.3→2.1：玩家显式 pass，结束出牌进入 ping-pong 选杯 */
+export function passTrick(state: EngineState, random: RandomFn = Math.random, asm: Assumptions = ASSUMPTIONS): EngineState {
   if (state.phase !== 'selectTrickCard') return state;
-  return {
-    ...state,
-    phase: 'selectGlassPlayer',
-    // 若梵先手但尚未选杯（错乱之钟场景已由 playTrick 处理），此处兜底
-    ...(state.bartenderGlassIds.length === 0 ? bartenderPick({ ...state, phase: 'selectGlassPlayer' }, random) : {}),
-  };
+  return enterGlassSelection(state, random, asm);
 }
-
-/** spec §2.4: 玩家选杯。双杯双饮需选满两杯自动锁定。 */
-export function selectGlass(state: EngineState, glassId: number, random: RandomFn = Math.random): EngineState {
-  if (state.phase !== 'selectGlassPlayer') return state;
-  const glass = state.glasses.find((g) => g.id === glassId);
-  if (!glass || glass.consumed) return state;
-  if (state.playerGlassIds.includes(glassId)) return state;
-
-  // 碎杯破局：跳过玩家选杯（spec §4）
-  if (state.pendingTrick.skipPlayerSelect) {
-    return lockSelections({ ...state, playerGlassIds: [] }, random);
-  }
-
-  const needed = state.pendingTrick.doubleDrink ? 2 : 1;
-  const picks = [...state.playerGlassIds, glassId];
-  if (picks.length >= needed) {
-    return lockSelections({ ...state, playerGlassIds: picks }, random);
-  }
-  return { ...state, playerGlassIds: picks };
-}
-
-/** 玩家不选杯直接确认（碎杯破局跳过场景） */
-export function confirmSkipSelect(state: EngineState, random: RandomFn = Math.random): EngineState {
-  if (state.phase !== 'selectGlassPlayer' || !state.pendingTrick.skipPlayerSelect) return state;
-  return lockSelections(state, random);
-}
-
-/** spec §2.6 SelectedGlassBoth: 锁定确认，进入 Cheer */
-function lockSelections(state: EngineState, random: RandomFn): EngineState {
-  let next: EngineState = { ...state, phase: 'selectedGlassBoth' };
-  if (next.bartenderGlassIds.length === 0) {
-    next = bartenderPick(next, random); // spec §2.5 (A2)
-  }
-  return resolveCheer(next, random);
-}
-
-
-// ---------- spec §2.7 Cheer 结算核心 ----------
 
 /**
- * spec §2 (A3): 双方同时结算，爆杯判定在双方结算后统一进行。
- * 覆盖：双倍/三倍度数倍率、被动卡 offset、恶魔谕令、终杯宣告、梵的祝福、
- *       呕吐之吻转移、双杯双饮减半、阿斯塔龙舌兰跟梵、TP 轨道、喝酒掉技能卡。
+ * spec §2.1（字节码裁决）：ping-pong 玩家选杯。
+ * 一方选完即检查双方是否齐：齐 → 锁定结算（SelectedGlassBoth）；未齐 → 自动推进梵的回合，轮到玩家则等待。
+ */
+export function selectGlass(state: EngineState, glassId: number, random: RandomFn = Math.random, asm: Assumptions = ASSUMPTIONS): EngineState {
+  if (state.phase !== 'selectGlass' || state.waitingOn !== 'player') return state;
+  const glass = state.glasses.find((g) => g.id === glassId);
+  if (!glass || glass.consumed) return state;
+  if (state.playerGlassIds.includes(glassId) || state.bartenderGlassIds.includes(glassId)) return state;
+
+  const next: EngineState = { ...state, playerGlassIds: [...state.playerGlassIds, glassId] };
+  // 玩家选完一杯 → 继续 ping-pong：自动执行梵的回合直至锁定或再次轮到玩家
+  return continuePingPong(next, random, asm);
+}
+
+/** ping-pong 推进循环：梵出手自动化，玩家出手交还 UI */
+function continuePingPong(state: EngineState, random: RandomFn, asm: Assumptions): EngineState {
+  let next = state;
+  // eslint-disable-next-line no-constant-condition
+  while (true) {
+    const picker = nextPicker(next, asm);
+    if (picker === null) {
+      return lockSelections({ ...next, waitingOn: null }, random, asm);
+    }
+    if (picker === 'bartender') {
+      const before = next.bartenderGlassIds.length;
+      next = bartenderPickOne({ ...next, waitingOn: 'bartender' }, random);
+      if (next.bartenderGlassIds.length === before) {
+        return lockSelections({ ...next, waitingOn: null }, random, asm); // 无杯可选兜底
+      }
+      continue;
+    }
+    return { ...next, waitingOn: 'player' };
+  }
+}
+
+/** spec §2.1 SelectedGlassBoth：双方选齐锁定，进入 Cheer 结算（OnGlassSelected → SetSelectionEnabled(false)，出牌无回路） */
+function lockSelections(state: EngineState, random: RandomFn, asm: Assumptions = ASSUMPTIONS): EngineState {
+  return resolveCheer(state, random, asm);
+}
+
+
+// ---------- spec §2.4 Cheer 结算核心（字节码裁决：A3 证伪，顺序结算） ----------
+
+/**
+ * spec §2.4（字节码裁决，严格按序实现）：
+ * 1. 取杯求和：每杯醉意 = trunc(杯度数 × EffectToDrink.Multiplier)，逐杯累加，每人最多 2 杯
+ *    （实现注：per-glass EffectToDrink 倍率体系在本引擎以 modifiers.magnitude 占位——native 黑盒 §11-1/§11-11）
+ * 2. 先 Apply Drink Bartender（一次调用传整批）→ IsBustedBartender
+ * 3. 演出间隔（引擎无计时，略）
+ * 4. 后 Apply Drink Player → IsBustedPlayer；且 IsBustedBartender OR= 梵 native bBusted
+ *    （呕吐之吻转移等导致玩家结算补判梵 —— 字节码确认的 OR 语义）
+ * 5. Busted 分派：玩家爆优先判、双倒最内层 —— 玩家爆+梵爆 → BustBoth；仅玩家 → BustPlayer；仅梵 → BustBartender
+ * 6. 无人爆 → Back to Deck()：喝过的酒随机插回牌堆（spec §2.5，不消失）
  */
 export function resolveCheer(state: EngineState, random: RandomFn = Math.random, asm: Assumptions = ASSUMPTIONS): EngineState {
-  if (state.phase !== 'selectedGlassBoth') return state;
   const mods = state.modifiers;
   const limit = playerLimit(state);
 
@@ -735,32 +898,45 @@ export function resolveCheer(state: EngineState, random: RandomFn = Math.random,
     .map((id) => state.glasses.find((g) => g.id === id))
     .filter((g): g is Glass => g !== undefined);
 
-  // ---- 玩家侧饮酒 ----
-  let playerDelta = 0;
+  // ---- 第一步：Apply Drink Bartender（先梵后玩家） ----
+  let bartenderSum = 0;
+  for (const g of bartenderGlasses) {
+    // 每杯 trunc(alcohol × multiplier) 逐杯累加（spec §2.4 字节码 [12318-13132]）
+    bartenderSum += Math.trunc(followsBartenderAlcohol(g, state.bartenderAlcohol) * mods.magnitude);
+  }
+  // spec §5 恶魔谕令：梵喝酒降醉意
+  if (mods.famDrinkReducesAlcohol) bartenderSum = -bartenderSum;
+  let bartenderAlcohol = Math.max(0, state.bartenderAlcohol + bartenderSum);
+  let bartenderBust = bartenderAlcohol >= state.bartenderLimit;
+  // spec §5 终杯宣告：只能被超醉（上限+10）打倒，否则恢复到上限-6（实现注：恢复时机在 native Drink() 内，此处结算时应用）
+  if (bartenderBust && mods.overkillOnlyFinish && bartenderAlcohol < state.bartenderLimit + 10) {
+    bartenderBust = false;
+    bartenderAlcohol = Math.max(0, state.bartenderLimit - 6);
+  }
+
+  // ---- 第二步：Apply Drink Player ----
+  let playerSum = 0;
   let tpGained = 0;
-  const gainedSkills: string[] = [];
   for (const g of playerGlasses) {
     const def = drinkByAsset.get(g.drinkAsset);
-    // spec §5 双倍/三倍：度数 × magnitude；spec §3 阿斯塔龙舌兰度数跟随梵
     let alcohol = followsBartenderAlcohol(g, state.bartenderAlcohol) * mods.magnitude;
     if (def?.ignorePerGlassAlcoholEffects) {
-      // spec §3 水免疫单杯效果（不免疫规则倍率 —— 实现注：倍率先行，offset 类效果跳过）
+      // spec §3 水免疫单杯效果：倍率为轮级规则修饰仍应用（实现注），per-glass offset 类效果跳过
       alcohol = g.baseAlcohol * mods.magnitude;
     }
-    playerDelta += alcohol;
-    tpGained += def?.tp ?? 0; // spec §3 (A8): TP 轨道仅记录
-    if (g.attachedSkill) gainedSkills.push(g.attachedSkill); // spec §3 喝酒掉技能卡
-    if (g.specialSkill) gainedSkills.push(g.specialSkill);
+    playerSum += Math.trunc(alcohol);
+    // spec §2.8（A8 证实）：TP 累加在 native Drink() 内，推测按酒 TP 1-3 字段 —— 按此实现（asm.tpPerGlass）
+    if (asm.tpPerGlass) tpGained += def?.tp ?? 0;
   }
 
   // spec §4 双杯双饮：概率使醉意上升量减半（仅正增量）
-  if (state.pendingTrick.doubleDrink && state.pendingTrick.doubleDrinkHalveChance > 0 && playerDelta > 0) {
+  if (state.pendingTrick.doubleDrink && state.pendingTrick.doubleDrinkHalveChance > 0 && playerSum > 0) {
     if (clampRoll(random) * 100 < state.pendingTrick.doubleDrinkHalveChance) {
-      playerDelta = Math.floor(playerDelta / 2);
+      playerSum = Math.floor(playerSum / 2);
     }
   }
 
-  // spec §4 被动卡 offset 结算：恶魔之肝 -1~-4 / 烂醉 +1~+4（数据已证实 OffsetAlcoholResult）
+  // spec §4 被动卡 offset：恶魔之肝 -1~-4 / 烂醉 +1~+4（数据已证实 OffsetAlcoholResult）
   // 水免疫单杯效果（bIgnorePerGlassAlcoholEffects 数据已证实）
   const playerDrankOnlyWater = playerGlasses.length > 0
     && playerGlasses.every((g) => drinkByAsset.get(g.drinkAsset)?.ignorePerGlassAlcoholEffects);
@@ -769,7 +945,7 @@ export function resolveCheer(state: EngineState, random: RandomFn = Math.random,
       const def = playerSkillByAsset.get(card.asset);
       if (!def?.passive) continue;
       const offset = (def.ranks[0]?.effects.find((e) => e.effectClass.includes('OffsetAlcoholResult'))?.params as Record<string, number> | undefined)?.value ?? 0;
-      playerDelta += offset;
+      playerSum += offset;
     }
   }
 
@@ -781,98 +957,175 @@ export function resolveCheer(state: EngineState, random: RandomFn = Math.random,
     if (playerBest <= bartenderBest) playerLimitPenalty = 10;
   }
 
-  // ---- 梵侧饮酒 ----
-  let bartenderDelta = 0;
-  for (const g of bartenderGlasses) {
-    bartenderDelta += followsBartenderAlcohol(g, state.bartenderAlcohol) * mods.magnitude;
+  // spec §4 呕吐之吻：本回合上升的全部醉意转移给梵 —— 玩家结算时可能补判梵（字节码 OR 语义的来源之一）
+  let transfer = 0;
+  if (state.pendingTrick.pukeyKiss && playerSum > 0) {
+    transfer = playerSum;
+    playerSum = 0;
+    // 补判梵：转移后重新检查梵爆杯（spec §2.4: IsBustedBartender OR= 梵.DrinkerStatus.bBusted）
+    if (!bartenderBust) {
+      const afterTransfer = Math.max(0, bartenderAlcohol + transfer);
+      if (afterTransfer >= state.bartenderLimit) {
+        if (mods.overkillOnlyFinish && afterTransfer < state.bartenderLimit + 10) {
+          bartenderAlcohol = Math.max(0, state.bartenderLimit - 6);
+        } else {
+          bartenderBust = true;
+          bartenderAlcohol = afterTransfer;
+        }
+      } else {
+        bartenderAlcohol = afterTransfer;
+      }
+    }
   }
-  // spec §5 恶魔谕令：梵的醉意按所饮度数减少
-  if (mods.famDrinkReducesAlcohol) bartenderDelta = -bartenderDelta;
 
-  // spec §4 呕吐之吻：本回合上升的全部醉意转移给梵
-  if (state.pendingTrick.pukeyKiss && playerDelta > 0) {
-    bartenderDelta += playerDelta;
-    playerDelta = 0;
-  }
-
-  // ---- 同时结算（A3） ----
-  const playerAlcohol = Math.max(0, state.playerAlcohol + playerDelta);
-  const bartenderAlcohol = Math.max(0, state.bartenderAlcohol + bartenderDelta);
+  const playerAlcohol = Math.max(0, state.playerAlcohol + playerSum);
   const playerLimitFinal = Math.max(1, limit - playerLimitPenalty);
-
-  // 爆杯判定
   const playerBust = playerAlcohol >= playerLimitFinal;
-  let bartenderBust = bartenderAlcohol >= state.bartenderLimit;
-  let bartenderRecovered = false;
-  // spec §5 终杯宣告：只能被超醉（超过上限+10）打倒，否则恢复到上限-6
-  if (bartenderBust && mods.overkillOnlyFinish && bartenderAlcohol < state.bartenderLimit + 10) {
-    bartenderBust = false;
-    bartenderRecovered = true;
-  }
-  const bartenderAlcoholFinal = bartenderRecovered ? Math.max(0, state.bartenderLimit - 6) : bartenderAlcohol;
 
-  // 酒杯回收（Back to Deck）：喝掉的杯标记 consumed
+  // ---- 酒杯回收：spec §2.5 Back to Deck —— 双方喝掉的每杯 AddDrinkToDeckRandom 随机插回牌堆 ----
   const consumedIds = [...state.playerGlassIds, ...state.bartenderGlassIds];
   const glasses = state.glasses.map((g) => (
     consumedIds.includes(g.id) ? { ...g, consumed: true, revealed: true } : g
   ));
+  let deck = state.drinkDeck;
+  for (const id of consumedIds) {
+    const g = state.glasses.find((x) => x.id === id);
+    if (g) deck = addDrinkToDeckRandom(deck, g.drinkAsset, random);
+  }
 
-  // 喝酒掉技能卡（spec §3，手牌上限 A10）
-  const hand2 = [...state.hand];
-  for (const s of gainedSkills) {
-    if (hand2.length < handLimit(state, asm)) {
-      const def = playerSkillByAsset.get(s);
-      hand2.push({ asset: s, remainingTurns: def?.passive ? 2 : null, faceDown: false });
+  // ---- spec §2.6（字节码裁决）：被动收集技能卡 —— 仅玩家喝下的酒产卡，双杯独立 ----
+  let hand = [...state.hand];
+  const logs: string[] = [];
+  const pushOverLimit = (asset: string) => {
+    // spec §2.6: AddCurrentSkillItemAllowOverLimit —— 允许超限加入，超限稍后强制弃牌
+    const def = playerSkillByAsset.get(asset);
+    hand.push({ asset, remainingTurns: def?.passive ? 2 : null, faceDown: false });
+  };
+  for (const g of playerGlasses) {
+    const def = drinkByAsset.get(g.drinkAsset);
+    if (!def) continue;
+    // 1. native GetAdditionalSkillRandom：按 AdditionalSkills 权重抽，可能为空（§11-8 黑盒；
+    //    占位实现：权重和视为百分概率，未命中得空 —— asm.a4_drinkDrawWeightIsPercent）
+    if (def.additionalSkills.length > 0) {
+      const totalWeight = def.additionalSkills.reduce((s, e) => s + e.weight, 0);
+      const roll = clampRoll(random) * 100;
+      if (roll < totalWeight) {
+        let pick: string | null = null;
+        let acc = 0;
+        for (const e of def.additionalSkills) {
+          acc += e.weight;
+          if (roll < acc) { pick = e.skill; break; }
+        }
+        if (pick && playerSkillByAsset.get(pick)) {
+          pushOverLimit(pick);
+          logs.push(`被动收集：喝下「${def.name}」获得「${playerSkillByAsset.get(pick)?.name ?? pick}」`);
+        }
+      }
     }
+    // 2. AdditionalSpecialSkill 非空 → 必给，无概率（spec §2.6）
+    if (def.additionalSpecialSkill && playerSkillByAsset.get(def.additionalSpecialSkill)) {
+      pushOverLimit(def.additionalSpecialSkill);
+      logs.push(`特殊附带：获得「${playerSkillByAsset.get(def.additionalSpecialSkill)?.name ?? def.additionalSpecialSkill}」`);
+    }
+  }
+  // 3. DrawCardEffects（卡效果注入的抽卡，如碎杯破局/重置一饮附加查验）：全量加入后清空（spec §2.6 Array_Clear）
+  for (const bonus of state.pendingTrick.pendingDrawBonuses) {
+    for (let i = 0; i < bonus.count; i += 1) {
+      if (clampRoll(random) * 100 < bonus.chance) {
+        pushOverLimit(bonus.asset);
+        logs.push('附加抽卡：获得查验');
+      }
+    }
+  }
+  // spec §6 灵魂下一轮 DrawSkillItemCandidates
+  for (const cand of state.nextRoundBuffs.drawSkillItemCandidates) {
+    for (let i = 0; i < cand.count; i += 1) {
+      pushOverLimit(cand.skill);
+      logs.push('灵魂加持：获得候选卡');
+    }
+  }
+  // spec §4 呕吐之吻：下次抽牌后手牌清空/仅剩查验
+  if (state.pendingTrick.pukeyKissReplacements !== null) {
+    hand = state.pendingTrick.pukeyKissReplacements.map((asset) => ({ asset, remainingTurns: null, faceDown: false }));
+    logs.push(hand.length > 0 ? `呕吐之吻：手牌仅剩 ${hand.length} 张查验` : '呕吐之吻：手牌清空');
   }
 
   // 被动卡 2 回合消失（数据已证实 AutoRemoveRemainTurn=2）：本轮饮酒结算后计数衰减
-  const hand3 = agePassiveCards(hand2);
+  hand = agePassiveCards(hand);
 
   const log = [
     ...state.log,
-    `Cheer：玩家 ${playerDelta >= 0 ? '+' : ''}${playerDelta} → ${playerAlcohol}/${playerLimitFinal}；梵 ${bartenderDelta >= 0 ? '+' : ''}${bartenderDelta} → ${bartenderAlcoholFinal}/${state.bartenderLimit}`,
-    ...(bartenderRecovered ? ['终杯宣告：梵未超醉，醉意恢复至上限-6'] : []),
+    `Cheer：梵先饮 ${bartenderSum >= 0 ? '+' : ''}${bartenderSum} → ${bartenderAlcohol}/${state.bartenderLimit}；玩家后饮 ${playerSum >= 0 ? '+' : ''}${playerSum} → ${playerAlcohol}/${playerLimitFinal}`,
+    ...(transfer > 0 ? [`呕吐之吻：${transfer} 醉意转移给梵`] : []),
     ...(playerLimitPenalty > 0 ? ['梵的祝福：玩家上限 -10'] : []),
+    ...logs,
   ];
 
   const base: EngineState = {
     ...state,
-    phase: 'cheer',
     playerAlcohol,
-    bartenderAlcohol: bartenderAlcoholFinal,
-    playerLimitBase: state.playerLimitBase - playerLimitPenalty,
+    bartenderAlcohol,
+    playerLimitBase: Math.max(1, state.playerLimitBase - playerLimitPenalty),
     glasses,
-    hand: hand3,
+    drinkDeck: deck,
+    hand,
     tpTrack: state.tpTrack + tpGained,
+    isFirstCheer: false, // 1stCheers 首杯已消费（spec §2.1）
+    waitingOn: null,
+    pendingTrick: {
+      ...state.pendingTrick,
+      pendingDrawBonuses: [], // spec §2.6 Array_Clear
+      pukeyKissReplacements: null,
+    },
     log,
   };
 
-  // ---- spec §8: 爆杯三分支 ----
-  if (playerBust && bartenderBust) {
-    // spec §8 BustBoth：双倒平手
-    return finishGame(base, 'draw', asm);
-  }
+  // ---- spec §2.4 第 8 步：Busted 检查分派 —— 玩家爆优先判、双倒最内层（严格按字节码嵌套方向） ----
   if (playerBust) {
-    // spec §8 BustPlayer：失败
+    if (bartenderBust) {
+      // BustBoth：双倒平手
+      return finishGame(base, 'draw', asm);
+    }
+    // BustPlayer：失败
     return finishGame(base, 'goddess', asm);
   }
   if (bartenderBust) {
-    // spec §8 BustBartender：胜利 + 奖励 + 继续/离开选择
+    // spec §2.10 BustBartender：胜利 + CalcVictoryCoinReward（§11-2 native 黑盒占位）+ 继续/离开选择
     const reward = victoryReward(state, asm);
-    const coins = state.coins + reward;
-    return {
+    let next: EngineState = {
       ...base,
-      phase: 'continueOrLeave',
-      coins,
+      coins: state.coins + reward,
       winner: 'player',
       levelWinCount: state.levelWinCount + 1,
-      log: [...base.log, `梵醉倒！胜利奖励 +${reward} 硬币`],
+      lastBattleLost: false,
+      log: [...base.log, `梵醉倒！胜利奖励 +${reward} 硬币（CalcVictoryCoinReward 占位）`],
     };
+    // spec §2.8（A8 证实并精确化）：ChoiseSkillItem 检查 TotalTP==3 → 清零 + 免费 3 选 1 技能卡
+    // 存疑点：字节码仅此一处检查，推测 TP 仅在胜利结算时结算（spec §2.8）
+    if (next.tpTrack >= 3) {
+      return {
+        ...next,
+        phase: 'tpCardChoice',
+        tpTrack: 0,
+        tpCardOptions: drawTpCardOptions(random),
+        log: [...next.log, '梵诡 TP 满 3：免费 3 选 1 技能卡'],
+      };
+    }
+    next = { ...next, phase: 'continueOrLeave' };
+    // spec §2.6：手牌超限 → EnterDiscardMode 强制弃牌
+    if (next.hand.length > handLimit(next, asm)) {
+      next = { ...next, phase: 'discardMode', discardReturnPhase: 'continueOrLeave' };
+    }
+    return next;
   }
 
-  // 未分胜负：进入抽卡阶段
-  return drawCardPhase({ ...base, winner: null }, random, asm);
+  // 未分胜负：进入规则提案（spec §2.7 SuggestChangeRules —— DrawCard 已是被动收集，无主动抽牌阶段）
+  let next: EngineState = { ...base, winner: null };
+  if (next.hand.length > handLimit(next, asm)) {
+    // spec §2.6 手牌超限：先强制弃牌，再回到规则提案
+    return { ...next, phase: 'discardMode', discardReturnPhase: 'ruleProposal' };
+  }
+  return proposeRules(next, random);
 }
 
 /** 被动卡回合衰减：remainingTurns-1，归零消失（spec §4，数据 AutoRemoveRemainTurn=2） */
@@ -882,10 +1135,70 @@ export function agePassiveCards(hand: HandCard[]): HandCard[] {
     .filter((h) => h.remainingTurns === null || h.remainingTurns > 0);
 }
 
-/** spec §7 (A16): 胜利奖励占位公式 40+level×15+round×10，双倍/三倍硬币也翻倍 */
+/** spec §7/§11-2：胜利硬币 —— native CalcVictoryCoinReward() 一次算（黑盒）。
+ *  占位公式 40+level×15+round×10「证伪风险高」（A16），双倍/三倍硬币也翻倍，仅供测试闭环。 */
 export function victoryReward(state: EngineState, asm: Assumptions = ASSUMPTIONS): number {
   const base = asm.a16_rewardBase + state.levelIndex * asm.a16_rewardPerLevel + state.roundIndex * asm.a16_rewardPerRound;
   return Math.round(base * state.modifiers.magnitude * state.nextRoundBuffs.coinGainedMultiplier);
+}
+
+/** spec §2.8（A15 证实 3 候选）：TP 免费 3 选 1 的候选抽取 —— 加权在 native，占位按 randomDrawRate 加权取 3 张不重复主动卡 */
+export function drawTpCardOptions(random: RandomFn = Math.random): string[] {
+  const pool = playerSkills
+    .filter((s) => !s.passive && s.randomDrawRate > 0)
+    .map((s) => ({ asset: s.asset, weight: s.randomDrawRate }));
+  const options: string[] = [];
+  const rest = [...pool];
+  while (options.length < 3 && rest.length > 0) {
+    const picked = pickWeighted(rest, random);
+    options.push(picked.asset);
+    rest.splice(rest.findIndex((p) => p.asset === picked.asset), 1);
+  }
+  return options;
+}
+
+/** spec §2.8：TP 满 3 免费 3 选 1 —— 选定后加入手牌，随后进入继续/离开选择 */
+export function chooseTpCard(state: EngineState, index: number, asm: Assumptions = ASSUMPTIONS): EngineState {
+  if (state.phase !== 'tpCardChoice') return state;
+  const asset = state.tpCardOptions[index];
+  if (!asset) return state;
+  const def = playerSkillByAsset.get(asset);
+  let next: EngineState = {
+    ...state,
+    hand: [...state.hand, { asset, remainingTurns: def?.passive ? 2 : null, faceDown: false }],
+    tpCardOptions: [],
+    phase: 'continueOrLeave',
+    log: [...state.log, `梵诡选卡：获得「${def?.name ?? asset}」`],
+  };
+  if (next.hand.length > handLimit(next, asm)) {
+    next = { ...next, phase: 'discardMode', discardReturnPhase: 'continueOrLeave' };
+  }
+  return next;
+}
+
+/**
+ * spec §2.6（字节码裁决）：手牌超限强制弃牌 —— EnterDiscardMode 等待 OnDiscardConfirmed。
+ * 玩家手动弃牌弃到上限内；上限数值在 native（A10 仍未定，占位 asm.a10_handLimitBase）。
+ */
+export function discardCards(state: EngineState, indexes: number[], asm: Assumptions = ASSUMPTIONS): EngineState {
+  if (state.phase !== 'discardMode') return state;
+  const unique = [...new Set(indexes)].filter((i) => i >= 0 && i < state.hand.length);
+  if (unique.length === 0) return state;
+  const hand = state.hand.filter((_, i) => !unique.includes(i));
+  const next: EngineState = {
+    ...state,
+    hand,
+    log: [...state.log, `弃牌：弃掉 ${unique.length} 张`],
+  };
+  if (hand.length <= handLimit(next, asm)) {
+    // 弃到上限内 → 回到原流程（ruleProposal 时重新生成提案）
+    const returnPhase = next.discardReturnPhase ?? 'ruleProposal';
+    if (returnPhase === 'ruleProposal') {
+      return proposeRules({ ...next, discardReturnPhase: null });
+    }
+    return { ...next, phase: returnPhase, discardReturnPhase: null };
+  }
+  return next;
 }
 
 function finishGame(state: EngineState, winner: 'goddess' | 'draw', asm: Assumptions): EngineState {
@@ -896,89 +1209,26 @@ function finishGame(state: EngineState, winner: 'goddess' | 'draw', asm: Assumpt
     ...state,
     phase: 'gameOver',
     winner,
+    // spec §2.9：玩家失败 —— 标记以在再战时为梵保留 trunc(×0.1) 醉意
+    lastBattleLost: winner === 'goddess' ? true : state.lastBattleLost,
     unlockedEndings: endings,
     log: [...state.log, winner === 'draw' ? '双双醉倒，平手' : '玩家醉倒，失败'],
   };
 }
 
-// ---------- spec §2.8 抽卡（A4 加权+衰减） ----------
+// ---------- spec §2.7 女神规则提案（字节码裁决：A5 证伪，Accept/付费 Change 两键） ----------
 
-/** spec §2 (A4): 按 RandomDrawRate 加权，手牌每多一张该卡权重 ×HandCountDrawDecay（0.7） */
-export function drawSkillCardWeights(hand: string[]): { asset: string; weight: number }[] {
-  return playerSkills
-    .filter((s) => !s.passive && s.randomDrawRate > 0)
-    .map((s) => {
-      const count = hand.filter((h) => h === s.asset).length;
-      const decay = s.handCountDrawDecay ?? 1;
-      return { asset: s.asset, weight: s.randomDrawRate * Math.pow(decay, count) };
-    });
+/** 换规则费用占位（§11-6 native 黑盒 GetFamRuleChangeCost）：base × (次数+1)，asm.famRuleChangeCostBase=10 起 */
+export function famRuleChangeCost(state: EngineState, asm: Assumptions = ASSUMPTIONS): number {
+  return asm.famRuleChangeCostBase * (state.famRuleChangeCount + 1);
 }
 
-export function drawOneSkillCard(handAssets: string[], random: RandomFn): string | null {
-  const weights = drawSkillCardWeights(handAssets).filter((w) => w.weight > 0);
-  if (weights.length === 0) return null;
-  return pickWeighted(weights, random).asset;
-}
-
-/** spec §2.8 DrawCard：抽卡 + 碎杯/重置附加 + 呕吐之吻清牌 + 灵魂下一轮候选 */
-export function drawCardPhase(state: EngineState, random: RandomFn = Math.random, asm: Assumptions = ASSUMPTIONS): EngineState {
-  let hand = [...state.hand];
-  const logs: string[] = [];
-
-  const pushCard = (asset: string) => {
-    if (hand.length >= handLimit(state, asm)) return false;
-    const def = playerSkillByAsset.get(asset);
-    hand.push({ asset, remainingTurns: def?.passive ? 2 : null, faceDown: false });
-    return true;
-  };
-
-  // 基础抽卡（实现补充假设：每轮抽 1 张）
-  const handAssets = () => hand.map((h) => h.asset);
-  for (let i = 0; i < asm.a4_defaultDrawCountPerTurn; i += 1) {
-    const asset = drawOneSkillCard(handAssets(), random);
-    if (asset && pushCard(asset)) logs.push(`抽卡：获得「${playerSkillByAsset.get(asset)?.name ?? asset}」`);
-  }
-
-  // spec §4 碎杯破局/重置一饮附加查验
-  for (const bonus of state.pendingTrick.pendingDrawBonuses) {
-    for (let i = 0; i < bonus.count; i += 1) {
-      if (clampRoll(random) * 100 < bonus.chance) {
-        if (pushCard(bonus.asset)) logs.push('附加抽卡：获得查验');
-      }
-    }
-  }
-
-  // spec §6 灵魂下一轮 DrawSkillItemCandidates 加权抽
-  for (const cand of state.nextRoundBuffs.drawSkillItemCandidates) {
-    for (let i = 0; i < cand.count; i += 1) {
-      if (pushCard(cand.skill)) logs.push('灵魂加持：获得候选卡');
-    }
-  }
-
-  // spec §4 呕吐之吻：下次抽牌后手牌清空/仅剩查验
-  if (state.pendingTrick.pukeyKissReplacements !== null) {
-    hand = state.pendingTrick.pukeyKissReplacements.map((asset) => ({ asset, remainingTurns: null, faceDown: false }));
-    logs.push(hand.length > 0 ? `呕吐之吻：手牌仅剩 ${hand.length} 张查验` : '呕吐之吻：手牌清空');
-  }
-
-  return {
-    ...state,
-    phase: 'drawCard',
-    hand,
-    pendingTrick: {
-      ...state.pendingTrick,
-      pendingDrawBonuses: [],
-      pukeyKissReplacements: null,
-    },
-    log: [...state.log, ...logs],
-  };
-}
-
-// ---------- spec §2.9 女神规则提案（A5） ----------
-
-/** spec §2.9 + §5: 生成规则提案。规则池来自关卡 FamSkillItems 加权；连携按 FamSkillComboBaseChance 触发双规则。 */
+/**
+ * spec §2.7（字节码裁决）：提案生成 —— native SelectRandomFamSkillItem() 加权抽取（§11-5）。
+ * 连携伙伴由 native GetSuggestedFamSkillPartnerID() 给出；占位实现沿用关卡权重表 + FamSkillComboBaseChance。
+ * 每轮 Cheer 后自动提案（状态链 DrawCard → SuggestChangeRules）。
+ */
 export function proposeRules(state: EngineState, random: RandomFn = Math.random): EngineState {
-  if (state.phase !== 'drawCard') return state;
   const level = levels[state.levelIndex] ?? levels[0];
   const entries = level.famSkillItems.filter((e) => famRuleByAsset.get(e.skill));
   if (entries.length === 0) {
@@ -986,9 +1236,8 @@ export function proposeRules(state: EngineState, random: RandomFn = Math.random)
   }
   const picked = pickWeighted(entries, random);
   const rules = [picked.skill];
-  const changeCost = picked.changeCost;
 
-  // spec §2 连携：FamSkillComboBaseChance（L2 0.4/L3 0.7/L4 1.0）概率触发双规则
+  // spec §2.7 连携：FamSkillComboBaseChance（L2 0.4/L3 0.7/L4 1.0）消费点在 native，占位沿用
   const comboChance = level.famSkillComboBaseChance ?? 0;
   if (comboChance > 0 && clampRoll(random) < comboChance && level.famSkillCombos.length > 0) {
     const comboPool = level.famSkillCombos.filter((c) => !c.randomPair);
@@ -999,7 +1248,6 @@ export function proposeRules(state: EngineState, random: RandomFn = Math.random)
         rules.push(partner);
       }
     } else {
-      // bRandomPair：随机第二规则
       const others = entries.filter((e) => e.skill !== picked.skill);
       if (others.length > 0) rules.push(pickWeighted(others, random).skill);
     }
@@ -1009,21 +1257,36 @@ export function proposeRules(state: EngineState, random: RandomFn = Math.random)
     ...state,
     phase: 'ruleProposal',
     proposedRules: rules,
-    proposedChangeCost: changeCost,
+    proposedChangeCost: famRuleChangeCost(state),
     log: [...state.log, `女神提案规则：${rules.map((r) => famRuleByAsset.get(r)?.name ?? r).join(' + ')}`],
   };
 }
 
-/** spec §2 (A5): 接受提案 —— 修饰作用于下一轮（A12 持续一轮） */
+/** spec §2.7（字节码裁决）：Accept —— 只有 Accept 路径有 ApplyFamSkill。
+ *  修饰作用于下一轮（A12 持续一轮仍未定，占位） */
 export function acceptRuleProposal(state: EngineState, random: RandomFn = Math.random, asm: Assumptions = ASSUMPTIONS): EngineState {
   if (state.phase !== 'ruleProposal') return state;
   return startRound({ ...state, modifiers: compileModifiers(state.proposedRules) }, random, asm);
 }
 
-/** spec §2 (A5): 拒绝提案 —— 无规则修饰 */
-export function rejectRuleProposal(state: EngineState, random: RandomFn = Math.random, asm: Assumptions = ASSUMPTIONS): EngineState {
+/**
+ * spec §2.7（字节码裁决，A5 证伪）：Change —— 没有免费拒绝路径，只有付费更换。
+ *  PayFamRuleChangeCost() 扣硬币（native §11-6，占位 famRuleChangeCost）→ 重新提案；
+ *  钱不够（GetCoin() < GetFamRuleChangeCost()）禁按 —— 返回原状态+日志。
+ */
+export function changeRuleProposal(state: EngineState, random: RandomFn = Math.random, asm: Assumptions = ASSUMPTIONS): EngineState {
   if (state.phase !== 'ruleProposal') return state;
-  return startRound({ ...state, modifiers: emptyModifiers() }, random, asm);
+  const cost = famRuleChangeCost(state, asm);
+  if (state.coins < cost) {
+    return { ...state, log: [...state.log, `换规则失败：硬币不足（需 ${cost}）`] };
+  }
+  const paid: EngineState = {
+    ...state,
+    coins: state.coins - cost,
+    famRuleChangeCount: state.famRuleChangeCount + 1,
+    log: [...state.log, `付费更换规则 -${cost} 硬币`],
+  };
+  return proposeRules(paid, random);
 }
 
 // ---------- 下一轮开始 ----------
@@ -1091,14 +1354,15 @@ export function startRound(state: EngineState, random: RandomFn = Math.random, a
     next = { ...next, modifiers: { ...next.modifiers, lockedTrickType: locked }, log: [...next.log, locked ? `限制：只能使用「${playerSkillByAsset.get(locked)?.name ?? locked}」` : '限制：无可用卡'] };
   }
 
-  // spec §3 (A7): 补杯；首轮外桌面若有空位按 pattern 补 3 杯一批
-  const glasses = refillGlasses(next.glasses, next.unlockedDrinks, mods, random, asm);
+  // spec §2.5（字节码裁决）：补满 3 杯一批 —— 空位从牌堆顶补
+  const refilled = refillGlasses(next.glasses, next.drinkDeck, next.unlockedDrinks, mods, random, asm);
 
   return {
     ...next,
     phase: 'playDrinkToBoard',
     turnCount: next.turnCount + 1,
-    glasses,
+    glasses: refilled.glasses,
+    drinkDeck: refilled.deck,
     hand,
     playerGlassIds: [],
     bartenderGlassIds: [],
@@ -1118,38 +1382,74 @@ export function startRound(state: EngineState, random: RandomFn = Math.random, a
   };
 }
 
-/** 从 drawCard 阶段推进：提案规则（若玩家拒绝/接受后由 startRound 收尾） */
-export function advanceAfterDraw(state: EngineState, random: RandomFn = Math.random): EngineState {
-  if (state.phase !== 'drawCard') return state;
-  return proposeRules(state, random);
+// ---------- spec §2.10/§8: 胜利后继续/离开 ----------
+
+/** 开启一场新战斗（连战/下一轮/再战共用）：重掷骰子（spec §2.1）、1stCheers 复位、
+ *  玩家醉意每场清零（spec §2.9 数据证实 SetCurrentAlcohol(0)）、重建牌堆上 3 杯 */
+function openBattle(
+  state: EngineState,
+  levelIndex: number,
+  roundIndex: number,
+  bartenderAlcohol: number,
+  random: RandomFn,
+  asm: Assumptions,
+  logMsg: string,
+): EngineState {
+  const diceRoll = rollDice(random);
+  const roundStarter: 'player' | 'bartender' = diceRoll >= 4 ? 'player' : 'bartender';
+  const mods = emptyModifiers();
+  let deck = buildDeck(state.unlockedDrinks, mods, random, asm);
+  const dealt = dealTable(deck, state.unlockedDrinks, mods, random, asm);
+  deck = dealt.deck;
+  return {
+    ...state,
+    phase: 'playDrinkToBoard',
+    levelIndex,
+    roundIndex,
+    turnCount: 1,
+    playerAlcohol: 0, // spec §2.9：玩家醉意每场清零（字节码证实）
+    bartenderAlcohol,
+    bartenderLimit: computeBartenderLimit(levelIndex, roundIndex, state.difficulty),
+    modifiers: mods,
+    glasses: dealt.glasses,
+    drinkDeck: deck,
+    playerGlassIds: [],
+    bartenderGlassIds: [],
+    proposedRules: [],
+    proposedChangeCost: 0,
+    diceRoll,
+    roundStarter,
+    isFirstCheer: true,
+    waitingOn: null,
+    rerollCount: 0,
+    famRuleChangeCount: 0,
+    tpCardOptions: [],
+    discardReturnPhase: null,
+    pendingTrick: {
+      doubleDrink: false,
+      doubleDrinkHalveChance: 0,
+      madnessBell: false,
+      skipPlayerSelect: false,
+      pukeyKiss: false,
+      pukeyKissReplacements: null,
+      pendingDrawBonuses: [],
+    },
+    winner: null,
+    log: [...state.log, logMsg, `ダイスの目：${diceRoll}（${roundStarter === 'player' ? '玩家' : '梵'}先手）`],
+  };
 }
 
-// ---------- spec §8: 胜利后继续/离开 ----------
-
-/** spec §8 BustBartender：继续喝（连战）—— 梵醉意清零重新开局，玩家醉意保留 */
+/** spec §2.10 BustBartender：继续喝（OnSelectDrinkCoutinue，Ending ID 6）——
+ *  梵醉意清零（spec §2.9 胜利语义 SetCurrentAlcohol(0)），玩家醉意随新战斗清零 */
 export function chooseContinue(state: EngineState, random: RandomFn = Math.random, asm: Assumptions = ASSUMPTIONS): EngineState {
   if (state.phase !== 'continueOrLeave') return state;
   const isFinalRound = state.roundIndex >= (levels[state.levelIndex]?.rounds.length ?? 1) - 1;
   const nextRoundIndex = isFinalRound ? state.roundIndex : state.roundIndex + 1; // 无尽/同轮重战占位（实现补充假设）
-  const glasses = dealTable(state.unlockedDrinks, emptyModifiers(), random, asm);
-  return {
-    ...state,
-    phase: 'playDrinkToBoard',
-    roundIndex: nextRoundIndex,
-    turnCount: 1,
-    bartenderAlcohol: 0,
-    bartenderLimit: computeBartenderLimit(state.levelIndex, nextRoundIndex, state.difficulty),
-    modifiers: emptyModifiers(),
-    glasses,
-    playerGlassIds: [],
-    bartenderGlassIds: [],
-    proposedRules: [],
-    winner: null,
-    log: [...state.log, `选择继续喝：梵以新上限 ${computeBartenderLimit(state.levelIndex, nextRoundIndex, state.difficulty)} 重新入局`],
-  };
+  return openBattle(state, state.levelIndex, nextRoundIndex, 0, random, asm,
+    `选择继续喝：梵醉意清零，以新上限 ${computeBartenderLimit(state.levelIndex, nextRoundIndex, state.difficulty)} 重新入局`);
 }
 
-/** spec §8 BustBartender：离开酒吧 —— 进入灵魂酒吧（spec §6） */
+/** spec §2.10 BustBartender：离开酒吧（OnSelectGoOutBar，Ending ID 5）—— 进入灵魂酒吧（spec §6） */
 export function chooseLeave(state: EngineState, random: RandomFn = Math.random, asm: Assumptions = ASSUMPTIONS): EngineState {
   if (state.phase !== 'continueOrLeave') return state;
   const offers = drawSoulOffers(state, 'Win', random, asm);
@@ -1157,9 +1457,21 @@ export function chooseLeave(state: EngineState, random: RandomFn = Math.random, 
     ...state,
     phase: 'soulBar',
     soulOffers: offers,
-    playerAlcohol: Math.max(0, state.playerAlcohol - 4), // 实现补充假设：休息醒酒 4 点
     log: [...state.log, '离开酒吧，进入灵魂酒吧'],
   };
+}
+
+/**
+ * spec §2.9（字节码裁决）：失败后再战 —— DecreseFamAlcohol()：
+ * 梵保留 trunc(AlcoholCurrent × 0.1) 醉意（玩家失败后梵大幅醒酒），玩家醉意清零。
+ * DecreaseLP 扣命属 meta 层，未实现。
+ */
+export function retryAfterDefeat(state: EngineState, random: RandomFn = Math.random, asm: Assumptions = ASSUMPTIONS): EngineState {
+  if (state.phase !== 'gameOver' || state.winner !== 'goddess') return state;
+  const carried = Math.trunc(state.bartenderAlcohol * 0.1);
+  const next = openBattle(state, state.levelIndex, state.roundIndex, carried, random, asm,
+    `失败再战：梵保留 ${carried} 醉意（trunc ×0.1）`);
+  return { ...next, lastBattleLost: false };
 }
 
 // ---------- spec §6: 灵魂系统 ----------
@@ -1278,21 +1590,6 @@ export function leaveSoulBar(state: EngineState, random: RandomFn = Math.random,
     }
   }
 
-  const glasses = dealTable(state.unlockedDrinks, emptyModifiers(), random, asm);
-  return {
-    ...state,
-    phase: 'playDrinkToBoard',
-    levelIndex: nextLevelIndex,
-    roundIndex: nextRoundIndex,
-    turnCount: 1,
-    bartenderAlcohol: 0,
-    bartenderLimit: computeBartenderLimit(nextLevelIndex, nextRoundIndex, state.difficulty),
-    modifiers: emptyModifiers(),
-    glasses,
-    playerGlassIds: [],
-    bartenderGlassIds: [],
-    proposedRules: [],
-    winner: null,
-    log: [...state.log, `进入关卡 ${nextLevelIndex + 1} 第 ${nextRoundIndex + 1} 轮`],
-  };
+  return openBattle(state, nextLevelIndex, nextRoundIndex, 0, random, asm,
+    `进入关卡 ${nextLevelIndex + 1} 第 ${nextRoundIndex + 1} 轮`);
 }

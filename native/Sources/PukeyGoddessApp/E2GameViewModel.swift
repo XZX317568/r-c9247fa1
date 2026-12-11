@@ -1,13 +1,12 @@
 //
 //  E2GameViewModel.swift
-//  Observable state container bridging Engine2 (pure, value-type) and SwiftUI.
+//  Observable state container bridging Engine2 (v2.1 pure, value-type) and SwiftUI.
 //
 //  Every engine call is funnelled through this view model; each applied state
 //  is immediately persisted through E2SaveStore. UI-only orchestration lives
 //  here too: the pending glass target for 查验/恶魔的祝福/天堂地狱/碎杯破局
-//  style tricks (the engine's playTrick takes an optional targetGlassId, and
-//  in practice the player should always be able to aim) and the undoable
-//  two-glass selection for 双杯双饮.
+//  style tricks, the undoable two-glass staging for 双杯双饮, and the
+//  discard-mode selection set for 超限强制弃牌 (spec §2.6).
 //
 
 import Foundation
@@ -18,6 +17,8 @@ final class E2GameViewModel: ObservableObject {
     @Published private(set) var pendingTrickIndex: Int?
     /// 选杯阶段已点选但尚未提交/锁定的杯（双杯双饮可撤销）
     @Published private(set) var stagedGlassIds: [Int] = []
+    /// 弃牌模式下玩家已点选待弃的手牌 index（spec §2.6）
+    @Published private(set) var discardSelection: [Int] = []
     /// 最近一次战斗是否新开局（用于 intro 界面）
     @Published private(set) var hasRun = false
 
@@ -54,13 +55,10 @@ final class E2GameViewModel: ObservableObject {
     // MARK: - 状态应用（自动存档）
 
     private func apply(_ newState: E2EngineState) {
-        withMutationCleanup(newState)
-    }
-
-    private func withMutationCleanup(_ newState: E2EngineState) {
         if newState.phase != state.phase {
-            // 阶段切换：清理选杯暂存与待决目标
+            // 阶段切换：清理选杯暂存/待决目标/弃牌选择
             stagedGlassIds = []
+            discardSelection = []
         }
         if newState.phase != .selectTrickCard {
             pendingTrickIndex = nil
@@ -75,24 +73,31 @@ final class E2GameViewModel: ObservableObject {
     func newGame(difficulty: E2Difficulty) {
         pendingTrickIndex = nil
         stagedGlassIds = []
+        discardSelection = []
         hasRun = true
         apply(Self.freshBattle(data: data, difficulty: difficulty, endings: saveStore.loadEndings()))
     }
 
-    /// gameOver/victory 结算画面的「再来一局」
+    /// gameOver/victory 结算画面的「重开」（全新一局）
     func restartSameDifficulty() {
         newGame(difficulty: state.difficulty)
+    }
+
+    /// gameOver 的「再战」：spec §2.9 失败再战 —— 梵保留 trunc(×0.1) 醉意
+    func retryAfterDefeat() {
+        apply(Engine2.retryAfterDefeat(data: data, state: state))
     }
 
     func wipeSave() {
         saveStore.clear()
         pendingTrickIndex = nil
         stagedGlassIds = []
+        discardSelection = []
         hasRun = false
         apply(Self.freshBattle(data: data, difficulty: .normal, endings: saveStore.loadEndings()))
     }
 
-    // MARK: - spec §2.1 上酒阶段
+    // MARK: - spec §2.2 上酒阶段
 
     func rerollBoard() {
         apply(Engine2.rerollBoard(data: data, state: state))
@@ -102,10 +107,9 @@ final class E2GameViewModel: ObservableObject {
         apply(Engine2.acceptBoard(data: data, state: state))
     }
 
+    /// 重掷费用（spec §2.2 递增：base × (rerollCount+1)，免费次数优先）
     var rerollCost: Int {
-        let free = Engine2.freeChangeCount(data: data, state: state) > 0
-        if free { return 0 }
-        return Int(Engine2.rerollCost(data: data, state: state) * state.modifiers.magnitude)
+        Int(Engine2.rerollCost(data: data, state: state))
     }
 
     var freeRerollsRemaining: Int {
@@ -126,6 +130,7 @@ final class E2GameViewModel: ObservableObject {
     /// 出牌。有可选目标杯时进入待决状态（点杯后自动结算），否则直接执行。
     func playTrick(handIndex: Int) {
         guard trickUseError(handIndex: handIndex) == nil else { return }
+        guard state.hand.indices.contains(handIndex) else { return }
         if !targetableGlasses().isEmpty {
             pendingTrickIndex = handIndex
         } else {
@@ -160,42 +165,45 @@ final class E2GameViewModel: ObservableObject {
         state.modifiers.trickTax ? Int(10.0 * state.modifiers.magnitude) : 0
     }
 
-    // MARK: - spec §2.4 选杯阶段
+    // MARK: - spec §2.1 ping-pong 选杯阶段
 
-    var playerPicksNeeded: Int {
-        state.pendingTrick.doubleDrink ? 2 : 1
+    /// 轮到玩家出手（waitingOn 驱动，spec §2.1）
+    var isPlayerPickTurn: Bool {
+        state.phase == .selectGlass && state.waitingOn == .player
     }
 
-    /// 选杯阶段点杯：进入暂存（可撤销），满足数量后由 confirmStagedGlasses 提交。
-    /// 引擎 selectGlass 在凑满数量时立即锁定，所以双杯场景必须本地暂存。
-    /// 引擎本身不拦截梵已锁定的杯，此处与原作一致禁止点选。
+    var playerPicksNeeded: Int {
+        Engine2.playerPickQuota(state: state)
+    }
+
+    /// 选杯阶段点杯：单杯直接提交（引擎 ping-pong 自动推进梵）；
+    /// 双杯双饮在本地暂存（可撤销），「确认 2 杯」后逐杯提交。
     func tapGlassForSelection(_ glassId: Int) {
-        guard state.phase == .selectGlassPlayer else { return }
+        guard isPlayerPickTurn else { return }
+        guard playerPicksNeeded > 0 else { return } // 碎杯破局配额 0：引擎自动锁定
         guard let glass = state.glasses.first(where: { $0.id == glassId }), !glass.consumed else { return }
         guard !state.bartenderGlassIds.contains(glassId) else { return }
-        if state.pendingTrick.skipPlayerSelect {
-            // 碎杯破局：点杯无意义，由「跳过选杯」按钮推进
-            return
-        }
         if stagedGlassIds.contains(glassId) {
             stagedGlassIds.removeAll { $0 == glassId }
             return
         }
         guard stagedGlassIds.count < playerPicksNeeded else { return }
         if playerPicksNeeded == 1 {
-            // 单杯直接提交（引擎立即锁定）
+            // 单杯直接提交（引擎立即 ping-pong 推进）
             apply(Engine2.selectGlass(data: data, state: state, glassId: glassId))
         } else {
             stagedGlassIds.append(glassId)
         }
     }
 
-    /// 双杯双饮：确认提交暂存的两杯
+    /// 双杯双饮：确认提交暂存的两杯（引擎逐杯 ping-pong，梵的中间穿插选择由引擎自动处理）
     func confirmStagedGlasses() {
         guard stagedGlassIds.count >= playerPicksNeeded else { return }
         var next = state
         for id in stagedGlassIds {
-            next = Engine2.selectGlass(data: data, state: next, glassId: id)
+            if next.phase == .selectGlass && next.waitingOn == .player {
+                next = Engine2.selectGlass(data: data, state: next, glassId: id)
+            }
         }
         stagedGlassIds = []
         apply(next)
@@ -205,27 +213,53 @@ final class E2GameViewModel: ObservableObject {
         stagedGlassIds = []
     }
 
-    func confirmSkipSelect() {
-        apply(Engine2.confirmSkipSelect(data: data, state: state))
+    // MARK: - spec §2.6 超限弃牌
+
+    /// 弃牌需要弃掉的数量
+    var discardNeededCount: Int {
+        max(0, state.hand.count - handLimit)
     }
 
-    // MARK: - spec §2.7/2.8 揭晓与抽卡推进
-
-    /// cheer 之后的「继续」按钮：当前状态已进入 drawCard / gameOver /
-    /// continueOrLeave 之一（引擎在锁定选杯时一次性结算）。
-    /// drawCard 阶段点「继续」调 advanceAfterDraw → 规则提案。
-    func advanceAfterDraw() {
-        apply(Engine2.advanceAfterDraw(data: data, state: state))
+    /// 点选手牌加入/移出弃牌选择集
+    func toggleDiscardSelection(_ handIndex: Int) {
+        guard state.phase == .discardMode else { return }
+        if discardSelection.contains(handIndex) {
+            discardSelection.removeAll { $0 == handIndex }
+        } else if discardSelection.count < discardNeededCount {
+            discardSelection.append(handIndex)
+        }
     }
 
-    // MARK: - spec §2.9 规则提案
+    /// 确认弃牌（spec §2.6 EnterDiscardMode → OnDiscardConfirmed）
+    func confirmDiscard() {
+        guard state.phase == .discardMode else { return }
+        guard !discardSelection.isEmpty else { return }
+        apply(Engine2.discardCards(data: data, state: state, indexes: discardSelection))
+    }
+
+    // MARK: - spec §2.7 规则提案（Accept/付费 Change 两键）
 
     func acceptRuleProposal() {
         apply(Engine2.acceptRuleProposal(data: data, state: state))
     }
 
-    func rejectRuleProposal() {
-        apply(Engine2.rejectRuleProposal(data: data, state: state))
+    func changeRuleProposal() {
+        apply(Engine2.changeRuleProposal(data: data, state: state))
+    }
+
+    /// 换规则费用（占位 famRuleChangeCostBase × (count+1)，§11-6 native 黑盒）
+    var famRuleChangeCost: Int {
+        Int(Engine2.famRuleChangeCost(state: state))
+    }
+
+    var canAffordRuleChange: Bool {
+        state.coins >= famRuleChangeCost
+    }
+
+    // MARK: - spec §2.8 TP 3 选 1
+
+    func chooseTpCard(_ index: Int) {
+        apply(Engine2.chooseTpCard(data: data, state: state, index: index))
     }
 
     // MARK: - spec §8 继续/离开 与 §6 灵魂酒吧
@@ -254,6 +288,11 @@ final class E2GameViewModel: ObservableObject {
 
     var handLimit: Int {
         Engine2.handLimit(data: data, state: state)
+    }
+
+    /// 先手展示文案（spec §2.1 骰子）
+    var diceCaption: String {
+        "骰子 \(state.diceRoll) · \(state.roundStarter == .player ? "你先手" : "梵先手")"
     }
 
     func drink(_ asset: String) -> E2DrinkDef? {

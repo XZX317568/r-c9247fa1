@@ -1,12 +1,13 @@
 //
 //  E2UISmokeTests.swift
-//  GameCore2 — v2 UI 层 smoke 测试的引擎侧等价物。
+//  GameCore2 — v2 UI 层 smoke 测试的引擎侧等价物（v2.1 适配）。
 //
 //  说明：E2GameViewModel 位于 app target，unit-test bundle 无法直接引用
 //  （除非把 SwiftUI app 源码并入测试 target，风险大于收益）。这里复刻
 //  ViewModel 的完整驱动逻辑（与 E2GameViewModel 逐条对应），验证：
 //  1. 存档 round-trip（E2SaveStore 编解码无损）
 //  2. 自动对局在有限步数内推进不卡死、不崩溃，且状态机转移合法
+//  3. ViewModel 依赖的派生逻辑（骰子/费用/上限）自查
 //
 
 import XCTest
@@ -30,7 +31,7 @@ final class E2UISmokeTests: XCTestCase {
         state.unlockedEndings = ["T_ENDING_010"]
         state = Engine2.acceptBoard(data: data, state: state)
         state = Engine2.passTrick(data: data, state: state)
-        if let glass = state.glasses.first(where: { !$0.consumed }) {
+        if state.waitingOn == .player, let glass = state.glasses.first(where: { !$0.consumed }) {
             state = Engine2.selectGlass(data: data, state: state, glassId: glass.id)
         }
 
@@ -58,7 +59,7 @@ final class E2UISmokeTests: XCTestCase {
         for step in 0..<400 {
             visitedPhases.insert(state.phase)
             // 卡死检测：同一 phase 连续多步且日志/回合毫无变化
-            let signature = "\(state.phase)-\(state.turnCount)-\(state.log.count)-\(state.playerAlcohol)-\(state.bartenderAlcohol)"
+            let signature = "\(state.phase)-\(state.turnCount)-\(state.log.count)-\(state.playerAlcohol)-\(state.bartenderAlcohol)-\(state.hand.count)"
             if signature == lastSignature {
                 stallCount += 1
                 XCTAssertLessThan(stallCount, 6, "状态机在 \(state.phase) 卡死")
@@ -72,9 +73,6 @@ final class E2UISmokeTests: XCTestCase {
             case .playDrinkToBoard:
                 state = Engine2.acceptBoard(data: data, state: state)
 
-            case .shuffleDrinks:
-                XCTFail("shuffleDrinks 不应停留（引擎内瞬时态）")
-
             case .selectTrickCard:
                 // 50% 尝试出第一张可用卡，否则 pass —— 与 UI 行为等价
                 if step % 2 == 0, let index = state.hand.indices.first(where: {
@@ -83,7 +81,7 @@ final class E2UISmokeTests: XCTestCase {
                     let targets = state.glasses.filter { !$0.consumed }
                     state = Engine2.playTrick(data: data, state: state, handIndex: index,
                                               targetGlassId: targets.first?.id)
-                    // 出牌后若仍在出卡阶段（未 forceMove），pass 继续
+                    // 出牌后若仍在出卡阶段（非 forceMove），pass 继续
                     if state.phase == .selectTrickCard {
                         state = Engine2.passTrick(data: data, state: state)
                     }
@@ -91,33 +89,46 @@ final class E2UISmokeTests: XCTestCase {
                     state = Engine2.passTrick(data: data, state: state)
                 }
 
-            case .selectGlassPlayer:
-                if state.pendingTrick.skipPlayerSelect {
-                    state = Engine2.confirmSkipSelect(data: data, state: state)
-                } else {
-                    let needed = state.pendingTrick.doubleDrink ? 2 : 1
+            case .selectGlass:
+                // ping-pong：轮到玩家才需要出手；轮到梵属引擎内部推进（防御性断言）
+                if state.waitingOn == .player {
+                    let needed = Engine2.playerPickQuota(state: state)
                     let available = state.glasses.filter {
-                        !$0.consumed && !state.bartenderGlassIds.contains($0.id)
+                        !$0.consumed && !state.playerGlassIds.contains($0.id) && !state.bartenderGlassIds.contains($0.id)
                     }.map { $0.id }
-                    for id in available.prefix(needed) {
-                        state = Engine2.selectGlass(data: data, state: state, glassId: id)
+                    for id in available.prefix(max(needed, 1)) {
+                        if state.phase == .selectGlass && state.waitingOn == .player {
+                            state = Engine2.selectGlass(data: data, state: state, glassId: id)
+                        }
                     }
                     // 选不出来（极端：无可选杯）则强退防死循环
-                    if state.phase == .selectGlassPlayer {
+                    if state.phase == .selectGlass && state.waitingOn == .player
+                        && available.isEmpty {
+                        XCTFail("选杯阶段轮到玩家但无可选杯 —— 引擎死锁")
+                        break
+                    }
+                } else {
+                    // waitingOn 为 bartender/nil 时引擎应已自动推进 —— 防御性断言
+                    if state.waitingOn == .bartender {
+                        XCTFail("waitingOn=bartender 不应停留（引擎自动推进梵）")
                         break
                     }
                 }
 
-            case .selectedGlassBoth, .cheer:
-                XCTFail("锁定/结算为引擎内瞬时态，UI 不应观察到停留")
-
-            case .drawCard:
-                state = Engine2.advanceAfterDraw(data: data, state: state)
+            case .discardMode:
+                // 弃牌：弃第一张直到回到正常流程
+                state = Engine2.discardCards(data: data, state: state, indexes: [0])
 
             case .ruleProposal:
-                state = step % 2 == 0
-                    ? Engine2.acceptRuleProposal(data: data, state: state)
-                    : Engine2.rejectRuleProposal(data: data, state: state)
+                // 两键（A5 证伪免费拒绝）：Accept 或付费 Change（钱够才按）
+                if step % 3 == 1, state.coins >= Int(Engine2.famRuleChangeCost(state: state)) {
+                    state = Engine2.changeRuleProposal(data: data, state: state)
+                } else {
+                    state = Engine2.acceptRuleProposal(data: data, state: state)
+                }
+
+            case .tpCardChoice:
+                state = Engine2.chooseTpCard(data: data, state: state, index: 0)
 
             case .continueOrLeave:
                 state = step % 3 == 0
@@ -132,26 +143,23 @@ final class E2UISmokeTests: XCTestCase {
                 }
                 state = Engine2.leaveSoulBar(data: data, state: state)
 
-            case .gameOver, .victory:
-                // 一局结束：验证 unlockedEndings 记录，然后重开
+            case .gameOver:
+                // 一局结束：验证 unlockedEndings 记录，失败优先再战（spec §2.9）
                 if state.winner == .goddess {
                     XCTAssertTrue(state.unlockedEndings.contains("T_ENDING_010"))
+                    state = Engine2.retryAfterDefeat(data: data, state: state)
+                } else {
+                    state = Engine2.newBattle(data: data, difficulty: .normal)
                 }
-                state = Engine2.newBattle(data: data, difficulty: .normal)
-            }
 
-            // 选杯死锁兜底（不应发生，但保护测试自身）
-            if state.phase == .selectGlassPlayer,
-               state.glasses.allSatisfy({ $0.consumed || state.bartenderGlassIds.contains($0.id) }) {
-                XCTFail("选杯阶段无可选杯 —— 引擎死锁")
-                break
+            case .victory:
+                state = Engine2.newBattle(data: data, difficulty: .normal)
             }
         }
 
-        // 自动对局应至少触达规则提案与抽卡阶段（覆盖主要流转链）
+        // 自动对局应至少触达主要流转链
         XCTAssertTrue(visitedPhases.contains(.selectTrickCard))
-        XCTAssertTrue(visitedPhases.contains(.selectGlassPlayer))
-        XCTAssertTrue(visitedPhases.contains(.drawCard))
+        XCTAssertTrue(visitedPhases.contains(.selectGlass))
         XCTAssertTrue(visitedPhases.contains(.ruleProposal))
         XCTAssertTrue(visitedPhases.contains(.playDrinkToBoard))
     }
@@ -160,7 +168,7 @@ final class E2UISmokeTests: XCTestCase {
 
     func testViewModelDerivations() {
         let state = Engine2.newBattle(data: data, difficulty: .normal)
-        // 重掷费用：L1 为 0（免费）
+        // 重掷费用：L1 base=0（占位）× (0+1) = 0
         XCTAssertEqual(Engine2.rerollCost(data: data, state: state), 0)
         // 手牌上限默认 4
         XCTAssertEqual(Engine2.handLimit(data: data, state: state), 4)
@@ -170,7 +178,12 @@ final class E2UISmokeTests: XCTestCase {
                                          playerAlcohol: 0, playerLimit: 14)
             XCTAssertTrue(rank >= 0 && rank < max(skill.ranks.count, 1))
         }
-        // 双杯双饮目标杯集合非空（开局 6 杯）
-        XCTAssertEqual(state.glasses.count, 6)
+        // 开局 3 杯制（spec §2.2 字节码裁决）
+        XCTAssertEqual(state.glasses.count, 3)
+        // 骰子 1-6 且 waitingOn 初始为 nil
+        XCTAssertTrue((1...6).contains(state.diceRoll))
+        XCTAssertNil(state.waitingOn)
+        // 换规则费用递增占位
+        XCTAssertEqual(Engine2.famRuleChangeCost(state: state), E2Assumptions.standard.famRuleChangeCostBase)
     }
 }

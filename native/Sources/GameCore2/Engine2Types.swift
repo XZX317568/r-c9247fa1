@@ -376,20 +376,18 @@ public struct E2Glass: Equatable, Codable {
     public var baseAlcohol: Double
     public var revealed: Bool
     public var consumed: Bool
-    /// 喝酒后概率获得的技能卡（上桌时按权重表预抽，nil 无）
-    public var attachedSkill: String?
-    /// 特殊附带技能（路西法苦艾酒等特殊酒）
+    /// 特殊附带技能（路西法苦艾酒等特殊酒）。
+    /// v2.1 注：普通 AdditionalSkills 抽卡已改为喝酒时被动抽取（spec §2.6），不再上桌预抽。
     public var specialSkill: String?
 
     public init(id: Int, drinkAsset: String, alcohol: Double, baseAlcohol: Double,
-                revealed: Bool, consumed: Bool, attachedSkill: String?, specialSkill: String?) {
+                revealed: Bool, consumed: Bool, specialSkill: String?) {
         self.id = id
         self.drinkAsset = drinkAsset
         self.alcohol = alcohol
         self.baseAlcohol = baseAlcohol
         self.revealed = revealed
         self.consumed = consumed
-        self.attachedSkill = attachedSkill
         self.specialSkill = specialSkill
     }
 }
@@ -535,16 +533,14 @@ public struct E2PendingTrick: Equatable, Codable {
 }
 
 public enum E2Phase: String, Equatable, Codable {
-    case playDrinkToBoard   // spec §2.1 上酒（可重掷）
-    case shuffleDrinks      // spec §2.2 洗牌（演出，无决策）
-    case selectTrickCard    // spec §2.3 出卡
-    case selectGlassPlayer  // spec §2.4 玩家选杯
-    case selectedGlassBoth  // spec §2.6 锁定
-    case cheer              // spec §2.7 Cheer 结算
-    case drawCard           // spec §2.8 抽卡阶段
-    case ruleProposal       // spec §2.9 女神规则提案
+    case playDrinkToBoard   // spec §2.2 上酒（可重掷/接受）
+    case selectTrickCard    // spec §2.3 出卡（可连出多张，pass 进选杯）
+    case selectGlass        // spec §2.1 ping-pong 选杯（waitingOn 指示轮到谁）
+    case discardMode        // spec §2.6 手牌超限强制弃牌
+    case ruleProposal       // spec §2.7 女神规则提案（Accept/付费 Change 两键）
+    case tpCardChoice       // spec §2.8 TP 满 3 免费 3 选 1 技能卡
     case soulBar            // spec §6 灵魂酒吧（胜利后）
-    case continueOrLeave    // spec §8 继续/离开选择
+    case continueOrLeave    // spec §2.10/§8 BustBartender 继续/离开选择
     case gameOver
     case victory
 }
@@ -638,8 +634,26 @@ public struct E2EngineState: Equatable, Codable {
     public var pendingTrick: E2PendingTrick
     public var nextRoundBuffs: E2NextRoundBuffs
     public var soulOffers: [String]
-    /// 强制梵先手标志（A6 掷硬币结果）
+    /// spec §2.1（A6 证伪）：开局骰子 1-6，≥4 玩家先手。全场战斗只掷一次。
+    public var diceRoll: Int
+    /// spec §2.1：骰子决定的正常循环先手（1stCheers 首杯例外，见 isFirstCheer）
     public var roundStarter: E2RoundStarter
+    /// spec §2.1 1stCheers：本场战斗第一轮选杯玩家固定先选一杯（实现注：与骰子关系的裁决存疑，见 asm.firstCheerPlayerFirst）
+    public var isFirstCheer: Bool
+    /// spec §2.1 ping-pong：选杯阶段当前轮到谁（UI 驱动依据）
+    public var waitingOn: E2RoundStarter?
+    /// spec §2.5：有序牌堆（酒资产），喝掉的酒随机插回（AddDrinkToDeckRandom），补杯从堆顶抽取
+    public var drinkDeck: [String]
+    /// spec §2.2：本场已重掷次数（费用递增输入）
+    public var rerollCount: Int
+    /// spec §2.7：本场换规则次数（费用递增输入，native GetFamRuleChangeCost 占位）
+    public var famRuleChangeCount: Int
+    /// spec §2.8：TP 满 3 时的 3 张候选技能卡（tpCardChoice 阶段展示）
+    public var tpCardOptions: [String]
+    /// discardMode 弃牌完成后返回的阶段（ruleProposal / continueOrLeave）
+    public var discardReturnPhase: E2Phase?
+    /// spec §2.9：玩家失败重战时梵保留 trunc(×0.1) 醉意 —— 记录上一场是否失败
+    public var lastBattleLost: Bool
     public var winner: E2Winner?
     public var unlockedEndings: [String]
     public var messages: [String]
@@ -653,7 +667,10 @@ public struct E2EngineState: Equatable, Codable {
                 ownedSouls: [String], keyItems: [String], levelWinCount: Int, tpTrack: Double,
                 modifiers: E2RoundModifiers, proposedRules: [String], proposedChangeCost: Double,
                 pendingTrick: E2PendingTrick, nextRoundBuffs: E2NextRoundBuffs, soulOffers: [String],
-                roundStarter: E2RoundStarter, winner: E2Winner?, unlockedEndings: [String],
+                diceRoll: Int, roundStarter: E2RoundStarter, isFirstCheer: Bool,
+                waitingOn: E2RoundStarter?, drinkDeck: [String], rerollCount: Int,
+                famRuleChangeCount: Int, tpCardOptions: [String], discardReturnPhase: E2Phase?,
+                lastBattleLost: Bool, winner: E2Winner?, unlockedEndings: [String],
                 messages: [String], log: [String]) {
         self.phase = phase
         self.difficulty = difficulty
@@ -681,7 +698,16 @@ public struct E2EngineState: Equatable, Codable {
         self.pendingTrick = pendingTrick
         self.nextRoundBuffs = nextRoundBuffs
         self.soulOffers = soulOffers
+        self.diceRoll = diceRoll
         self.roundStarter = roundStarter
+        self.isFirstCheer = isFirstCheer
+        self.waitingOn = waitingOn
+        self.drinkDeck = drinkDeck
+        self.rerollCount = rerollCount
+        self.famRuleChangeCount = famRuleChangeCount
+        self.tpCardOptions = tpCardOptions
+        self.discardReturnPhase = discardReturnPhase
+        self.lastBattleLost = lastBattleLost
         self.winner = winner
         self.unlockedEndings = unlockedEndings
         self.messages = messages

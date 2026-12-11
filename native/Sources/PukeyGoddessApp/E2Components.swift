@@ -143,7 +143,7 @@ struct E2GlassCard: View {
                         .padding(.vertical, 1)
                         .background(.orange.opacity(0.4), in: Capsule())
                 }
-                if !faceUp, !glass.consumed, glass.attachedSkill != nil {
+                if !faceUp, !glass.consumed, glass.specialSkill != nil {
                     Text("✦")
                         .font(.system(size: 9))
                         .foregroundStyle(.teal)
@@ -181,6 +181,8 @@ struct E2HandCardView: View {
     let error: String?
     let taxCost: Int
     var isLockedType: Bool = false
+    /// spec §2.6 弃牌模式：玩家已点选待弃
+    var isDiscardSelected: Bool = false
 
     private var isPassive: Bool { skill?.passive == true }
 
@@ -246,14 +248,16 @@ struct E2HandCardView: View {
         .frame(width: 148, height: 128, alignment: .topLeading)
         .background(
             RoundedRectangle(cornerRadius: 11)
-                .fill(error == nil && !card.faceDown ? Color(red: 0.16, green: 0.09, blue: 0.12) : Color.white.opacity(0.04))
+                .fill(isDiscardSelected ? Color.red.opacity(0.25)
+                      : error == nil && !card.faceDown ? Color(red: 0.16, green: 0.09, blue: 0.12) : Color.white.opacity(0.04))
                 .overlay(
                     RoundedRectangle(cornerRadius: 11)
                         .stroke(
-                            error == nil && !card.faceDown
+                            isDiscardSelected ? Color.red
+                                : error == nil && !card.faceDown
                                 ? (isPassive ? Color.pink.opacity(0.4) : Color.orange.opacity(0.5))
                                 : Color.white.opacity(0.1),
-                            lineWidth: 1.2
+                            lineWidth: isDiscardSelected ? 2 : 1.2
                         )
                 )
         )

@@ -144,9 +144,8 @@ export type Glass = {
   baseAlcohol: number;
   revealed: boolean;
   consumed: boolean;
-  /** 喝酒后概率获得的技能卡（上桌时按权重表预抽，null 无） */
-  attachedSkill: string | null;
-  /** 特殊附带技能（路西法苦艾酒等特殊酒） */
+  /** 特殊附带技能（路西法苦艾酒等特殊酒）。
+   *  v2.1 注：普通 AdditionalSkills 抽卡已改为喝酒时被动抽取（spec §2.6），不再上桌预抽。 */
   specialSkill: string | null;
 };
 
@@ -208,16 +207,14 @@ export type PendingTrickFlags = {
 };
 
 export type Phase =
-  | 'playDrinkToBoard'   // spec §2.1 上酒（可重掷）
-  | 'shuffleDrinks'      // spec §2.2 洗牌（演出，无决策）
-  | 'selectTrickCard'    // spec §2.3 出卡
-  | 'selectGlassPlayer'  // spec §2.4 玩家选杯
-  | 'selectedGlassBoth'  // spec §2.6 锁定
-  | 'cheer'              // spec §2.7 Cheer 结算（引擎内部立即结算，作为结果阶段标记）
-  | 'drawCard'           // spec §2.8 抽卡阶段（含规则提案，等待进入下一轮）
-  | 'ruleProposal'       // spec §2.9 女神规则提案
+  | 'playDrinkToBoard'   // spec §2.2 上酒（可重掷/接受）
+  | 'selectTrickCard'    // spec §2.3 出卡（可连出多张，pass 进选杯）
+  | 'selectGlass'        // spec §2.1 ping-pong 选杯（waitingOn 指示轮到谁）
+  | 'discardMode'        // spec §2.6 手牌超限强制弃牌
+  | 'ruleProposal'       // spec §2.7 女神规则提案（Accept/付费 Change 两键）
+  | 'tpCardChoice'       // spec §2.8 TP 满 3 免费 3 选 1 技能卡
   | 'soulBar'            // spec §6 灵魂酒吧（胜利后）
-  | 'continueOrLeave'    // spec §8 BustBartender 继续/离开选择
+  | 'continueOrLeave'    // spec §2.10/§8 BustBartender 继续/离开选择
   | 'gameOver'
   | 'victory';
 
@@ -264,8 +261,26 @@ export type EngineState = {
   pendingTrick: PendingTrickFlags;
   nextRoundBuffs: NextRoundBuffs;
   soulOffers: string[];
-  /** 强制梵先手标志（A6 掷硬币结果） */
+  /** spec §2.1（A6 证伪）：开局骰子 1-6，≥4 玩家先手。全场战斗只掷一次。 */
+  diceRoll: number;
+  /** spec §2.1：骰子决定的正常循环先手（1stCheers 首杯例外，见 isFirstCheer） */
   roundStarter: 'player' | 'bartender';
+  /** spec §2.1 1stCheers：本场战斗第一轮选杯玩家固定先选一杯（实现注：与骰子关系的裁决存疑，见 asm.firstCheerPlayerFirst） */
+  isFirstCheer: boolean;
+  /** spec §2.1 ping-pong：选杯阶段当前轮到谁（UI 驱动依据） */
+  waitingOn: 'player' | 'bartender' | null;
+  /** spec §2.5：有序牌堆（酒资产），喝掉的酒随机插回（AddDrinkToDeckRandom），补杯从堆顶抽取 */
+  drinkDeck: string[];
+  /** spec §2.2：本场已重掷次数（费用递增输入） */
+  rerollCount: number;
+  /** spec §2.7：本场换规则次数（费用递增输入，native GetFamRuleChangeCost 占位） */
+  famRuleChangeCount: number;
+  /** spec §2.8：TP 满 3 时的 3 张候选技能卡（tpCardChoice 阶段展示） */
+  tpCardOptions: string[];
+  /** discardMode 弃牌完成后返回的阶段（ruleProposal / continueOrLeave） */
+  discardReturnPhase: Phase | null;
+  /** spec §2.9：玩家失败重战时梵保留 trunc(×0.1) 醉意 —— 记录上一场是否失败 */
+  lastBattleLost: boolean;
   winner: Winner;
   unlockedEndings: string[];
   messages: string[];

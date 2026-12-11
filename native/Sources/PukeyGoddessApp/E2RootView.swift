@@ -1,14 +1,19 @@
 //
 //  E2RootView.swift
-//  引擎 v2 的原生 SwiftUI 游戏界面。严格按 Engine2 的 E2Phase 驱动：
-//  引擎每一步都是纯函数转移（acceptBoard 直接进入 selectTrickCard，
-//  shuffleDrinks/selectedGlassBoth/cheer 为引擎内瞬时演出态），
-//  UI 不发明额外流转，只做呈现与输入转发。
+//  引擎 v2.1（字节码裁决版）的原生 SwiftUI 游戏界面。严格按 Engine2 的 E2Phase 驱动：
+//  引擎每一步都是纯函数转移，UI 不发明额外流转，只做呈现与输入转发。
+//
+//  v2.1 阶段映射（spec docs/engine-v2-spec.md）：
+//   playDrinkToBoard（3 杯+重掷递增费用+骰子展示）→ selectTrickCard（可连出多张）
+//   → selectGlass（ping-pong，waitingOn 驱动）→（Cheer 先梵后玩家顺序结算，日志呈现）
+//   → discardMode?（超限强制弃牌）→ ruleProposal（Accept/付费 Change 两键）
+//   → tpCardChoice?（TP 满 3 免费 3 选 1）→ continueOrLeave → soulBar → 下一轮
 //
 //  布局适配：
-//   - iPad / regular width：牌桌一行 × 操作区在左，手牌与日志在右，最大宽度 ~900pt 居中
-//   - iPhone 竖屏：6 杯 2行×3列，上下堆叠
-//   - iPhone 横屏（vertical compact）：6 杯 1行×6列紧凑排
+//   - iPad / regular width：内容垂直居中分布（修复顶天留底），左牌桌+操作区、
+//     右手牌与日志，最大内容宽度 ~980pt 居中，醉意条限宽 560pt
+//   - iPhone 竖屏：3 杯一行，上下堆叠
+//   - iPhone 横屏（vertical compact）：3 杯一行紧凑排
 //
 
 import SwiftUI
@@ -18,40 +23,56 @@ struct E2RootView: View {
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.verticalSizeClass) private var vSize
 
+    /// 醉意条/牌桌主内容限宽（iPad 不顶天留底的关键约束之一）
+    private let meterMaxWidth: CGFloat = 560
+    private let contentMaxWidth: CGFloat = 980
+
     var body: some View {
         ZStack {
             E2Theme.background
 
             if hSize == .regular {
-                // iPad / 横屏宽布局：左右分栏
-                VStack(spacing: 10) {
+                // iPad / regular width：上下弹性分布，内容垂直居中
+                VStack(spacing: 0) {
                     hud
-                    HStack(alignment: .top, spacing: 16) {
-                        VStack(spacing: 12) {
-                            glassesGrid(columns: 6)
+                        .frame(maxWidth: contentMaxWidth)
+                        .padding(.top, 12)
+                    Spacer(minLength: 12)
+                    HStack(alignment: .center, spacing: 20) {
+                        VStack(spacing: 14) {
+                            diceBanner
+                            glassesGrid(columns: 3)
                             actionPanel
                         }
                         .frame(maxWidth: .infinity)
                         sidePanel
-                            .frame(width: 320)
+                            .frame(width: 330)
                     }
-                    .frame(maxWidth: 900)
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: contentMaxWidth)
+                    Spacer(minLength: 12)
+                    logPanel
+                        .frame(maxWidth: contentMaxWidth)
+                        .padding(.bottom, 10)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.horizontal, 16)
-                .padding(.vertical, 8)
             } else {
+                // iPhone：上下堆叠；竖屏内容沿主轴分布，避免顶部挤压底部空白
                 ScrollView {
                     VStack(spacing: 12) {
                         hud
-                        glassesGrid(columns: vSize == .compact ? 6 : 3)
+                        diceBanner
+                        glassesGrid(columns: 3)
                         actionPanel
                         handPanel
                         logPanel
                     }
+                    .frame(maxWidth: vSize == .compact ? .infinity : meterMaxWidth)
+                    .frame(maxWidth: .infinity)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
                 }
+                .scrollBounceBehavior(.basedOnSize)
             }
         }
     }
@@ -77,14 +98,24 @@ struct E2RootView: View {
                         .font(.subheadline.monospacedDigit().bold())
                         .contentTransition(.numericText())
                 }
+                HStack(spacing: 4) {
+                    Image(systemName: "bolt.fill")
+                        .foregroundStyle(.teal)
+                    Text("TP \(E2GameViewModel.formatNumber(vm.state.tpTrack))/3")
+                        .font(.caption.monospacedDigit().bold())
+                        .foregroundStyle(.teal)
+                }
             }
 
+            // 醉意条限宽居中（iPad 不铺满整行的关键约束）
             HStack(spacing: 14) {
                 E2AlcoholMeter(label: "你的醉意", value: vm.state.playerAlcohol, limit: vm.playerLimit,
                                color: .red, note: alcoholNote)
                 E2AlcoholMeter(label: "梵的醉意", value: vm.state.bartenderAlcohol, limit: vm.state.bartenderLimit,
                                color: .purple, note: nil)
             }
+            .frame(maxWidth: meterMaxWidth)
+            .frame(maxWidth: .infinity)
 
             E2ActiveRulesRow(rules: vm.state.modifiers.activeRules) { asset in
                 vm.rule(asset)?.name ?? asset
@@ -110,13 +141,38 @@ struct E2RootView: View {
         return notes.isEmpty ? nil : notes.joined(separator: " ")
     }
 
-    // MARK: - 牌桌
+    // MARK: - 骰子横幅（spec §2.1：开局掷一次，1stCheers 玩家先选）
+
+    @ViewBuilder
+    private var diceBanner: some View {
+        // 仅在上酒/出牌阶段展示战斗开局信息；进入选杯后焦点转移给等待提示
+        if vm.state.phase == .playDrinkToBoard || vm.state.phase == .selectTrickCard {
+            HStack(spacing: 6) {
+                Text("🎲")
+                Text(vm.diceCaption)
+                    .font(.caption.bold())
+                if vm.state.isFirstCheer {
+                    Text("揭幕战：你先选")
+                        .font(.caption2.bold())
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(.teal.opacity(0.25), in: Capsule())
+                }
+            }
+            .foregroundStyle(.white.opacity(0.85))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(.white.opacity(0.06), in: Capsule())
+        }
+    }
+
+    // MARK: - 牌桌（3 杯制，spec §2.2/§2.5）
 
     private func glassesGrid(columns: Int) -> some View {
-        let cols = Array(repeating: GridItem(.flexible(), spacing: 8), count: columns)
+        let cols = Array(repeating: GridItem(.flexible(), spacing: 10), count: columns)
         let targeting = vm.pendingTrickIndex != nil
-        let selecting = vm.state.phase == .selectGlassPlayer && !vm.state.pendingTrick.skipPlayerSelect
-        return LazyVGrid(columns: cols, spacing: 8) {
+        let selecting = vm.isPlayerPickTurn
+        return LazyVGrid(columns: cols, spacing: 10) {
             ForEach(vm.state.glasses, id: \.id) { glass in
                 let tappable = (selecting && !glass.consumed && !vm.state.bartenderGlassIds.contains(glass.id))
                     || (targeting && !glass.consumed)
@@ -154,21 +210,16 @@ struct E2RootView: View {
         switch vm.state.phase {
         case .playDrinkToBoard:
             boardPhasePanel
-        case .shuffleDrinks:
-            // 引擎内瞬时态：acceptBoard 直接到 selectTrickCard，正常不会停留。
-            // 防御性兜底展示。
-            Text("洗牌中…").font(.subheadline).foregroundStyle(.secondary)
         case .selectTrickCard:
             trickPhasePanel
-        case .selectGlassPlayer:
+        case .selectGlass:
             selectGlassPanel
-        case .selectedGlassBoth, .cheer:
-            // 引擎一次性结算，正常落点不在此；防御性兜底为揭晓面板
-            revealPanel
-        case .drawCard:
-            drawCardPanel
+        case .discardMode:
+            discardModePanel
         case .ruleProposal:
             ruleProposalPanel
+        case .tpCardChoice:
+            tpCardChoicePanel
         case .continueOrLeave:
             continueOrLeavePanel
         case .soulBar:
@@ -180,13 +231,13 @@ struct E2RootView: View {
         }
     }
 
-    // spec §2.1 上酒
+    // spec §2.2 上酒
     private var boardPhasePanel: some View {
         VStack(spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "info.circle")
                     .foregroundStyle(.teal)
-                Text("审视桌面，可付费重掷酒杯；接受后开始对决。酒杯内容被盖住，用「查验」或喝掉揭晓。")
+                Text("审视桌面，可付费重掷一杯（费用递增）；接受后开始对决。酒杯内容被盖住，用「查验」或喝掉揭晓。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -233,7 +284,7 @@ struct E2RootView: View {
         .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
     }
 
-    // spec §2.3 出卡
+    // spec §2.3 出卡（一回合可连出多张，pass 才进选杯）
     private var trickPhasePanel: some View {
         VStack(spacing: 8) {
             if let pending = vm.pendingTrickIndex {
@@ -250,7 +301,7 @@ struct E2RootView: View {
                 .background(.teal.opacity(0.18), in: RoundedRectangle(cornerRadius: 8))
             } else {
                 HStack {
-                    Text(vm.state.roundStarter == .bartender && !vm.state.bartenderGlassIds.isEmpty ? "梵已先手锁定一杯（紫标）" : "打出酒诡卡，或不出直接选杯")
+                    Text("打出酒诡卡（可连出多张），或不出直接选杯")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -272,21 +323,23 @@ struct E2RootView: View {
         .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
     }
 
-    // spec §2.4 选杯
+    // spec §2.1 ping-pong 选杯（waitingOn 驱动）
     private var selectGlassPanel: some View {
         VStack(spacing: 8) {
-            if vm.state.pendingTrick.skipPlayerSelect {
-                Text("碎杯破局生效：本回合跳过选杯")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                E2PrimaryButton(title: "跳过选杯", systemImage: "forward.fill", tint: .teal,
-                                accessibilityId: "btnSkipSelect") {
-                    vm.confirmSkipSelect()
+            if vm.state.waitingOn == .bartender {
+                // 引擎内部自动推进梵，此分支仅防御性兜底（正常转瞬即逝）
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text("梵在挑选…")
+                        .font(.caption)
+                        .foregroundStyle(.purple)
                 }
-            } else {
+                .accessibilityIdentifier("bartenderPicking")
+            } else if vm.isPlayerPickTurn {
                 let needed = vm.playerPicksNeeded
                 HStack {
-                    Text(needed == 2 ? "双杯双饮：选择 2 杯（已选 \(vm.stagedGlassIds.count)/2，可再点取消）" : "选择你要喝的一杯")
+                    Text(needed == 2 ? "双杯双饮：选择 2 杯（已选 \(vm.stagedGlassIds.count)/2，可再点取消）" : "轮到你 —— 选择要喝的一杯")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -309,44 +362,50 @@ struct E2RootView: View {
                         .accessibilityIdentifier("btnConfirmGlasses")
                     }
                 }
+            } else {
+                Text("选杯结算中…")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .padding(10)
         .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
     }
 
-    // 揭晓演出（drawCard/continueOrLeave 共用的结算回顾）
-    private var revealPanel: some View {
-        VStack(spacing: 8) {
-            Text("🍻 Cheer！")
-                .font(.title3.bold())
-            E2MessageLog(messages: vm.recentLog(4))
-        }
-    }
-
-    // spec §2.8 抽卡
-    private var drawCardPanel: some View {
+    // spec §2.6 超限强制弃牌
+    private var discardModePanel: some View {
         VStack(spacing: 10) {
-            revealPanel
-            if !vm.state.hand.isEmpty {
-                HStack(spacing: 6) {
-                    Image(systemName: "rectangle.stack.fill")
-                        .foregroundStyle(.yellow)
-                    Text("当前手牌 \(vm.state.hand.count)/\(vm.handLimit)：" +
-                         vm.state.hand.compactMap { vm.skill($0.asset)?.name }.joined(separator: "、"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.yellow)
+                Text("手牌超限（\(vm.state.hand.count)/\(vm.handLimit)）—— 选择弃掉 \(vm.discardNeededCount) 张")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(.yellow)
             }
-            E2PrimaryButton(title: "继续 ▶", accessibilityId: "btnNext") {
-                vm.advanceAfterDraw()
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Text("已选 \(vm.discardSelection.count)/\(vm.discardNeededCount) 张（点手牌选择）")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Button {
+                vm.confirmDiscard()
+            } label: {
+                Text("确认弃牌")
+                    .font(.subheadline.bold())
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 44)
             }
+            .buttonStyle(.borderedProminent)
+            .tint(.red)
+            .disabled(vm.discardSelection.isEmpty)
+            .accessibilityIdentifier("btnConfirmDiscard")
         }
+        .padding(10)
+        .background(.red.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
     }
 
-    // spec §2.9 规则提案
+    // spec §2.7 规则提案（A5 证伪：只有 Accept / 付费 Change 两键）
     private var ruleProposalPanel: some View {
         VStack(spacing: 10) {
             Text("⚜ 女神的规则提案")
@@ -364,11 +423,6 @@ struct E2RootView: View {
                                 Text(rule.name)
                                     .font(.subheadline.bold())
                                     .foregroundStyle(.purple)
-                                if vm.state.proposedChangeCost > 0 {
-                                    Text("变更代价 \(E2GameViewModel.formatNumber(vm.state.proposedChangeCost))🪙")
-                                        .font(.caption2)
-                                        .foregroundStyle(E2Theme.gold)
-                                }
                             }
                             Text(rule.description)
                                 .font(.caption)
@@ -384,19 +438,67 @@ struct E2RootView: View {
             }
             HStack(spacing: 10) {
                 Button {
-                    vm.rejectRuleProposal()
+                    vm.changeRuleProposal()
                 } label: {
-                    Text("拒绝")
-                        .font(.subheadline.bold())
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: 44)
+                    VStack(spacing: 2) {
+                        Text("换一条")
+                            .font(.subheadline.bold())
+                        Text("-\(vm.famRuleChangeCost)🪙\(vm.canAffordRuleChange ? "" : "（硬币不足）")")
+                            .font(.caption2)
+                            .foregroundStyle(vm.canAffordRuleChange ? E2Theme.gold : .red)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 44)
                 }
                 .buttonStyle(.bordered)
-                .accessibilityIdentifier("btnRejectRules")
+                .disabled(!vm.canAffordRuleChange)
+                .accessibilityIdentifier("btnChangeRule")
 
                 E2PrimaryButton(title: "接受规则", systemImage: "checkmark.seal.fill", tint: .purple,
                                 accessibilityId: "btnAcceptRules") {
                     vm.acceptRuleProposal()
+                }
+            }
+        }
+    }
+
+    // spec §2.8 TP 满 3 免费 3 选 1
+    private var tpCardChoicePanel: some View {
+        VStack(spacing: 10) {
+            Text("⚡ 梵诡共鸣 —— 免费选一张技能卡")
+                .font(.headline)
+                .foregroundStyle(.teal)
+            HStack(spacing: 10) {
+                ForEach(Array(vm.state.tpCardOptions.enumerated()), id: \.offset) { pair in
+                    let index = pair.offset
+                    let asset = pair.element
+                    Button {
+                        vm.chooseTpCard(index)
+                    } label: {
+                        VStack(spacing: 5) {
+                            Text("🃏")
+                                .font(.title2)
+                            Text(vm.skill(asset)?.name ?? asset)
+                                .font(.caption.bold())
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.8)
+                            Text(vm.skill(asset)?.ranks.first?.description ?? "")
+                                .font(.caption2)
+                                .foregroundStyle(.white.opacity(0.7))
+                                .lineLimit(3)
+                                .minimumScaleFactor(0.8)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(9)
+                        .frame(maxWidth: .infinity, minHeight: 110, alignment: .top)
+                        .background(
+                            RoundedRectangle(cornerRadius: 11)
+                                .fill(Color(red: 0.16, green: 0.09, blue: 0.12))
+                                .overlay(RoundedRectangle(cornerRadius: 11).stroke(.teal.opacity(0.6), lineWidth: 1.2))
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("tpCard\(index)")
                 }
             }
         }
@@ -432,7 +534,7 @@ struct E2RootView: View {
                     VStack(spacing: 2) {
                         Text("继续连战")
                             .font(.subheadline.bold())
-                        Text("梵醒酒重来，你保持醉意")
+                        Text("双方醒酒，重掷骰子")
                             .font(.caption2)
                             .foregroundStyle(.white.opacity(0.7))
                     }
@@ -452,7 +554,7 @@ struct E2RootView: View {
             Text("💀 灵魂酒吧")
                 .font(.title3.bold())
                 .foregroundStyle(.pink)
-            Text("休息醒酒 -4 · 硬币 \(vm.state.coins)🪙")
+            Text("硬币 \(vm.state.coins)🪙")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
@@ -546,7 +648,7 @@ struct E2RootView: View {
         return parts.isEmpty ? "效果未知（原作词条未还原项）" : parts.joined(separator: "\n")
     }
 
-    // spec §8 结算
+    // spec §8 结算（失败再战 vs 重开：spec §2.9）
     private func endPanel(victory: Bool) -> some View {
         VStack(spacing: 12) {
             Text(victory ? "🏆" : "🤢")
@@ -573,16 +675,37 @@ struct E2RootView: View {
             .padding(10)
             .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
 
-            HStack(spacing: 12) {
-                Button("再来一局") { vm.restartSameDifficulty() }
+            VStack(spacing: 8) {
+                // spec §2.9：失败再战 —— 梵保留 trunc(×0.1) 醉意；「重开」才是全新一局
+                if vm.state.winner == .goddess {
+                    Button {
+                        vm.retryAfterDefeat()
+                    } label: {
+                        VStack(spacing: 2) {
+                            Text("再战（梵保留 10% 醉意）")
+                                .font(.subheadline.bold())
+                            Text("乘胜追击，醉意延续")
+                                .font(.caption2)
+                                .foregroundStyle(.white.opacity(0.7))
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 44)
+                    }
                     .buttonStyle(.borderedProminent)
                     .tint(.orange)
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("btnRestart")
-                Button("清除存档") { vm.wipeSave() }
-                    .buttonStyle(.bordered)
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("btnWipeSave")
+                    .accessibilityIdentifier("btnRetry")
+                }
+
+                HStack(spacing: 12) {
+                    Button("重开") { vm.restartSameDifficulty() }
+                        .buttonStyle(.bordered)
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("btnRestart")
+                    Button("清除存档") { vm.wipeSave() }
+                        .buttonStyle(.bordered)
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("btnWipeSave")
+                }
             }
         }
     }
@@ -598,7 +721,7 @@ struct E2RootView: View {
         }
     }
 
-    // MARK: - 手牌面板（compact 布局在底部；iPad 在右栏）
+    // MARK: - 手牌面板（compact 布局在底部；iPad 在右栏；弃牌模式可点选）
 
     private var handPanel: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -611,9 +734,14 @@ struct E2RootView: View {
                         .font(.caption2)
                         .foregroundStyle(E2Theme.gold)
                 }
+                if vm.state.phase == .discardMode {
+                    Text("点选要弃掉的卡")
+                        .font(.caption2.bold())
+                        .foregroundStyle(.red)
+                }
             }
             if vm.state.hand.isEmpty {
-                Text("（空手牌 —— 抽卡阶段或喝带 ✦ 的杯可获得）")
+                Text("（空手牌 —— 喝带卡的酒可被动收集）")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             } else {
@@ -623,9 +751,14 @@ struct E2RootView: View {
                             let index = pair.offset
                             let card = pair.element
                             let inTrickPhase = vm.state.phase == .selectTrickCard
+                            let inDiscardMode = vm.state.phase == .discardMode
                             let error = inTrickPhase ? vm.trickUseError(handIndex: index) : nil
                             Button {
-                                vm.playTrick(handIndex: index)
+                                if inDiscardMode {
+                                    vm.toggleDiscardSelection(index)
+                                } else if inTrickPhase {
+                                    vm.playTrick(handIndex: index)
+                                }
                             } label: {
                                 E2HandCardView(
                                     card: card,
@@ -633,11 +766,12 @@ struct E2RootView: View {
                                     rank: vm.skillRank(for: card.asset),
                                     error: error,
                                     taxCost: vm.trickTaxPerCard,
-                                    isLockedType: vm.state.modifiers.lockedTrickType == card.asset
+                                    isLockedType: vm.state.modifiers.lockedTrickType == card.asset,
+                                    isDiscardSelected: vm.discardSelection.contains(index)
                                 )
                             }
                             .buttonStyle(.plain)
-                            .disabled(!inTrickPhase || error != nil)
+                            .disabled(inDiscardMode ? false : (!inTrickPhase || error != nil))
                             .frame(minHeight: 44)
                         }
                     }
@@ -647,7 +781,7 @@ struct E2RootView: View {
         }
     }
 
-    // MARK: - 日志面板
+    // MARK: - 日志面板（Cheer 先梵后玩家的顺序结算在日志中按序呈现）
 
     private var logPanel: some View {
         E2MessageLog(messages: vm.recentLog(3))
@@ -656,11 +790,10 @@ struct E2RootView: View {
     // MARK: - iPad 右栏
 
     private var sidePanel: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                handPanel
-                logPanel
-            }
+        VStack(alignment: .leading, spacing: 12) {
+            handPanel
+            Spacer(minLength: 0)
         }
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 }

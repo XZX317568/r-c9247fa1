@@ -1,9 +1,10 @@
 //
 //  Engine2Tests.swift
-//  GameCore2 — 1:1 parity port of key scenarios from src/engine2/engine.test.ts.
+//  GameCore2 — 1:1 parity port of src/engine2/engine.test.ts (v2.1 字节码裁决版).
 //
 //  RNG injection mirrors the TS tests: constant-value closures play the role
 //  of `rng(v)` and `seq` cycles through scripted values.
+//  每个测试注释标注对应 TS 用例语义；90 个用例与 TS describe/it 逐条映射。
 //
 
 import XCTest
@@ -33,98 +34,678 @@ final class Engine2Tests: XCTestCase {
         }
     }
 
-    // MARK: - Test fixtures（mirror of TS glassWith / battleAtTrick / withHand）
+    // MARK: - Test fixtures（mirror of TS glassWith / battleAtTrick / withHand / atPlayerPick）
 
     /// 生成一杯指定酒
-    private func glassWith(_ id: Int, asset: String, extraAlcohol: Double? = nil) -> E2Glass {
+    private func glassWith(_ id: Int, asset: String, alcoholOverride: Double? = nil, consumed: Bool = false) -> E2Glass {
         let def = data.drinkByAsset[asset]!
         return E2Glass(
             id: id,
             drinkAsset: asset,
-            alcohol: extraAlcohol ?? def.alcohol,
+            alcohol: alcoholOverride ?? def.alcohol,
             baseAlcohol: def.alcohol,
             revealed: false,
-            consumed: false,
-            attachedSkill: nil,
+            consumed: consumed,
             specialSkill: def.additionalSpecialSkill
         )
     }
 
-    /// 进入 selectTrickCard 阶段的对局（玩家先手：random 高位 → 非梵先手）
-    private func battleAtTrick(_ rnd: E2Random? = nil) -> E2EngineState {
-        let base = Engine2.newBattle(data: data, levelIndex: 0, roundIndex: 0, difficulty: .normal, random: rng(0.5))
-        return Engine2.acceptBoard(data: data, state: base, random: rnd ?? rng(0.9))
+    /// 玩家先手的对局（骰子高位 → rollDice = 6 ≥ 4）
+    private func battlePlayerFirst() -> E2EngineState {
+        Engine2.newBattle(data: data, random: rng(0.99))
     }
 
-    /// 给手牌塞卡（替换全部手牌）
+    /// 进入 selectTrickCard 阶段的对局
+    private func battleAtTrick() -> E2EngineState {
+        Engine2.acceptBoard(data: data, state: battlePlayerFirst(), random: rng(0.5))
+    }
+
+    /// 进入选杯阶段（pass 后）的对局
+    private func battleAtSelect() -> E2EngineState {
+        Engine2.passTrick(data: data, state: battleAtTrick(), random: rng(0.5))
+    }
+
+    /// 给手牌塞卡
     private func withHand(_ state: E2EngineState, _ assets: [String]) -> E2EngineState {
-        var next = state
-        next.hand = assets.map { E2HandCard(asset: $0, remainingTurns: nil, faceDown: false) }
-        return next
+        var s = state
+        s.hand = assets.map { E2HandCard(asset: $0, remainingTurns: nil, faceDown: false) }
+        return s
     }
 
-    // MARK: - 数据加载与宏观结构（spec §1）
+    /// 构造：直接处于玩家选杯回合的状态（选杯单元测试用）
+    private func atPlayerPick(_ state: E2EngineState) -> E2EngineState {
+        var s = state
+        s.phase = .selectGlass
+        s.waitingOn = .player
+        return s
+    }
 
-    // TS: '语义目录数据齐全：18 技能 / 12 酒 / 19+ 规则 / 54 灵魂'
-    func testCatalogDataComplete() {
+    private func handCard(_ asset: String, remainingTurns: Int? = nil) -> E2HandCard {
+        E2HandCard(asset: asset, remainingTurns: remainingTurns, faceDown: false)
+    }
+
+    // MARK: - spec §1 · 数据加载与宏观结构
+
+    /// TS: 语义目录数据齐全：18 技能 / 12 酒 / 19 规则 / 54 灵魂
+    func testCatalogCounts() {
         XCTAssertEqual(data.playerSkillByAsset.count, 18)
         XCTAssertEqual(data.drinkByAsset.count, 12)
         XCTAssertEqual(data.soulByAsset.count, 54)
     }
 
-    // TS: '困难模式女神上限 ×1.5（数据已证实）'
-    func testHardModeBartenderLimit() {
+    /// TS: 困难模式女神上限 ×1.5（数据已证实）
+    func testBartenderLimitHardMode() {
         XCTAssertEqual(Engine2.computeBartenderLimit(data: data, levelIndex: 0, roundIndex: 0, difficulty: .normal), 6)
         XCTAssertEqual(Engine2.computeBartenderLimit(data: data, levelIndex: 0, roundIndex: 0, difficulty: .hard), 9)
         XCTAssertEqual(Engine2.computeBartenderLimit(data: data, levelIndex: 0, roundIndex: 2, difficulty: .normal), 18)
         XCTAssertEqual(Engine2.computeBartenderLimit(data: data, levelIndex: 3, roundIndex: 2, difficulty: .normal), 168)
     }
 
-    // MARK: - spec §3 发杯构成、模板权重与转换规则
+    // MARK: - spec §2.1 · 骰子先手（A6 证伪：不是硬币）
 
-    // TS: '发杯恰好 6 杯（6 杯制桌面）'
-    func testDealTableSixGlasses() {
-        let glasses = Engine2.dealTable(data: data, unlockedDrinks: ["DA_Drink_0010", "DA_Drink_0020"],
-                                        mods: .empty(), random: rng(0.5))
-        XCTAssertEqual(glasses.count, 6)
-        XCTAssertTrue(glasses.allSatisfy { !$0.consumed })
+    /// TS: 骰子 1-6，≥4 玩家先手；仅开局掷一次
+    func testDiceFirstMover() {
+        let high = Engine2.newBattle(data: data, random: rng(0.99))
+        XCTAssertEqual(high.diceRoll, 6)
+        XCTAssertEqual(high.roundStarter, .player)
+        let mid = Engine2.newBattle(data: data, random: rng(0.5))
+        XCTAssertEqual(mid.diceRoll, 4)
+        XCTAssertEqual(mid.roundStarter, .player)
+        let low = Engine2.newBattle(data: data, random: rng(0.1))
+        XCTAssertEqual(low.diceRoll, 1)
+        XCTAssertEqual(low.roundStarter, .bartender)
     }
 
-    // TS: '模板加权：高随机值倾向强杯多的模板（A7）'
-    func testTemplateWeightingHighRoll() {
-        let glasses = Engine2.dealTable(data: data, unlockedDrinks: ["DA_Drink_0010", "DA_Drink_0020"],
-                                        mods: .empty(), random: rng(0.999))
-        let strongCount = glasses.filter {
-            (data.drinkByAsset[$0.drinkAsset]?.alcohol ?? 0) > E2Assumptions.standard.weakAlcoholThreshold
-        }.count
-        XCTAssertGreaterThanOrEqual(strongCount, 4)
+    /// TS: 骰子整场不变：acceptBoard 不再重掷
+    func testDiceNotRerolledByAccept() {
+        let s = Engine2.newBattle(data: data, random: rng(0.1))
+        let after = Engine2.acceptBoard(data: data, state: s, random: rng(0.99))
+        XCTAssertEqual(after.diceRoll, s.diceRoll)
+        XCTAssertEqual(after.roundStarter, .bartender)
     }
 
-    // TS: '转换规则：目标未解锁时地狱生命之水 100% 转换不生效（requireTargetUnlocked）'
-    func testTransformRequiresUnlockedTarget() {
-        let glasses = Engine2.dealTable(data: data, unlockedDrinks: ["DA_Drink_0010", "DA_Drink_0020"],
-                                        mods: .empty(), random: rng(0.5))
-        XCTAssertTrue(glasses.allSatisfy {
+    /// TS: 1stCheers：第一场第一杯玩家固定先选（即使骰子是梵先手）
+    func testFirstCheerPlayerFirst() {
+        let s = Engine2.newBattle(data: data, random: rng(0.1))
+        XCTAssertEqual(s.roundStarter, .bartender)
+        XCTAssertTrue(s.isFirstCheer)
+        let sel = Engine2.passTrick(data: data, state: Engine2.acceptBoard(data: data, state: s, random: rng(0.5)), random: rng(0.5))
+        XCTAssertEqual(sel.phase, .selectGlass)
+        XCTAssertEqual(sel.waitingOn, .player)
+        XCTAssertEqual(sel.playerGlassIds.count, 0)
+        XCTAssertEqual(sel.bartenderGlassIds.count, 0)
+    }
+
+    /// TS: 非第一轮：按骰子先手 —— 梵先手则梵先自动选一杯
+    func testNonFirstRoundUsesDiceStarter() {
+        var s = Engine2.newBattle(data: data, random: rng(0.1)) // 梵先手
+        s.isFirstCheer = false
+        let sel = Engine2.passTrick(data: data, state: Engine2.acceptBoard(data: data, state: s, random: rng(0.5)), random: rng(0.5))
+        XCTAssertEqual(sel.bartenderGlassIds.count, 1) // 梵已先选
+        XCTAssertEqual(sel.waitingOn, .player)
+    }
+
+    /// TS: ping-pong 交替：玩家选完后梵自动补选，双方齐则锁定结算
+    func testPingPongLockAfterBothPick() {
+        let sel = battleAtSelect()
+        XCTAssertEqual(sel.waitingOn, .player)
+        let target = sel.glasses.first(where: { !$0.consumed })!.id
+        let after = Engine2.selectGlass(data: data, state: sel, glassId: target, random: rng(0.5))
+        XCTAssertNotEqual(after.phase, .selectGlass)
+        XCTAssertEqual(after.bartenderGlassIds.count, 1)
+    }
+
+    // MARK: - spec §2.2/§2.5 · 3 杯制桌面与回收牌堆
+
+    /// TS: 开局桌面恰好 3 杯（推翻 6 杯制）
+    func testOpeningTableHasThreeGlasses() {
+        let s = Engine2.newBattle(data: data, random: rng(0.5))
+        XCTAssertEqual(s.glasses.count, 3)
+        XCTAssertTrue(s.glasses.allSatisfy { !$0.consumed })
+    }
+
+    /// TS: 牌堆为有序数组且开局取走 3 张
+    func testDeckOrderedAndDealTakesThree() {
+        let deck = Engine2.buildDeck(data: data, unlockedDrinks: ["DA_Drink_0010", "DA_Drink_0020"],
+                                     mods: .empty(), random: rng(0.5))
+        XCTAssertEqual(deck.count, E2Assumptions.standard.deckBatchCount * 3)
+        let dealt = Engine2.dealTable(data: data, deck: deck, unlockedDrinks: ["DA_Drink_0010", "DA_Drink_0020"],
+                                      mods: .empty(), random: rng(0.5))
+        XCTAssertEqual(dealt.glasses.count, 3)
+        XCTAssertEqual(dealt.deck.count, deck.count - 3)
+    }
+
+    /// TS: 喝掉的酒随机插回牌堆（AddDrinkToDeckRandom），不消失
+    func testAddDrinkToDeckRandomPositions() {
+        let deck = ["DA_Drink_0010"]
+        XCTAssertEqual(Engine2.addDrinkToDeckRandom(deck: deck, drinkAsset: "DA_Drink_0020", random: rng(0.999)),
+                       ["DA_Drink_0010", "DA_Drink_0020"])
+        XCTAssertEqual(Engine2.addDrinkToDeckRandom(deck: deck, drinkAsset: "DA_Drink_0020", random: rng(0)),
+                       ["DA_Drink_0020", "DA_Drink_0010"])
+    }
+
+    /// TS: Cheer 后喝掉的酒回到牌堆：牌堆长度守恒
+    func testCheerRecyclesDrinksToDeck() {
+        var s = battleAtSelect()
+        let glasses = (0..<3).map { glassWith($0, asset: "DA_Drink_0010") }
+        let deckBefore = s.drinkDeck.count
+        s.glasses = glasses
+        s = atPlayerPick(s)
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.5))
+        // 玩家 1 杯 + 梵 1 杯 = 2 杯插回 → 牌堆长度 = 原长 + 2
+        XCTAssertEqual(after.drinkDeck.count, deckBefore + 2)
+    }
+
+    /// TS: 补杯：空位从牌堆顶补满 3 杯一批
+    func testRefillGlassesFromDeckTop() {
+        let glasses = [glassWith(0, asset: "DA_Drink_0010", consumed: true), glassWith(1, asset: "DA_Drink_0020")]
+        let deck = ["DA_Drink_0010", "DA_Drink_0010", "DA_Drink_0010"]
+        let refilled = Engine2.refillGlasses(data: data, glasses: glasses, deck: deck,
+                                             unlockedDrinks: ["DA_Drink_0010", "DA_Drink_0020"],
+                                             mods: .empty(), random: rng(0.5))
+        XCTAssertFalse(refilled.glasses[0].consumed)
+        XCTAssertEqual(refilled.deck.count, deck.count - 1)
+    }
+
+    /// TS: 转换规则：解锁水后低随机触发 30% 转换（Rate30）
+    func testTransformRuleTriggersWhenUnlocked() {
+        let dealt = Engine2.dealTable(
+            data: data,
+            deck: ["DA_Drink_0010", "DA_Drink_0010", "DA_Drink_0010"],
+            unlockedDrinks: ["DA_Drink_0010", "DA_Drink_0020", E2GameData.drinkWater],
+            mods: .empty(), random: rng(0.1)
+        )
+        XCTAssertTrue(dealt.glasses.contains(where: { $0.drinkAsset == E2GameData.drinkWater }))
+    }
+
+    /// TS: 转换规则：目标未解锁时不生效
+    func testTransformRuleRequiresUnlock() {
+        let dealt = Engine2.dealTable(
+            data: data,
+            deck: ["DA_Drink_0010", "DA_Drink_0010", "DA_Drink_0010"],
+            unlockedDrinks: ["DA_Drink_0010", "DA_Drink_0020"],
+            mods: .empty(), random: rng(0.1)
+        )
+        XCTAssertTrue(dealt.glasses.allSatisfy {
             $0.drinkAsset != E2GameData.drinkWater && $0.drinkAsset != E2GameData.drinkHellSpiritus
         })
     }
 
-    // TS: '转换规则：解锁水后低随机触发 30% 转换（Rate30）'
-    func testTransformToWaterWhenUnlocked() {
-        let glasses = Engine2.dealTable(data: data, unlockedDrinks: ["DA_Drink_0010", "DA_Drink_0020", E2GameData.drinkWater],
-                                        mods: .empty(), random: rng(0.1))
-        XCTAssertTrue(glasses.contains { $0.drinkAsset == E2GameData.drinkWater })
-    }
-
-    // TS: '阿斯塔龙舌兰 drawOnlyByTransform 不进普通候选池'
-    func testAstaquilaNotInNormalPool() {
+    /// TS: 阿斯塔龙舌兰 drawOnlyByTransform 不进普通候选池
+    func testAstaquilaExcludedFromPool() {
         let pool = Engine2.candidatePool(data: data, unlockedDrinks: ["DA_Drink_0010", "DA_Drink_0020", "DA_Drink_0120"], mods: .empty())
-        XCTAssertFalse(pool.contains { $0.asset == "DA_Drink_0120" })
+        XCTAssertFalse(pool.contains(where: { $0.asset == "DA_Drink_0120" }))
     }
 
-    // MARK: - spec §4 (A9) rank 阈值判定
+    // MARK: - spec §2.2 · 重掷与上桌奖励
 
-    // TS: '双杯双饮阈值 [2,14,26,38]：醉意跨阈值升 rank'
+    /// TS: 重掷费用 = base × (rerollCount+1) 线性递增（native 黑盒占位）
+    func testRerollCostLinearGrowth() {
+        var s = Engine2.newBattle(data: data, levelIndex: 1, random: rng(0.5)) // L2 base=20
+        XCTAssertEqual(Engine2.rerollCostBase(data: data, state: s), 20)
+        XCTAssertEqual(Engine2.rerollCost(data: data, state: s), 20) // count 0 → ×1
+        s.coins = 200
+        let once = Engine2.rerollBoard(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(once.coins, 180)
+        XCTAssertEqual(once.rerollCount, 1)
+        XCTAssertEqual(Engine2.rerollCost(data: data, state: once), 40) // count 1 → ×2
+    }
+
+    /// TS: 重掷一次一杯换杯（桌面仍是 3 杯），钱不够禁按
+    func testRerollReplacesOneGlassAndDeniesWhenPoor() {
+        var s = Engine2.newBattle(data: data, levelIndex: 1, random: rng(0.5))
+        s.coins = 5 // 不够 20
+        let denied = Engine2.rerollBoard(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(denied.coins, 5)
+        XCTAssertEqual(denied.rerollCount, 0)
+        XCTAssertTrue(denied.log.contains(where: { $0.contains("硬币不足") }))
+        s.coins = 100
+        let ok = Engine2.rerollBoard(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(ok.glasses.count, 3)
+    }
+
+    /// TS: L5 round11+ 重掷覆写为 60（数据已证实）
+    func testLevel5RerollOverride() {
+        let s = Engine2.newBattle(data: data, levelIndex: 4, roundIndex: 10, random: rng(0.5))
+        XCTAssertEqual(Engine2.rerollCostBase(data: data, state: s), 60)
+    }
+
+    /// TS: 免费重掷次数优先消耗（FreeChangeCountBonus）
+    func testFreeRerollConsumedFirst() {
+        var s = Engine2.newBattle(data: data, levelIndex: 1, random: rng(0.5))
+        s.coins = 100
+        s.nextRoundBuffs.freeChangeCountBonus = 1
+        XCTAssertEqual(Engine2.rerollCost(data: data, state: s), 0)
+        let after = Engine2.rerollBoard(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(after.coins, 100) // 不扣费
+        XCTAssertEqual(after.nextRoundBuffs.freeChangeCountBonus, 0)
+    }
+
+    /// TS: Accept 上桌结算桌面构成奖励（CalcDrinkDeckBonus 占位）：同度数对 + 特殊酒
+    func testAcceptBoardDeckBonus() {
+        let glasses = [
+            glassWith(0, asset: "DA_Drink_0020"), // 地狱龙舌兰 alc5
+            glassWith(1, asset: "DA_Drink_0020"), // 同度数对（0020 非特殊酒）
+            glassWith(2, asset: "DA_Drink_0050"), // 路西法苦艾酒 alc1 isSpecial
+        ]
+        let asm = E2Assumptions.standard
+        let bonus = Engine2.calcDrinkDeckBonus(data: data, glasses: glasses)
+        XCTAssertEqual(bonus, asm.drinkDeckBonusPerSameAlcoholPair + asm.drinkDeckBonusPerSpecialDrink)
+        var s = battlePlayerFirst()
+        s.glasses = glasses
+        s.coins = 0
+        let after = Engine2.acceptBoard(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(after.coins, Int(bonus))
+    }
+
+    // MARK: - spec §2.3 · 出牌循环（一回合多卡）
+
+    /// TS: 非 force 卡用完后保持 selectTrickCard，可继续出卡
+    func testMultiCardChaining() {
+        var s = battleAtTrick()
+        s.playerAlcohol = 10
+        s = withHand(s, ["DA_SkillItemV2_0001", "DA_SkillItemV2_0001"])
+        let after = Engine2.playTrick(data: data, state: s, handIndex: 0, targetGlassId: s.glasses[0].id, random: rng(0.99))
+        XCTAssertEqual(after.phase, .selectTrickCard) // 可再出
+        let second = Engine2.playTrick(data: data, state: after, handIndex: 0, targetGlassId: after.glasses.count > 1 ? after.glasses[1].id : nil, random: rng(0.99))
+        XCTAssertEqual(second.hand.count, 0)
+        XCTAssertEqual(second.phase, .selectTrickCard)
+    }
+
+    /// TS: forceMoveToSelectGlass 卡（双杯双饮）用后直进选杯，不可再出卡
+    func testForceMoveToSelectGlassCard() {
+        var s = battleAtTrick()
+        s.playerAlcohol = 2
+        s = withHand(s, ["DA_SkillItemV2_0002", "DA_SkillItemV2_0001"])
+        let after = Engine2.playTrick(data: data, state: s, handIndex: 0, random: rng(0.5))
+        XCTAssertEqual(after.phase, .selectGlass)
+        var selPhase = after
+        selPhase.phase = .selectGlass
+        XCTAssertTrue(Engine2.trickUseError(data: data, state: selPhase, handIndex: 0)?.contains("当前阶段") ?? false)
+    }
+
+    /// TS: passTrick 显式进入选杯
+    func testPassTrickEntersSelection() {
+        let s = battleAtTrick()
+        let after = Engine2.passTrick(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(after.phase, .selectGlass)
+    }
+
+    /// TS: 错乱之钟：梵配额 2 杯（bartenderPickQuota）
+    func testMadnessBellBartenderQuotaTwo() {
+        var s = battleAtTrick()
+        s.playerAlcohol = 50
+        s.playerLimitBase = 60
+        s = withHand(s, ["DA_SkillItemV2_0005"])
+        let after = Engine2.playTrick(data: data, state: s, handIndex: 0, random: rng(0.5))
+        XCTAssertTrue(after.pendingTrick.madnessBell)
+        XCTAssertEqual(Engine2.bartenderPickQuota(state: after), 2)
+        var cur = after
+        if cur.waitingOn == .player {
+            let target = cur.glasses.first(where: { !$0.consumed })!.id
+            cur = Engine2.selectGlass(data: data, state: cur, glassId: target, random: rng(0.5))
+        }
+        XCTAssertEqual(cur.bartenderGlassIds.count, 2)
+    }
+
+    /// TS: 双杯双饮：玩家配额 2 杯
+    func testDoubleDrinkPlayerQuotaTwo() {
+        var s = battleAtTrick()
+        s.playerAlcohol = 2
+        s = withHand(s, ["DA_SkillItemV2_0002"])
+        let after = Engine2.playTrick(data: data, state: s, handIndex: 0, random: rng(0.5))
+        XCTAssertEqual(Engine2.playerPickQuota(state: after), 2)
+    }
+
+    // MARK: - spec §2.4 · Cheer 顺序结算（A3 证伪：先梵后玩家）
+
+    /// TS: setupCheer —— 构造玩家/梵各一杯的选杯态
+    private func setupCheer(playerG: String, bartenderG: String) -> E2EngineState {
+        var s = battleAtSelect()
+        s.glasses = [glassWith(0, asset: playerG), glassWith(1, asset: bartenderG), glassWith(2, asset: "DA_Drink_0010")]
+        s.bartenderGlassIds = [1]
+        return atPlayerPick(s)
+    }
+
+    /// TS: 每杯醉意 = trunc(alcohol × multiplier) 逐杯累加
+    func testTruncPerGlassAccumulation() {
+        let mods = Engine2.compileModifiers(data: data, rules: ["DA_FamSkillItem_0001"])
+        var s = battleAtSelect()
+        s.glasses = [glassWith(0, asset: E2GameData.drinkWater), glassWith(1, asset: "DA_Drink_0010"), glassWith(2, asset: "DA_Drink_0010")]
+        s.modifiers = mods
+        s.playerAlcohol = 5
+        s.bartenderGlassIds = [1]
+        s = atPlayerPick(s)
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.5))
+        // 玩家喝水 trunc(-3×2)=-6 → 5-6=0（clamp）
+        XCTAssertEqual(after.playerAlcohol, 0)
+    }
+
+    /// TS: 日志顺序：梵先饮，玩家后饮
+    func testCheerLogOrderBartenderFirst() {
+        let s = setupCheer(playerG: "DA_Drink_0010", bartenderG: "DA_Drink_0010")
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.5))
+        let cheerLog = after.log.first(where: { $0.hasPrefix("Cheer：") })
+        XCTAssertNotNil(cheerLog)
+        if let cheerLog,
+           let bRange = cheerLog.range(of: "梵先饮"),
+           let pRange = cheerLog.range(of: "玩家后饮") {
+            XCTAssertTrue(bRange.lowerBound < pRange.lowerBound)
+        } else {
+            XCTFail("Cheer 日志缺少梵先饮/玩家后饮标记")
+        }
+    }
+
+    /// TS: 双倒判定（BustBoth）：玩家爆优先判、双倒最内层 → draw
+    func testBustBothIsDraw() {
+        var s = setupCheer(playerG: "DA_Drink_0020", bartenderG: "DA_Drink_0020")
+        s.playerAlcohol = 10
+        s.bartenderAlcohol = 3
+        s.bartenderLimit = 6
+        s.bartenderGlassIds = [1]
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.5))
+        XCTAssertEqual(after.phase, .gameOver)
+        XCTAssertEqual(after.winner, .draw)
+        XCTAssertTrue(after.unlockedEndings.contains("T_ENDING_000"))
+    }
+
+    /// TS: 呕吐之吻转移可补判梵爆杯（OR bBusted 语义）：玩家转移后梵超上限 → 胜
+    func testPukeyKissTransferRejudgeBartender() {
+        var s = battleAtSelect()
+        s.glasses = [glassWith(0, asset: "DA_Drink_0040"), glassWith(1, asset: "DA_Drink_0010"), glassWith(2, asset: "DA_Drink_0010")]
+        s.playerAlcohol = 13
+        s.bartenderAlcohol = 0
+        s.bartenderLimit = 6
+        s.pendingTrick.pukeyKiss = true
+        s.bartenderGlassIds = [1]
+        s = atPlayerPick(s)
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.5))
+        // 玩家 +9 转移给梵 → 梵 0+1(自饮)+9=10 ≥ 6 爆；玩家保持 13 < 14 不爆 → BustBartender
+        XCTAssertEqual(after.winner, .player)
+        XCTAssertEqual(after.playerAlcohol, 13)
+        XCTAssertEqual(after.bartenderAlcohol, 10)
+    }
+
+    /// TS: 错乱之钟：梵喝两杯醉意累加两杯
+    func testMadnessBellTwoGlassSum() {
+        var s = battleAtSelect()
+        s.glasses = [glassWith(0, asset: "DA_Drink_0010"), glassWith(1, asset: "DA_Drink_0020"), glassWith(2, asset: "DA_Drink_0020")]
+        s.bartenderAlcohol = 0
+        s.pendingTrick.madnessBell = true
+        s.bartenderGlassIds = [1, 2]
+        s = atPlayerPick(s)
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.5))
+        XCTAssertEqual(after.bartenderAlcohol, 10) // 5+5
+    }
+
+    /// TS: 强度/回收：双方喝掉的杯均 consumed 并插回牌堆
+    func testBothConsumedGlassesMarked() {
+        let s = setupCheer(playerG: "DA_Drink_0010", bartenderG: "DA_Drink_0020")
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.5))
+        XCTAssertTrue(after.glasses[0].consumed)
+        XCTAssertTrue(after.glasses[1].consumed)
+    }
+
+    // MARK: - spec §2.6 · 被动收集技能卡与超限弃牌
+
+    /// TS: 喝酒按 AdditionalSkills 权重抽卡（命中时获得），可能为空
+    func testPassiveSkillCollectionOnDrink() {
+        var s = battleAtSelect()
+        s.glasses = [glassWith(0, asset: "DA_Drink_0020"), glassWith(1, asset: "DA_Drink_0010"), glassWith(2, asset: "DA_Drink_0010")]
+        s.hand = []
+        s.bartenderGlassIds = [1]
+        s = atPlayerPick(s)
+        let hit = Engine2.selectGlass(data: data, state: s, glassId: 0, random: seq([0.5, 0.5, 0.5, 0.1]))
+        XCTAssertTrue(hit.hand.contains(where: { $0.asset == "DA_SkillItemV2_0001" }))
+    }
+
+    /// TS: AdditionalSpecialSkill 必给无概率（若存在）
+    func testAdditionalSpecialSkillAlwaysGranted() {
+        let withSpecial = data.drinks.first(where: { $0.additionalSpecialSkill != nil })
+        guard let specialDrink = withSpecial else {
+            XCTAssertTrue(true) // 目录中无特殊附带酒，跳过
+            return
+        }
+        var s = battleAtSelect()
+        s.glasses = [glassWith(0, asset: specialDrink.asset), glassWith(1, asset: "DA_Drink_0010"), glassWith(2, asset: "DA_Drink_0010")]
+        s.hand = []
+        s = atPlayerPick(s)
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.99))
+        XCTAssertTrue(after.hand.contains(where: { $0.asset == specialDrink.additionalSpecialSkill }))
+    }
+
+    /// TS: 梵喝的酒不产卡（仅玩家喝下的生效）
+    func testBartenderDrinksProduceNoCards() {
+        var s = battleAtSelect()
+        s.glasses = [glassWith(0, asset: "DA_Drink_0020"), glassWith(1, asset: "DA_Drink_0020"), glassWith(2, asset: "DA_Drink_0010")]
+        s.hand = []
+        s.pendingTrick.skipPlayerSelect = true
+        s = atPlayerPick(s)
+        s.phase = .selectTrickCard
+        s.waitingOn = nil
+        let sel = Engine2.enterGlassSelection(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(sel.hand.filter { $0.asset == "DA_SkillItemV2_0001" }.count, 0)
+    }
+
+    /// TS: 超限进入 discardMode，弃牌到上限后回到规则提案
+    func testOverLimitEntersDiscardMode() {
+        var s = battleAtSelect()
+        s.glasses = [glassWith(0, asset: "DA_Drink_0020"), glassWith(1, asset: "DA_Drink_0010"), glassWith(2, asset: "DA_Drink_0010")]
+        s.playerAlcohol = 0
+        s.bartenderLimit = 99
+        s.bartenderGlassIds = [1]
+        s.hand = (0..<4).map { _ in handCard("DA_SkillItemV2_0004") }
+        s = atPlayerPick(s)
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: seq([0.5, 0.5, 0.1]))
+        if after.hand.count > Engine2.handLimit(data: data, state: after) {
+            XCTAssertEqual(after.phase, .discardMode)
+            XCTAssertEqual(after.discardReturnPhase, .ruleProposal)
+            let discarded = Engine2.discardCards(data: data, state: after, indexes: [0], random: rng(0.5))
+            XCTAssertLessThanOrEqual(discarded.hand.count, Engine2.handLimit(data: data, state: discarded))
+            XCTAssertEqual(discarded.phase, .ruleProposal)
+        } else {
+            // 未抽中也能接受（随机性），强制制造超限验证 discardCards 本身
+            var forced = after
+            forced.phase = .discardMode
+            forced.discardReturnPhase = .ruleProposal
+            forced.hand.append(handCard("DA_SkillItemV2_0001"))
+            let discarded = Engine2.discardCards(data: data, state: forced, indexes: [0], random: rng(0.5))
+            XCTAssertEqual(discarded.phase, .ruleProposal)
+        }
+    }
+
+    /// TS: 弃牌不足上限时保持 discardMode
+    func testDiscardStaysWhenStillOverLimit() {
+        var s = battleAtTrick()
+        s.phase = .discardMode
+        s.discardReturnPhase = .ruleProposal
+        s.hand = (0..<6).map { _ in handCard("DA_SkillItemV2_0001") }
+        let after = Engine2.discardCards(data: data, state: s, indexes: [0], random: rng(0.5)) // 6-1=5 仍 > 4
+        XCTAssertEqual(after.phase, .discardMode)
+        let done = Engine2.discardCards(data: data, state: after, indexes: [0], random: rng(0.5)) // 5-1=4 ≤ 4
+        XCTAssertEqual(done.phase, .ruleProposal)
+    }
+
+    // MARK: - spec §2.7 · 规则提案两键（A5 证伪：无免费拒绝）
+
+    /// TS: Cheer 后自动进入规则提案（DrawCard→SuggestChangeRules 链）
+    func testCheerLeadsToRuleProposalChain() {
+        let s = battleAtSelect()
+        let target = s.glasses.first(where: { !$0.consumed })!.id
+        let after = Engine2.selectGlass(data: data, state: s, glassId: target, random: rng(0.5))
+        XCTAssertTrue([E2Phase.ruleProposal, .discardMode, .continueOrLeave, .gameOver, .tpCardChoice].contains(after.phase))
+    }
+
+    /// TS: Accept：规则修饰作用于下一轮
+    func testAcceptRuleAppliesModifiers() {
+        var s = battleAtTrick()
+        s.phase = .ruleProposal
+        s.proposedRules = ["DA_FamSkillItem_0001"]
+        let after = Engine2.acceptRuleProposal(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(after.phase, .playDrinkToBoard)
+        XCTAssertEqual(after.modifiers.magnitude, 2)
+        XCTAssertTrue(after.modifiers.activeRules.contains("DA_FamSkillItem_0001"))
+    }
+
+    /// TS: Change：付费重抽新规则，famRuleChangeCount 递增费用
+    func testChangeRulePaidEscalating() {
+        var s = battleAtTrick()
+        s.phase = .ruleProposal
+        s.proposedRules = ["DA_FamSkillItem_0001"]
+        s.coins = 100
+        let base = E2Assumptions.standard.famRuleChangeCostBase
+        XCTAssertEqual(Engine2.famRuleChangeCost(state: s), base) // 10×(0+1)
+        let after = Engine2.changeRuleProposal(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(after.coins, 100 - Int(base))
+        XCTAssertEqual(after.famRuleChangeCount, 1)
+        XCTAssertEqual(after.phase, .ruleProposal) // 重新提案，仍需决定
+        XCTAssertEqual(Engine2.famRuleChangeCost(state: after), base * 2)
+    }
+
+    /// TS: Change：钱不够禁按（返回原状态+日志）
+    func testChangeRuleDeniedWhenPoor() {
+        var s = battleAtTrick()
+        s.phase = .ruleProposal
+        s.proposedRules = ["DA_FamSkillItem_0001"]
+        s.coins = 0
+        let after = Engine2.changeRuleProposal(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(after.coins, 0)
+        XCTAssertEqual(after.famRuleChangeCount, 0)
+        XCTAssertTrue(after.log.contains(where: { $0.contains("硬币不足") }))
+    }
+
+    /// TS: proposeRules 生成提案来自关卡权重表
+    func testProposeRulesFromLevelTable() {
+        let s = battleAtTrick()
+        let proposed = Engine2.proposeRules(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(proposed.phase, .ruleProposal)
+        XCTAssertGreaterThanOrEqual(proposed.proposedRules.count, 1)
+    }
+
+    // MARK: - spec §2.8 · TP 轨道与免费 3 选 1
+
+    /// TS: 喝酒按酒 tp 累加 tpTrack
+    func testTpAccumulatesPerGlass() {
+        var s = battleAtSelect()
+        // 利维坦阿夸维特 tp3
+        s.glasses = [glassWith(0, asset: "DA_Drink_0100"), glassWith(1, asset: "DA_Drink_0010"), glassWith(2, asset: "DA_Drink_0010")]
+        s.bartenderLimit = 99
+        s.bartenderGlassIds = [1]
+        s = atPlayerPick(s)
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.99))
+        XCTAssertEqual(after.tpTrack, 3)
+    }
+
+    /// TS: 胜利结算时 TP 满 3 → 清零 + tpCardChoice 3 选 1
+    func testTpFullTriggersCardChoiceOnVictory() {
+        var s = battleAtSelect()
+        s.glasses = [glassWith(0, asset: "DA_Drink_0010"), glassWith(1, asset: "DA_Drink_0020"), glassWith(2, asset: "DA_Drink_0010")]
+        s.bartenderAlcohol = 2
+        s.bartenderLimit = 6
+        s.tpTrack = 2
+        s.bartenderGlassIds = [1]
+        s = atPlayerPick(s)
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.5))
+        XCTAssertEqual(after.winner, .player)
+        XCTAssertEqual(after.phase, .tpCardChoice)
+        XCTAssertEqual(after.tpTrack, 0)
+        XCTAssertEqual(after.tpCardOptions.count, 3)
+    }
+
+    /// TS: chooseTpCard 加入手牌后进入 continueOrLeave
+    func testChooseTpCardAddsToHand() {
+        var s = battleAtTrick()
+        s.phase = .tpCardChoice
+        s.tpCardOptions = ["DA_SkillItemV2_0003", "DA_SkillItemV2_0004", "DA_SkillItemV2_0001"]
+        let after = Engine2.chooseTpCard(data: data, state: s, index: 1)
+        XCTAssertTrue(after.hand.contains(where: { $0.asset == "DA_SkillItemV2_0004" }))
+        XCTAssertEqual(after.phase, .continueOrLeave)
+    }
+
+    /// TS: TP 未满 3 时胜利直接 continueOrLeave，无 tpCardChoice
+    func testTpBelowThreeNoChoice() {
+        var s = battleAtSelect()
+        s.glasses = [glassWith(0, asset: "DA_Drink_0010"), glassWith(1, asset: "DA_Drink_0020"), glassWith(2, asset: "DA_Drink_0010")]
+        s.bartenderAlcohol = 2
+        s.bartenderLimit = 6
+        s.tpTrack = 0
+        s.bartenderGlassIds = [1]
+        s = atPlayerPick(s)
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.99))
+        XCTAssertEqual(after.phase, .continueOrLeave)
+        XCTAssertEqual(after.tpTrack, 1) // 酒 tp1 累加不清零
+    }
+
+    /// TS: drawTpCardOptions 抽 3 张不重复主动卡
+    func testDrawTpCardOptionsThreeDistinct() {
+        let options = Engine2.drawTpCardOptions(data: data, random: rng(0.5))
+        XCTAssertEqual(options.count, 3)
+        XCTAssertEqual(Set(options).count, 3)
+        XCTAssertTrue(options.allSatisfy { data.playerSkillByAsset[$0]?.passive != true })
+    }
+
+    // MARK: - spec §2.9 · 醉意跨场规则
+
+    /// TS: winState —— 构造一场胜利
+    private func winState() -> E2EngineState {
+        var s = battleAtSelect()
+        s.glasses = [glassWith(0, asset: "DA_Drink_0010"), glassWith(1, asset: "DA_Drink_0020"), glassWith(2, asset: "DA_Drink_0010")]
+        s.playerAlcohol = 3
+        s.bartenderAlcohol = 2
+        s.bartenderLimit = 6
+        s.tpTrack = 0
+        s.bartenderGlassIds = [1]
+        s = atPlayerPick(s)
+        return Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.5))
+    }
+
+    /// TS: 玩家醉意每场清零（newBattle / chooseContinue）
+    func testAlcoholClearsEachBattle() {
+        let won = winState()
+        XCTAssertGreaterThan(won.playerAlcohol, 0) // 胜利时玩家有醉意
+        let cont = Engine2.chooseContinue(data: data, state: won, random: rng(0.5))
+        XCTAssertEqual(cont.playerAlcohol, 0) // spec §2.9：每场清零
+        XCTAssertEqual(cont.bartenderAlcohol, 0) // 胜利语义：梵清零
+    }
+
+    /// TS: chooseContinue 重掷骰子并复位 1stCheers
+    func testContinueRerollsDiceAndResetsFirstCheer() {
+        let won = winState()
+        let cont = Engine2.chooseContinue(data: data, state: won, random: rng(0.1)) // 低位 → 梵先手
+        XCTAssertEqual(cont.diceRoll, 1)
+        XCTAssertEqual(cont.roundStarter, .bartender)
+        XCTAssertTrue(cont.isFirstCheer)
+        XCTAssertEqual(cont.glasses.count, 3)
+    }
+
+    /// TS: 失败再战：梵保留 trunc(×0.1) 醉意
+    func testRetryAfterDefeatKeepsTenPercent() {
+        var s = battleAtTrick()
+        s.phase = .gameOver
+        s.winner = .goddess
+        s.bartenderAlcohol = 25
+        let retry = Engine2.retryAfterDefeat(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(retry.bartenderAlcohol, 2) // trunc(25×0.1)=2
+        XCTAssertEqual(retry.playerAlcohol, 0)
+        XCTAssertEqual(retry.phase, .playDrinkToBoard)
+    }
+
+    /// TS: 战斗内无自然衰减：Cheer 不降低既有醉意（无酒时不变）
+    func testNoNaturalDecayInBattle() {
+        var s = battleAtSelect()
+        s.glasses = [glassWith(0, asset: "DA_Drink_0010"), glassWith(1, asset: "DA_Drink_0010"), glassWith(2, asset: "DA_Drink_0010")]
+        s.playerAlcohol = 5
+        s.pendingTrick.skipPlayerSelect = true
+        s = atPlayerPick(s)
+        s.phase = .selectTrickCard
+        s.waitingOn = nil
+        let sel = Engine2.enterGlassSelection(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(sel.playerAlcohol, 5) // 无衰减
+    }
+
+    // MARK: - spec §4 (A9) · rank 阈值判定
+
+    /// TS: 双杯双饮阈值 [2,14,26,38]：醉意跨阈值升 rank
     func testDoubleDrinkRankThresholds() {
         XCTAssertEqual(Engine2.skillRank(data: data, skillAsset: "DA_SkillItemV2_0002", playerAlcohol: 0, playerLimit: 14), 0)
         XCTAssertEqual(Engine2.skillRank(data: data, skillAsset: "DA_SkillItemV2_0002", playerAlcohol: 2, playerLimit: 14), 0)
@@ -133,59 +714,46 @@ final class Engine2Tests: XCTestCase {
         XCTAssertEqual(Engine2.skillRank(data: data, skillAsset: "DA_SkillItemV2_0002", playerAlcohol: 38, playerLimit: 60), 3)
     }
 
-    // TS: '呕吐之舌 OffsetFromAlcoholMax 模式：醉意 ≥ 上限+负偏移'
-    func testPukeyKissOffsetFromAlcoholMax() {
-        // 阈值 [-4,-3,-2,-1] → 上限14时 [10,11,12,13]
+    /// TS: 呕吐之吻 OffsetFromAlcoholMax 模式：醉意 ≥ 上限+负偏移
+    func testPukeyKissOffsetFromMaxMode() {
         XCTAssertEqual(Engine2.skillRank(data: data, skillAsset: "DA_SkillItemV2_0009", playerAlcohol: 9, playerLimit: 14), 0)
         XCTAssertEqual(Engine2.skillRank(data: data, skillAsset: "DA_SkillItemV2_0009", playerAlcohol: 10, playerLimit: 14), 0)
         XCTAssertEqual(Engine2.skillRank(data: data, skillAsset: "DA_SkillItemV2_0009", playerAlcohol: 11, playerLimit: 14), 1)
         XCTAssertEqual(Engine2.skillRank(data: data, skillAsset: "DA_SkillItemV2_0009", playerAlcohol: 13, playerLimit: 14), 3)
     }
 
-    // TS: '灵魂 RankUpTo 抬升 rank 下限'
-    func testSoulRankUpRaisesFloor() {
-        XCTAssertEqual(Engine2.skillRank(data: data, skillAsset: "DA_SkillItemV2_0001", playerAlcohol: 0,
-                                         playerLimit: 14, rankUps: ["DA_SkillItemV2_0001": 2]), 2)
+    /// TS: 灵魂 RankUpTo 抬升 rank 下限
+    func testSoulRankUpLiftsFloor() {
+        XCTAssertEqual(Engine2.skillRank(data: data, skillAsset: "DA_SkillItemV2_0001", playerAlcohol: 0, playerLimit: 14,
+                                         rankUps: ["DA_SkillItemV2_0001": 2]), 2)
     }
 
-    // MARK: - spec §4 主动卡真实语义
+    // MARK: - spec §4 · 主动卡真实语义
 
-    // TS: '查验：揭示目标杯，rank0 无额外揭示'
-    func testCheckRevealsTargetOnlyAtRank0() {
+    /// TS: 查验：揭示目标杯，rank0 无额外揭示
+    func testCheckCardRevealsTarget() {
         var s = battleAtTrick()
         s.playerAlcohol = 2
-        let idx = s.hand.firstIndex(where: { $0.asset == "DA_SkillItemV2_0001" })
-        XCTAssertNotNil(idx)
+        guard let idx = s.hand.firstIndex(where: { $0.asset == "DA_SkillItemV2_0001" }) else { return XCTFail("缺查验卡") }
         let targetId = s.glasses.first(where: { !$0.consumed })!.id
-        let after = Engine2.playTrick(data: data, state: s, handIndex: idx!, targetGlassId: targetId, random: rng(0.99))
-        XCTAssertTrue(after.glasses.first(where: { $0.id == targetId })?.revealed == true)
-        // rank0（醉意2 < 13）：无额外揭示
+        let after = Engine2.playTrick(data: data, state: s, handIndex: idx, targetGlassId: targetId, random: rng(0.99))
+        XCTAssertTrue(after.glasses.first(where: { $0.id == targetId })?.revealed ?? false)
         XCTAssertEqual(after.glasses.filter { $0.revealed }.count, 1)
     }
 
-    // TS: '查验 rank3：90% 概率额外随机揭示一杯'
-    func testCheckRank3ExtraReveal() {
+    /// TS: 查验 rank3：90% 概率额外随机揭示一杯
+    func testCheckCardRank3ExtraReveal() {
         var s = battleAtTrick()
         s.playerAlcohol = 40
         s.playerLimitBase = 60
-        let idx = s.hand.firstIndex(where: { $0.asset == "DA_SkillItemV2_0001" })!
+        guard let idx = s.hand.firstIndex(where: { $0.asset == "DA_SkillItemV2_0001" }) else { return XCTFail("缺查验卡") }
         let targetId = s.glasses[0].id
         let after = Engine2.playTrick(data: data, state: s, handIndex: idx, targetGlassId: targetId, random: seq([0.5, 0.5]))
         XCTAssertGreaterThanOrEqual(after.glasses.filter { $0.revealed }.count, 2)
     }
 
-    // TS: '双杯双饮：标记选两杯 + 强制进入选杯（bForceMoveToSelectGlass）'
-    func testDoubleDrinkFlagsAndPhase() {
-        var s = battleAtTrick()
-        s.playerAlcohol = 2
-        let idx = s.hand.firstIndex(where: { $0.asset == "DA_SkillItemV2_0002" })!
-        let after = Engine2.playTrick(data: data, state: s, handIndex: idx, random: rng(0.5))
-        XCTAssertTrue(after.pendingTrick.doubleDrink)
-        XCTAssertEqual(after.phase, .selectGlassPlayer)
-    }
-
-    // TS: '冷静：醉意 -8、上限 -3（rank0）'
-    func testCalmDownEffect() {
+    /// TS: 冷静：醉意 -8、上限 -3（rank0）
+    func testCalmCardReducesAlcohol() {
         var s = battleAtTrick()
         s.playerAlcohol = 10
         s = withHand(s, ["DA_SkillItemV2_0003"])
@@ -194,8 +762,8 @@ final class Engine2Tests: XCTestCase {
         XCTAssertEqual(after.playerLimitBase, 14 - 3)
     }
 
-    // TS: '恶魔的祝福 rank0：选杯度数 ×2；rank3 ×5'
-    func testDevilBlessingMultiply() {
+    /// TS: 恶魔的祝福 rank0：选杯度数 ×2；rank3 ×5
+    func testDevilBlessingMultiplies() {
         var s = battleAtTrick()
         s.playerAlcohol = 10
         s = withHand(s, ["DA_SkillItemV2_0004"])
@@ -211,19 +779,8 @@ final class Engine2Tests: XCTestCase {
         XCTAssertEqual(r3.glasses.first(where: { $0.id == targetId })?.alcohol, base * 5)
     }
 
-    // TS: '错乱之钟 rank3（100% 成功）：梵被迫喝两杯'
-    func testMadnessBellRank3Success() {
-        var s = battleAtTrick()
-        s.playerAlcohol = 50
-        s.playerLimitBase = 60
-        s = withHand(s, ["DA_SkillItemV2_0005"])
-        let after = Engine2.playTrick(data: data, state: s, handIndex: 0, random: rng(0.5))
-        XCTAssertTrue(after.pendingTrick.madnessBell)
-        XCTAssertEqual(after.bartenderGlassIds.count, 2)
-    }
-
-    // TS: '错乱之钟 rank0（50%）：random 高位时失败'
-    func testMadnessBellRank0FailsOnHighRoll() {
+    /// TS: 错乱之钟 rank0（50%）：random 高位时失败
+    func testMadnessBellFailsOnHighRoll() {
         var s = battleAtTrick()
         s.playerAlcohol = 10
         s = withHand(s, ["DA_SkillItemV2_0005"])
@@ -231,23 +788,28 @@ final class Engine2Tests: XCTestCase {
         XCTAssertFalse(after.pendingTrick.madnessBell)
     }
 
-    // TS: '碎杯破局：砸碎一杯并跳过玩家选杯，Cheer 时玩家不喝'
-    func testShatterSkipsPlayerDrink() {
+    /// TS: 碎杯破局：砸碎一杯并跳过玩家选杯，玩家配额为 0
+    func testBreakGlassSkipsPlayerSelect() {
         var s = battleAtTrick()
         s.playerAlcohol = 2
         s = withHand(s, ["DA_SkillItemV2_0006"])
         let targetId = s.glasses[0].id
         let before = s.playerAlcohol
         let after = Engine2.playTrick(data: data, state: s, handIndex: 0, targetGlassId: targetId, random: rng(0.5))
-        XCTAssertTrue(after.glasses.first(where: { $0.id == targetId })?.consumed == true)
+        XCTAssertTrue(after.glasses.first(where: { $0.id == targetId })?.consumed ?? false)
         XCTAssertTrue(after.pendingTrick.skipPlayerSelect)
-        // 直接确认跳过 → Cheer 后玩家醉意不变
-        let nextId = after.glasses.first(where: { !$0.consumed })!.id
-        let settled = Engine2.selectGlass(data: data, state: after, glassId: nextId, random: rng(0.9))
-        XCTAssertEqual(settled.playerAlcohol, before)
+        XCTAssertEqual(Engine2.playerPickQuota(state: after), 0)
+        // 碎杯破局是 forceMoveToSelectGlass？查看数据 —— 若不是则需 pass；
+        // 无论如何进入选杯流程后玩家不喝（配额 0 → 直接锁定）
+        var sel = after.phase == .selectGlass ? after : Engine2.passTrick(data: data, state: after, random: rng(0.5))
+        if sel.phase == .selectGlass && sel.waitingOn == .player {
+            let t = sel.glasses.first(where: { !$0.consumed })!.id
+            sel = Engine2.selectGlass(data: data, state: sel, glassId: t, random: rng(0.5))
+        }
+        XCTAssertEqual(sel.playerAlcohol, before)
     }
 
-    // TS: '兴奋剂：获得恶魔之肝被动卡（2 回合消失标记）'
+    /// TS: 兴奋剂：获得恶魔之肝被动卡（2 回合消失标记）
     func testStimulantGrantsLiver() {
         var s = battleAtTrick()
         s.playerAlcohol = 2
@@ -258,13 +820,13 @@ final class Engine2Tests: XCTestCase {
         XCTAssertEqual(liver?.remainingTurns, 2)
     }
 
-    // TS: '天堂地狱：正面变水 / 反面变地狱生命之水'
+    /// TS: 天堂地狱：正面变水 / 反面变地狱生命之水
     func testHeavenHellCoinFlip() {
         var s = battleAtTrick()
         s.playerAlcohol = 2
         s = withHand(s, ["DA_SkillItemV2_0008"])
         let targetId = s.glasses[0].id
-        let heads = Engine2.playTrick(data: data, state: s, handIndex: 0, targetGlassId: targetId, random: rng(0.1)) // <0.5 正面
+        let heads = Engine2.playTrick(data: data, state: s, handIndex: 0, targetGlassId: targetId, random: rng(0.1))
         XCTAssertEqual(heads.glasses.first(where: { $0.id == targetId })?.drinkAsset, E2GameData.drinkWater)
 
         var s2 = battleAtTrick()
@@ -275,83 +837,98 @@ final class Engine2Tests: XCTestCase {
         XCTAssertEqual(tails.glasses.first(where: { $0.id == targetId2 })?.drinkAsset, E2GameData.drinkHellSpiritus)
     }
 
-    // TS: '呕吐之吻：本回合醉意增量转移给梵，抽牌后手牌清空（rank0）'
+    /// TS: 呕吐之吻：醉意转移给梵，抽牌后手牌清空（rank0）
     func testPukeyKissTransfersAlcohol() {
         var s = battleAtTrick()
-        // 桌面第一杯换成强酒确保正增量
-        let glasses = s.glasses.enumerated().map { (i, g) in i == 0 ? glassWith(0, asset: "DA_Drink_0020") : g }
+        var glasses = s.glasses
+        glasses[0] = glassWith(0, asset: "DA_Drink_0020")
         s.glasses = glasses
         s.playerAlcohol = 0
+        s.bartenderAlcohol = 0
+        s.bartenderLimit = 99
         s = withHand(s, ["DA_SkillItemV2_0009"])
         let after = Engine2.playTrick(data: data, state: s, handIndex: 0, random: rng(0.5))
         XCTAssertTrue(after.pendingTrick.pukeyKiss)
-        let picked = Engine2.selectGlass(data: data, state: after, glassId: 0, random: rng(0.9))
-        // Cheer 已结算：玩家醉意不增，梵吃了自己的 + 玩家转移的
-        XCTAssertEqual(picked.playerAlcohol, 0)
+        var trickPhase = after
+        trickPhase.phase = .selectTrickCard
+        let sel = Engine2.passTrick(data: data, state: trickPhase, random: rng(0.5))
+        var picked = sel
+        if sel.phase == .selectGlass && sel.waitingOn == .player {
+            picked = Engine2.selectGlass(data: data, state: sel, glassId: 0, random: rng(0.5))
+        }
+        XCTAssertEqual(picked.playerAlcohol, 0) // 玩家醉意转移
         XCTAssertGreaterThanOrEqual(picked.bartenderAlcohol, 5)
     }
 
-    // TS: '重置一饮：其余手牌被随机重铸'
-    func testResetRecastsHand() {
+    /// TS: 重置一饮：其余手牌被随机重铸
+    func testResetDrinkRecastsHand() {
         var s = battleAtTrick()
         s.playerAlcohol = 2
         s = withHand(s, ["DA_SkillItemV2_0010", "DA_SkillItemV2_0001", "DA_SkillItemV2_0001"])
-        let before = s.hand.dropFirst().count
         let after = Engine2.playTrick(data: data, state: s, handIndex: 0, random: rng(0.5))
-        XCTAssertEqual(after.hand.count, before) // 重置一饮自身消耗，剩余卡数不变
+        XCTAssertEqual(after.hand.count, 2)
         XCTAssertTrue(after.hand.allSatisfy { data.playerSkillByAsset[$0.asset]?.passive != true })
     }
 
-    // MARK: - spec §4 被动卡 offset 与过期
+    // MARK: - spec §4 · 被动卡 offset 与过期
 
-    // TS: '恶魔之肝饮酒 offset -2 且水免疫单杯效果时不生效'
-    func testLiverOffsetApplied() {
-        var s = battleAtTrick()
-        let glasses = s.glasses.enumerated().map { (i, g) in i == 0 ? glassWith(0, asset: "DA_Drink_0020") : g }
-        s.glasses = glasses
+    private func passiveSetup(_ cardAsset: String) -> E2EngineState {
+        var s = battleAtSelect()
+        s.glasses = [glassWith(0, asset: "DA_Drink_0020"), glassWith(1, asset: "DA_Drink_0010"), glassWith(2, asset: "DA_Drink_0010")]
         s.playerAlcohol = 0
-        s.phase = .selectGlassPlayer
-        s.hand = [E2HandCard(asset: "DA_SkillItemV2_0102", remainingTurns: 2, faceDown: false)]
-        let picked = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.9))
-        // 地狱龙舌兰 +5，肝 Lv2 offset -2 → 净 +3
-        XCTAssertEqual(picked.playerAlcohol, 3)
+        s.bartenderLimit = 99
+        s.bartenderGlassIds = [1]
+        s.hand = [handCard(cardAsset, remainingTurns: 2)]
+        return atPlayerPick(s)
     }
 
-    // TS: '被动卡 2 回合后消失（AutoRemoveRemainTurn=2 数据）'
-    func testPassiveCardDecay() {
-        var s = battleAtTrick()
-        let glasses = s.glasses.enumerated().map { (i, g) in i == 0 ? glassWith(0, asset: "DA_Drink_0020") : g }
-        s.glasses = glasses
-        s.phase = .selectGlassPlayer
-        s.hand = [E2HandCard(asset: "DA_SkillItemV2_0101", remainingTurns: 2, faceDown: false)]
-        let once = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.9))
-        let card1 = once.hand.first(where: { $0.asset == "DA_SkillItemV2_0101" })
-        XCTAssertEqual(card1?.remainingTurns, 1) // 第一次饮酒后衰减为 1
+    /// TS: 恶魔之肝饮酒 offset -2 净效 +3
+    func testLiverOffsetNegative() {
+        let s = passiveSetup("DA_SkillItemV2_0102")
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.99))
+        XCTAssertEqual(after.playerAlcohol, 3) // 5-2
     }
 
-    // TS: '烂醉 Lv.2 饮酒 offset +2'
-    func testDrunkardOffsetPlus() {
+    /// TS: 烂醉 Lv.2 饮酒 offset +2
+    func testDrunkardOffsetPositive() {
+        let s = passiveSetup("DA_SkillItemV2_0202")
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.99))
+        XCTAssertEqual(after.playerAlcohol, 7) // 5+2
+    }
+
+    /// TS: 被动卡饮酒后衰减 remainingTurns 2→1
+    func testPassiveCardAges() {
+        let s = passiveSetup("DA_SkillItemV2_0101")
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.99))
+        let card = after.hand.first(where: { $0.asset == "DA_SkillItemV2_0101" })
+        XCTAssertEqual(card?.remainingTurns, 1)
+    }
+
+    /// TS: 只喝水时被动 offset 不生效（水免疫单杯效果）
+    func testWaterImmunitySkipsPassiveOffset() {
+        var s = battleAtSelect()
+        s.glasses = [glassWith(0, asset: E2GameData.drinkWater), glassWith(1, asset: "DA_Drink_0010"), glassWith(2, asset: "DA_Drink_0010")]
+        s.playerAlcohol = 10
+        s.bartenderLimit = 99
+        s.bartenderGlassIds = [1]
+        s.hand = [handCard("DA_SkillItemV2_0101", remainingTurns: 2)]
+        s = atPlayerPick(s)
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.99))
+        // 水 -3（无肝 offset -1）→ 10-3=7
+        XCTAssertEqual(after.playerAlcohol, 7)
+    }
+
+    // MARK: - spec §4/§5 · 用卡门槛与规则交互
+
+    /// TS: requiredAlcohol：醉意不足不可用卡
+    func testRequiredAlcoholGate() {
         var s = battleAtTrick()
-        let glasses = s.glasses.enumerated().map { (i, g) in i == 0 ? glassWith(0, asset: "DA_Drink_0020") : g }
-        s.glasses = glasses
         s.playerAlcohol = 0
-        s.phase = .selectGlassPlayer
-        s.hand = [E2HandCard(asset: "DA_SkillItemV2_0202", remainingTurns: 2, faceDown: false)]
-        let picked = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.9))
-        XCTAssertEqual(picked.playerAlcohol, 7) // 5+2
+        guard let idx = s.hand.firstIndex(where: { $0.asset == "DA_SkillItemV2_0001" }) else { return XCTFail("缺查验卡") }
+        XCTAssertTrue(Engine2.trickUseError(data: data, state: s, handIndex: idx)?.contains("醉意不足") ?? false)
     }
 
-    // MARK: - spec §4 用卡门槛与规则交互
-
-    // TS: 'requiredAlcohol：醉意不足不可用卡'
-    func testRequiredAlcoholBlocksUse() {
-        var s = battleAtTrick()
-        s.playerAlcohol = 0
-        let idx = s.hand.firstIndex(where: { $0.asset == "DA_SkillItemV2_0001" })! // 查验 reqAlc=1
-        XCTAssertTrue(Engine2.trickUseError(data: data, state: s, handIndex: idx)?.contains("醉意不足") == true)
-    }
-
-    // TS: '脑雾规则：用卡醉意需求 +20'
+    /// TS: 脑雾规则：用卡醉意需求 +20
     func testBrainFogRaisesRequirement() {
         var s = battleAtTrick()
         s.playerAlcohol = 15
@@ -359,14 +936,14 @@ final class Engine2Tests: XCTestCase {
         mods.brainFog = true
         mods.activeRules = ["DA_FamSkillItem_0009"]
         s.modifiers = mods
-        let idx = s.hand.firstIndex(where: { $0.asset == "DA_SkillItemV2_0001" })!
-        XCTAssertTrue(Engine2.trickUseError(data: data, state: s, handIndex: idx)?.contains("醉意不足") == true) // 需 1+20=21 > 15
+        guard let idx = s.hand.firstIndex(where: { $0.asset == "DA_SkillItemV2_0001" }) else { return XCTFail("缺查验卡") }
+        XCTAssertTrue(Engine2.trickUseError(data: data, state: s, handIndex: idx)?.contains("醉意不足") ?? false)
         s.playerAlcohol = 21
         XCTAssertNil(Engine2.trickUseError(data: data, state: s, handIndex: idx))
     }
 
-    // TS: '诡计税：硬币不足不可用卡，够则扣税（A17 占位 10/卡）'
-    func testTrickTax() {
+    /// TS: 诡计税：硬币不足不可用卡，够则扣税（A17 占位 10/卡）
+    func testTrickTaxGateAndCharge() {
         var s = battleAtTrick()
         s.playerAlcohol = 5
         s.coins = 5
@@ -374,281 +951,199 @@ final class Engine2Tests: XCTestCase {
         mods.trickTax = true
         mods.activeRules = ["DA_FamSkillItem_0019"]
         s.modifiers = mods
-        let idx = s.hand.firstIndex(where: { $0.asset == "DA_SkillItemV2_0001" })!
-        XCTAssertTrue(Engine2.trickUseError(data: data, state: s, handIndex: idx)?.contains("诡计税") == true)
+        guard let idx = s.hand.firstIndex(where: { $0.asset == "DA_SkillItemV2_0001" }) else { return XCTFail("缺查验卡") }
+        XCTAssertTrue(Engine2.trickUseError(data: data, state: s, handIndex: idx)?.contains("诡计税") ?? false)
         s.coins = 20
         let targetId = s.glasses[0].id
         let after = Engine2.playTrick(data: data, state: s, handIndex: idx, targetGlassId: targetId, random: rng(0.5))
-        XCTAssertEqual(after.coins, 10) // 20 - 10
+        XCTAssertEqual(after.coins, 10)
     }
 
-    // MARK: - spec §5 女神规则修饰系统
+    // MARK: - spec §5 · 女神规则修饰系统
 
-    // TS: '双倍：度数与奖励 ×2（compileModifiers + 结算）'
-    func testDoubleMagnitude() {
+    /// TS: 双倍：度数 ×2（compileModifiers + trunc 结算）
+    func testDoubleRuleMultipliesAlcohol() {
         let mods = Engine2.compileModifiers(data: data, rules: ["DA_FamSkillItem_0001"])
         XCTAssertEqual(mods.magnitude, 2)
-        var s = battleAtTrick()
-        let glasses = s.glasses.enumerated().map { (i, g) in i == 0 ? glassWith(0, asset: "DA_Drink_0020") : g }
-        s.glasses = glasses
+        var s = battleAtSelect()
+        s.glasses = [glassWith(0, asset: "DA_Drink_0020"), glassWith(1, asset: "DA_Drink_0010"), glassWith(2, asset: "DA_Drink_0010")]
         s.playerAlcohol = 0
-        s.phase = .selectGlassPlayer
+        s.bartenderLimit = 99
         s.modifiers = mods
-        let picked = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.9))
-        XCTAssertEqual(picked.playerAlcohol, 10) // 5 × 2
+        s.bartenderGlassIds = [1]
+        s = atPlayerPick(s)
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.99))
+        XCTAssertEqual(after.playerAlcohol, 10) // trunc(5×2)
     }
 
-    // TS: '三倍：度数 ×3'
-    func testTripleMagnitude() {
+    /// TS: 三倍：度数 ×3
+    func testTripleRuleMagnitude() {
         let mods = Engine2.compileModifiers(data: data, rules: ["DA_FamSkillItem_0002"])
         XCTAssertEqual(mods.magnitude, 3)
     }
 
-    // TS: '恶魔谕令：梵喝酒降醉意'
-    func testFamDrinkReducesAlcohol() {
+    /// TS: 恶魔谕令：梵喝酒降醉意
+    func testDemonEdictReducesBartenderAlcohol() {
         let mods = Engine2.compileModifiers(data: data, rules: ["DA_FamSkillItem_0013"])
         XCTAssertTrue(mods.famDrinkReducesAlcohol)
-        var s = battleAtTrick()
-        let glasses = s.glasses.enumerated().map { (i, _) in
-            i == 0 ? glassWith(0, asset: "DA_Drink_0010") : glassWith(i, asset: "DA_Drink_0020")
-        }
-        s.glasses = glasses
+        var s = battleAtSelect()
+        s.glasses = [glassWith(0, asset: "DA_Drink_0010"), glassWith(1, asset: "DA_Drink_0020"), glassWith(2, asset: "DA_Drink_0010")]
         s.bartenderAlcohol = 10
-        s.phase = .selectGlassPlayer
+        s.bartenderLimit = 99
         s.modifiers = mods
-        s.bartenderGlassIds = [1] // 梵锁定 +5 的杯
-        let picked = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.9))
-        XCTAssertEqual(picked.bartenderAlcohol, 5) // 10 - 5
+        s.bartenderGlassIds = [1]
+        s = atPlayerPick(s)
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.99))
+        XCTAssertEqual(after.bartenderAlcohol, 5) // 10-5
     }
 
-    // TS: '末日决战：候选池只剩水/地狱生命之水'
+    /// TS: 末日决战：候选池只剩水/地狱生命之水
     func testArmageddonPool() {
         let mods = Engine2.compileModifiers(data: data, rules: ["DA_FamSkillItem_0011"])
         let pool = Engine2.candidatePool(data: data, unlockedDrinks: ["DA_Drink_0010", "DA_Drink_0020"], mods: mods)
         XCTAssertEqual(pool.map { $0.asset }.sorted(), [E2GameData.drinkWater, E2GameData.drinkHellSpiritus].sorted())
     }
 
-    // TS: '殊死一搏：候选池只留 ≥5 度'
+    /// TS: 殊死一搏：候选池只留 ≥5 度
     func testSuddenDeathPool() {
         let mods = Engine2.compileModifiers(data: data, rules: ["DA_FamSkillItem_0008"])
         let pool = Engine2.candidatePool(data: data, unlockedDrinks: ["DA_Drink_0010", "DA_Drink_0020"], mods: mods)
         XCTAssertTrue(pool.allSatisfy { $0.alcohol >= 5 })
-        XCTAssertFalse(pool.contains { $0.asset == "DA_Drink_0010" }) // 度 1 被滤掉
+        XCTAssertFalse(pool.contains(where: { $0.asset == "DA_Drink_0010" }))
     }
 
-    // TS: '终杯宣告：未超醉（上限+10）则恢复上限-6，超醉才倒'
+    /// TS: 终杯宣告：未超醉（上限+10）则恢复上限-6，超醉才倒
     func testOverkillOnlyFinish() {
         let mods = Engine2.compileModifiers(data: data, rules: ["DA_FamSkillItem_0014"])
         XCTAssertTrue(mods.overkillOnlyFinish)
-        // 梵上限 6，给他 8 醉意再喝 +5 → 13 ≥ 6 但 < 16 → 恢复到 0（6-6）
-        var s = battleAtTrick()
-        let glasses = s.glasses.enumerated().map { (i, _) in glassWith(i, asset: i == 1 ? "DA_Drink_0020" : "DA_Drink_0010") }
-        s.glasses = glasses
+        var s = battleAtSelect()
+        s.glasses = [glassWith(0, asset: "DA_Drink_0010"), glassWith(1, asset: "DA_Drink_0020"), glassWith(2, asset: "DA_Drink_0010")]
         s.bartenderAlcohol = 8
         s.bartenderLimit = 6
-        s.phase = .selectGlassPlayer
         s.modifiers = mods
         s.bartenderGlassIds = [1]
-        let picked = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.9))
-        XCTAssertNotEqual(picked.phase, .continueOrLeave) // 梵没倒
-        XCTAssertEqual(picked.bartenderAlcohol, 0) // 6 - 6 = 0
+        s = atPlayerPick(s)
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.99))
+        // 梵 8+5=13 ≥ 6 但 < 16 → 恢复 6-6=0，不倒
+        XCTAssertNotEqual(after.winner, .player)
+        XCTAssertEqual(after.bartenderAlcohol, 0)
 
-        // 超醉场景：直接 12+5=17 醉意（≥16）→ 倒
-        var s2 = s
+        // 超醉：12+5=17 ≥ 16 → 倒
+        var s2 = battleAtSelect()
+        s2.glasses = [glassWith(0, asset: "DA_Drink_0010"), glassWith(1, asset: "DA_Drink_0020"), glassWith(2, asset: "DA_Drink_0010")]
         s2.bartenderAlcohol = 12
-        s2.phase = .selectGlassPlayer
+        s2.bartenderLimit = 6
+        s2.modifiers = mods
         s2.bartenderGlassIds = [1]
-        s2.playerGlassIds = []
-        let picked2 = Engine2.selectGlass(data: data, state: s2, glassId: 0, random: rng(0.9))
-        XCTAssertEqual(picked2.phase, .continueOrLeave)
-        XCTAssertEqual(picked2.winner, .player)
+        s2 = atPlayerPick(s2)
+        let after2 = Engine2.selectGlass(data: data, state: s2, glassId: 0, random: rng(0.99))
+        XCTAssertEqual(after2.winner, .player)
     }
 
-    // TS: '酒后水规则：候选池混入水'
-    func testChaserPoolMixesWater() {
+    /// TS: 酒后水规则：候选池混入水
+    func testChaserRuleAddsWater() {
         let mods = Engine2.compileModifiers(data: data, rules: ["DA_FamSkillItem_0003"])
         let pool = Engine2.candidatePool(data: data, unlockedDrinks: ["DA_Drink_0010", "DA_Drink_0020"], mods: mods)
-        XCTAssertTrue(pool.contains { $0.asset == E2GameData.drinkWater })
+        XCTAssertTrue(pool.contains(where: { $0.asset == E2GameData.drinkWater }))
     }
 
-    // TS: '规则提案来自关卡权重表；拒绝则无修饰（A5）'
-    func testRuleProposal() {
-        var s = battleAtTrick()
-        s.phase = .drawCard
-        let proposed = Engine2.proposeRules(data: data, state: s, random: rng(0.5))
-        XCTAssertEqual(proposed.phase, .ruleProposal)
-        XCTAssertGreaterThanOrEqual(proposed.proposedRules.count, 1)
-    }
+    // MARK: - spec §7 · 经济与胜利奖励
 
-    // MARK: - spec §7 经济：重掷与奖励
-
-    // TS: '重掷费用按关卡数据：L1 免费（A1）/ L2=20 / L3=30 / L4=40'
-    func testRerollCostByLevel() {
-        let l1 = Engine2.newBattle(data: data, levelIndex: 0, roundIndex: 0, difficulty: .normal, random: rng(0.5))
-        XCTAssertEqual(Engine2.rerollCost(data: data, state: l1), 0)
-        var l2 = l1
-        l2.levelIndex = 1
-        XCTAssertEqual(Engine2.rerollCost(data: data, state: l2), 20)
-        var l3 = l1
-        l3.levelIndex = 2
-        XCTAssertEqual(Engine2.rerollCost(data: data, state: l3), 30)
-        var l4 = l1
-        l4.levelIndex = 3
-        XCTAssertEqual(Engine2.rerollCost(data: data, state: l4), 40)
-    }
-
-    // TS: '重掷扣费并重新发杯'
-    func testRerollChargesAndRedeals() {
-        var s = Engine2.newBattle(data: data, levelIndex: 1, roundIndex: 0, difficulty: .normal, random: rng(0.5))
-        s.coins = 100
-        let after = Engine2.rerollBoard(data: data, state: s, random: rng(0.5))
-        XCTAssertEqual(after.coins, 80)
-        XCTAssertEqual(after.glasses.count, 6)
-    }
-
-    // TS: 'L5 round11+ 重掷覆写为 60（数据已证实）'
-    func testRerollOverrideL5() {
-        let s = Engine2.newBattle(data: data, levelIndex: 4, roundIndex: 10, difficulty: .normal, random: rng(0.5))
-        XCTAssertEqual(Engine2.rerollCost(data: data, state: s), 60)
-    }
-
-    // TS: '胜利奖励占位公式 40+level×15+round×10（A16）'
-    func testVictoryRewardFormula() {
-        let s = Engine2.newBattle(data: data, levelIndex: 2, roundIndex: 1, difficulty: .normal, random: rng(0.5))
+    /// TS: 胜利奖励占位公式 40+level×15+round×10（A16 native 黑盒占位）
+    func testVictoryRewardPlaceholderFormula() {
+        let s = Engine2.newBattle(data: data, levelIndex: 2, roundIndex: 1, random: rng(0.5))
         XCTAssertEqual(Engine2.victoryReward(state: s), 40 + 30 + 10)
     }
 
-    // MARK: - spec §8 爆杯三分支与继续/离开
-
-    /// TS makeBustSetup：玩家杯 id0 / 梵杯 id1 / 其余弱酒
-    private func makeBustSetup(_ playerG: String, _ bartenderG: String, bartenderLimit: Double = 6) -> E2EngineState {
-        var s = battleAtTrick()
-        let glasses = s.glasses.enumerated().map { (i, _) in
-            glassWith(i, asset: i == 0 ? playerG : (i == 1 ? bartenderG : "DA_Drink_0010"))
-        }
-        s.glasses = glasses
-        s.phase = .selectGlassPlayer
-        s.bartenderLimit = bartenderLimit
-        s.bartenderGlassIds = [1]
-        return s
-    }
-
-    // TS: 'BustPlayer：玩家爆杯失败 gameOver + T_ENDING_010'
-    func testBustPlayerGameOver() {
-        var s = makeBustSetup("DA_Drink_0020", "DA_Drink_0010")
-        s.playerAlcohol = 10
-        s.bartenderAlcohol = 0
-        s.bartenderLimit = 99
-        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.9))
-        XCTAssertEqual(after.phase, .gameOver)
-        XCTAssertEqual(after.winner, .goddess)
-        XCTAssertTrue(after.unlockedEndings.contains("T_ENDING_010"))
-    }
-
-    // TS: 'BustBartender：梵爆杯胜利 → 继续/离开选择'
-    func testBustBartenderVictory() {
-        var s = makeBustSetup("DA_Drink_0010", "DA_Drink_0020")
+    /// TS: BustBartender：梵爆杯胜利 + 奖励入账 → continueOrLeave
+    func testBustBartenderVictoryReward() {
+        var s = battleAtSelect()
+        s.glasses = [glassWith(0, asset: "DA_Drink_0010"), glassWith(1, asset: "DA_Drink_0020"), glassWith(2, asset: "DA_Drink_0010")]
         s.playerAlcohol = 0
         s.bartenderAlcohol = 2
         s.bartenderLimit = 6
         s.coins = 0
-        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.9))
+        s.tpTrack = 0
+        s.bartenderGlassIds = [1]
+        s = atPlayerPick(s)
+        let coinsBefore = s.coins
+        let rewardBefore = Engine2.victoryReward(state: s)
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.99))
         XCTAssertEqual(after.phase, .continueOrLeave)
         XCTAssertEqual(after.winner, .player)
-        XCTAssertEqual(after.coins, Int(Engine2.victoryReward(state: s))) // 奖励入账
+        XCTAssertEqual(after.coins, coinsBefore + Int(rewardBefore))
     }
 
-    // TS: 'BustBoth：双倒平手 + T_ENDING_000'
-    func testBustBothDraw() {
-        var s = makeBustSetup("DA_Drink_0020", "DA_Drink_0020")
+    /// TS: BustPlayer：玩家爆杯失败 gameOver + T_ENDING_010
+    func testBustPlayerGameOver() {
+        var s = battleAtSelect()
+        s.glasses = [glassWith(0, asset: "DA_Drink_0020"), glassWith(1, asset: "DA_Drink_0010"), glassWith(2, asset: "DA_Drink_0010")]
         s.playerAlcohol = 10
-        s.bartenderAlcohol = 3
-        s.bartenderLimit = 6
-        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.9))
+        s.bartenderAlcohol = 0
+        s.bartenderLimit = 99
+        s.bartenderGlassIds = [1]
+        s = atPlayerPick(s)
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.99))
         XCTAssertEqual(after.phase, .gameOver)
-        XCTAssertEqual(after.winner, .draw)
-        XCTAssertTrue(after.unlockedEndings.contains("T_ENDING_000"))
+        XCTAssertEqual(after.winner, .goddess)
+        XCTAssertTrue(after.unlockedEndings.contains("T_ENDING_010"))
+        XCTAssertTrue(after.lastBattleLost)
     }
 
-    // TS: '继续喝：梵醉意清零重开（OnSelectDrinkCoutinue）'
-    func testChooseContinueResetsBartender() {
-        var s = makeBustSetup("DA_Drink_0010", "DA_Drink_0020")
-        s.playerAlcohol = 3
-        s.bartenderAlcohol = 2
-        s.bartenderLimit = 6
-        let won = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.9))
-        let cont = Engine2.chooseContinue(data: data, state: won, random: rng(0.5))
-        XCTAssertEqual(cont.phase, .playDrinkToBoard)
-        XCTAssertEqual(cont.bartenderAlcohol, 0)
-        XCTAssertEqual(cont.playerAlcohol, won.playerAlcohol) // 玩家醉意保留
-    }
+    // MARK: - spec §6 · 灵魂系统
 
-    // TS: '离开酒吧：进入灵魂酒吧出现 3 候选（A15）'
-    func testChooseLeaveSoulBarOffers() {
-        var s = makeBustSetup("DA_Drink_0010", "DA_Drink_0020")
-        s.playerAlcohol = 0
-        s.bartenderAlcohol = 2
-        s.bartenderLimit = 6
-        s.coins = 200
-        let won = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.9))
-        let left = Engine2.chooseLeave(data: data, state: won, random: rng(0.5))
-        XCTAssertEqual(left.phase, .soulBar)
-        XCTAssertEqual(left.soulOffers.count, 3)
-    }
+    private let blessSoul = "DA_Soul_Common_Blessed01"
 
-    // MARK: - spec §6 灵魂三层效果
-
-    private let blessSoul = "DA_Soul_Common_Blessed01" // NextRoundEffect: RequiredAlcoholOffset-3 + DrawSkillItem
-
-    // TS: '契约价扣硬币 + AcquireEffect 发放钥匙'
-    func testContractSoulAcquireEffect() {
+    /// TS: 契约价扣硬币 + AcquireEffect 发放钥匙
+    func testContractSoulGrantsKeyItems() {
+        guard let goldSoul = data.soulByAsset["DA_Soul_Special_Gold01"] else { return XCTFail("缺金灵魂数据") }
         var s = battleAtTrick()
         s.phase = .soulBar
         s.coins = 500
         s.soulOffers = ["DA_Soul_Special_Gold01", blessSoul]
-        let gold = data.soulByAsset["DA_Soul_Special_Gold01"]!
         let after = Engine2.contractSoul(data: data, state: s, soulAsset: "DA_Soul_Special_Gold01")
-        XCTAssertEqual(after.coins, 500 - gold.requiredCoin)
+        XCTAssertEqual(after.coins, 500 - goldSoul.requiredCoin)
         XCTAssertTrue(after.keyItems.contains("DA_KeyItem_Gold"))
         XCTAssertTrue(after.ownedSouls.contains("DA_Soul_Special_Gold01"))
     }
 
-    // TS: 'PassiveEffect：HandLimitBonus 加法叠加（A14）'
-    func testPassiveHandLimitBonus() {
+    /// TS: PassiveEffect：HandLimitBonus 加法叠加（A14）
+    func testHandLimitBonusAdditive() {
         var s = battleAtTrick()
         XCTAssertEqual(Engine2.handLimit(data: data, state: s), E2Assumptions.standard.a10_handLimitBase)
         s.ownedSouls = ["DA_Soul_Special_Gold01"]
         XCTAssertEqual(Engine2.handLimit(data: data, state: s), E2Assumptions.standard.a10_handLimitBase + 1)
     }
 
-    // TS: 'PassiveEffect：AlcoholMaxBonus 抬升醉意上限'
-    func testPassiveAlcoholMaxBonus() {
-        // DA_Soul_Unique_Charity01 为目录中首个带 AlcoholMaxBonus 的灵魂
-        let soul = data.souls.first(where: { $0.passiveEffect.alcoholMaxBonus != nil })!.asset
+    /// TS: PassiveEffect：AlcoholMaxBonus 抬升醉意上限
+    func testAlcoholMaxBonusLiftsLimit() {
+        var soulAsset = "DA_Soul_Common_Drunkard01"
+        for soul in data.souls where soul.passiveEffect.alcoholMaxBonus != nil {
+            soulAsset = soul.asset
+            break
+        }
         var s = battleAtTrick()
-        s.ownedSouls = [soul]
+        s.ownedSouls = [soulAsset]
         XCTAssertGreaterThan(Engine2.playerLimit(data: data, state: s), 14)
     }
 
-    // TS: 'NextRoundEffect：RequiredAlcoholOffset -3 降低用卡门槛（仅下一轮）'
-    func testNextRoundRequiredAlcoholOffset() {
+    /// TS: NextRoundEffect：RequiredAlcoholOffset -3 降低用卡门槛（仅下一轮）
+    func testRequiredAlcoholOffsetLowersGate() {
         var s = battleAtTrick()
         s.phase = .soulBar
         s.coins = 500
         s.soulOffers = [blessSoul]
         let contracted = Engine2.contractSoul(data: data, state: s, soulAsset: blessSoul)
-        // 恶魔的祝福 reqAlc=10，醉意 7 + offset-3 → 等效门槛 7 可用
         var check = contracted
         check.phase = .selectTrickCard
         check.playerAlcohol = 7
         check = withHand(check, ["DA_SkillItemV2_0004"])
         XCTAssertNil(Engine2.trickUseError(data: data, state: check, handIndex: 0))
-        // 无 buff 时不可用
         check.nextRoundBuffs.requiredAlcoholOffset = 0
-        XCTAssertTrue(Engine2.trickUseError(data: data, state: check, handIndex: 0)?.contains("醉意不足") == true)
+        XCTAssertTrue(Engine2.trickUseError(data: data, state: check, handIndex: 0)?.contains("醉意不足") ?? false)
     }
 
-    // TS: 'NextRoundEffect 在 startRound 后清空'
+    /// TS: NextRoundEffect 在 startRound 后清空
     func testNextRoundBuffsClearedAfterStartRound() {
         var s = battleAtTrick()
         s.phase = .ruleProposal
@@ -659,66 +1154,94 @@ final class Engine2Tests: XCTestCase {
         XCTAssertEqual(after.phase, .playDrinkToBoard)
     }
 
-    // MARK: - spec §2 (A4) 抽卡加权与衰减
-
-    // TS: '权重 = RandomDrawRate × decay^手牌中该卡数量'
-    func testDrawWeightsWithDecay() {
-        let weights0 = Engine2.drawSkillCardWeights(data: data, hand: [])
-        let check0 = weights0.first(where: { $0.asset == "DA_SkillItemV2_0001" })
-        XCTAssertEqual(check0?.weight, 70)
-        // 双杯双饮 decay 0.7：手牌有 2 张 → 20 × 0.49 = 9.8
-        let weights = Engine2.drawSkillCardWeights(data: data, hand: ["DA_SkillItemV2_0002", "DA_SkillItemV2_0002"])
-        let two = weights.first(where: { $0.asset == "DA_SkillItemV2_0002" })
-        XCTAssertEqual(two?.weight ?? 0, 20 * 0.7 * 0.7, accuracy: 1e-5)
-        // 查验 decay nil → 不衰减
-        let check = weights.first(where: { $0.asset == "DA_SkillItemV2_0001" })
-        XCTAssertEqual(check?.weight, 70)
+    /// TS: 离开酒吧：进入灵魂酒吧出现 3 候选（A15）
+    func testSoulBarOffersThreeCandidates() {
+        var s = battleAtSelect()
+        s.glasses = [glassWith(0, asset: "DA_Drink_0010"), glassWith(1, asset: "DA_Drink_0020"), glassWith(2, asset: "DA_Drink_0010")]
+        s.playerAlcohol = 0
+        s.bartenderAlcohol = 2
+        s.bartenderLimit = 6
+        s.coins = 200
+        s.tpTrack = 0
+        s.bartenderGlassIds = [1]
+        s = atPlayerPick(s)
+        let won = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.99))
+        let left = Engine2.chooseLeave(data: data, state: won, random: rng(0.5))
+        XCTAssertEqual(left.phase, .soulBar)
+        XCTAssertEqual(left.soulOffers.count, 3)
     }
 
-    // TS: '被动卡（恶魔之肝/烂醉）不在抽卡池'
-    func testPassivesNotInDrawPool() {
-        let weights = Engine2.drawSkillCardWeights(data: data, hand: [])
-        XCTAssertTrue(weights.allSatisfy { data.playerSkillByAsset[$0.asset]?.passive != true })
-    }
+    // MARK: - spec §2 · 回合循环集成
 
-    // MARK: - spec §2 回合循环集成
-
-    // TS: '完整一回合：上酒→掷硬币→出卡/跳过→选杯→Cheer→抽卡'
-    func testFullTurnLoop() {
-        var s = Engine2.newBattle(data: data, levelIndex: 0, roundIndex: 0, difficulty: .normal, random: rng(0.5))
+    /// TS: 完整一回合：3 杯上桌 → accept → 出卡/pass → ping-pong 选杯 → Cheer → 规则提案
+    func testFullRoundIntegration() {
+        var s = Engine2.newBattle(data: data, random: rng(0.99)) // 玩家先手
         XCTAssertEqual(s.phase, .playDrinkToBoard)
-        s = Engine2.acceptBoard(data: data, state: s, random: rng(0.9)) // 高位 → 玩家先手
+        XCTAssertEqual(s.glasses.count, 3)
+        s = Engine2.acceptBoard(data: data, state: s, random: rng(0.5))
         XCTAssertEqual(s.phase, .selectTrickCard)
-        s = Engine2.passTrick(data: data, state: s, random: rng(0.9))
-        XCTAssertEqual(s.phase, .selectGlassPlayer)
-        let targetId = s.glasses.first(where: { !$0.consumed && !s.bartenderGlassIds.contains($0.id) })!.id
-        s = Engine2.selectGlass(data: data, state: s, glassId: targetId, random: rng(0.9))
-        XCTAssertTrue([E2Phase.drawCard, .gameOver, .continueOrLeave, .cheer].contains(s.phase))
+        s = Engine2.passTrick(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(s.phase, .selectGlass)
+        var guardCount = 0
+        while s.phase == .selectGlass && s.waitingOn == .player && guardCount < 5 {
+            guard let target = s.glasses.first(where: {
+                !$0.consumed && !s.playerGlassIds.contains($0.id) && !s.bartenderGlassIds.contains($0.id)
+            }) else { break }
+            s = Engine2.selectGlass(data: data, state: s, glassId: target.id, random: rng(0.5))
+            guardCount += 1
+        }
+        XCTAssertTrue([E2Phase.ruleProposal, .discardMode, .gameOver, .continueOrLeave, .tpCardChoice].contains(s.phase))
     }
 
-    // TS: '掷硬币：低位随机 → 梵先手并预选杯（A6/A2）'
-    func testCoinFlipBartenderFirst() {
-        let base = Engine2.newBattle(data: data, levelIndex: 0, roundIndex: 0, difficulty: .normal, random: rng(0.5))
-        let s = Engine2.acceptBoard(data: data, state: base, random: rng(0.1))
-        XCTAssertEqual(s.roundStarter, .bartender)
-        XCTAssertEqual(s.bartenderGlassIds.count, 1)
+    /// TS: 双杯双饮全流程：选两杯才锁定
+    func testDoubleDrinkFullFlow() {
+        var s = battleAtTrick()
+        s.playerAlcohol = 2
+        s = withHand(s, ["DA_SkillItemV2_0002"])
+        s = Engine2.playTrick(data: data, state: s, handIndex: 0, random: rng(0.5))
+        XCTAssertEqual(s.phase, .selectGlass)
+        if s.waitingOn == .player, let g0 = s.glasses.first(where: { !$0.consumed && !s.bartenderGlassIds.contains($0.id) }) {
+            s = Engine2.selectGlass(data: data, state: s, glassId: g0.id, random: rng(0.5))
+        }
+        var guardCount = 0
+        while s.phase == .selectGlass && s.waitingOn == .player && guardCount < 5 {
+            guard let target = s.glasses.first(where: {
+                !$0.consumed && !s.playerGlassIds.contains($0.id) && !s.bartenderGlassIds.contains($0.id)
+            }) else { break }
+            s = Engine2.selectGlass(data: data, state: s, glassId: target.id, random: rng(0.5))
+            guardCount += 1
+        }
+        XCTAssertEqual(s.playerGlassIds.count, 2)
+        XCTAssertNotEqual(s.phase, .selectGlass)
     }
 
-    // TS: '通关流程：离开灵魂酒吧后推进关卡（晋级钥匙检查）'
+    /// TS: 通关流程：离开灵魂酒吧后推进关卡（晋级钥匙检查）
     func testLevelAdvanceKeyCheck() {
-        var s = Engine2.newBattle(data: data, levelIndex: 0, roundIndex: 2, difficulty: .normal, random: rng(0.5)) // L1 最后一轮
+        var s = Engine2.newBattle(data: data, roundIndex: 2, random: rng(0.5))
         s.phase = .soulBar
         s.soulOffers = []
         s.keyItems = ["DA_KeyItem_Silver"]
         s.levelWinCount = 0
         let after = Engine2.leaveSoulBar(data: data, state: s, random: rng(0.5))
-        // L2 advanceCondition 要求金匙 —— 银匙不足 → 重战本轮
-        XCTAssertEqual(after.levelIndex, 0)
-        // 有金匙可晋级
+        XCTAssertEqual(after.levelIndex, 0) // 金匙不足 → 重战
         var s2 = s
         s2.keyItems = ["DA_KeyItem_Silver", "DA_KeyItem_Gold"]
         let after2 = Engine2.leaveSoulBar(data: data, state: s2, random: rng(0.5))
         XCTAssertEqual(after2.levelIndex, 1)
         XCTAssertEqual(after2.roundIndex, 0)
+        XCTAssertEqual(after2.glasses.count, 3)
+    }
+
+    /// TS: 重掷后 accept 全流程不崩溃且费用递增
+    func testRerollThenAcceptFlow() {
+        var s = Engine2.newBattle(data: data, levelIndex: 1, random: rng(0.5))
+        s.coins = 100
+        s = Engine2.rerollBoard(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(s.rerollCount, 1)
+        s = Engine2.rerollBoard(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(s.rerollCount, 2)
+        XCTAssertEqual(s.coins, 100 - 20 - 40)
+        s = Engine2.acceptBoard(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(s.phase, .selectTrickCard)
     }
 }

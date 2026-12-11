@@ -131,10 +131,11 @@ Actions 运行页的 Artifacts 区：
 截图测试按 accessibilityIdentifier 找按钮（`E2RootView`/`E2Components` 里已加）：
 
 - `btnAcceptBoard` 接受牌桌、`btnReroll` 重掷、`btnPassTrick` 不出卡、
-  `btnSkipSelect` 跳过选杯、`btnConfirmGlasses` 确认 2 杯、`btnNext` 继续 ▶、
-  `btnAcceptRules`/`btnRejectRules` 规则提案、`btnContinueBattle`/`btnLeave` 连战/收兵、
+  `btnConfirmGlasses` 确认 2 杯、`btnConfirmDiscard` 确认弃牌、
+  `btnAcceptRules`/`btnChangeRule` 规则提案接受/付费更换、`tpCard0..2` TP 3 选 1、
+  `btnContinueBattle`/`btnLeave` 连战/收兵、`btnRetry` 失败再战、
   `btnLeaveSoulBar` 离开酒吧、`btnRestart`/`btnWipeSave` 结算画面
-- `glass0`..`glass5` 六个酒杯
+- `glass0`..`glass2` 三个酒杯（v2.1 3 杯制；旧 id `btnSkipSelect`/`btnNext`/`btnRejectRules` 已随 v2.1 移除）
 
 改动 UI 时**不要复用/删除这些 id**，否则截图管线会退化（宽松序列下不会全挂，
 但会丢截图）。`E2PrimaryButton` 新增可选参数 `accessibilityId:`，默认 nil 不影响
@@ -156,44 +157,60 @@ python3 Scripts/extract-xcresult-screenshots.py /tmp/shots.xcresult /tmp/shots-p
 里有 xcodebuild 全量输出可查。xcresulttool 在 Xcode 16 起弃用旧参数需要 `--legacy`，
 若未来 Xcode 大改 schema 导致提取为空，退化表现为 PNG artifact 缺失而 job 仍绿。
 
-## 引擎 v2 原生界面（2026-12 新增）
+## 引擎 v2.1 原生界面（2026-12 字节码裁决矫正版）
 
-`PukeyGoddessApp` 的 @main 入口已切换到 **v2 界面**（`E2RootView` + `E2GameViewModel`），
-由 `GameCore2`（Engine2 纯函数引擎，移植自 `src/engine2/`）驱动，严格按 `docs/engine-v2-spec.md`
-的阶段语义呈现。v1 文件（`RootView`/`GameViewModel`/`GameEngine`）全部保留未删，仅不再作为入口。
+`PukeyGoddessApp` 的 @main 入口为 **v2 界面**（`E2RootView` + `E2GameViewModel`），
+由 `GameCore2`（Engine2 纯函数引擎，1:1 移植自 `src/engine2/` **v2.1 字节码裁决版**）驱动，
+严格按 `docs/engine-v2-spec.md` v2.1 的阶段语义呈现。v1 文件（`RootView`/`GameViewModel`/`GameEngine`）
+全部保留未删，仅不再作为入口。
 
-### v2 UI 与引擎阶段的映射
+v2.1 相对旧 v2 的引擎矫正（逐条对齐 TS，注释均标 spec 小节号）：
 
-- `playDrinkToBoard`：6 杯牌桌（全部背面朝上——杯内容只有 查验/喝掉/碎杯 后揭晓），
-  重掷按钮（费用 = `Engine2.rerollCost` × magnitude，免费更换次数优先），「接受牌桌」。
-- `shuffleDrinks`：引擎内瞬时态（`acceptBoard` 直接落到 `selectTrickCard`），UI 无独立画面，
-  仅保留防御性兜底文案。
-- `selectTrickCard`：横滑手牌列表。每卡显示名称/当前 rank（`Engine2.skillRank` 按实时醉意判定）/
-  rank 效果描述；不可用卡置灰并显示 `trickUseError` 的中文原因；被动卡（恶魔之肝/烂醉）标注
-  剩余回合数；障眼洗牌背面朝上；禁止/限制/sealed 全部来自引擎判定；诡计税生效时显示每卡硬币
-  消耗。出牌后引擎不保证自动流转（`forceMoveToSelectGlass` 仅部分卡），因此查验/恶魔的祝福/
-  天堂地狱/碎杯破局这类带目标效果的卡在 UI 层先进入「点一杯作为目标」的待决状态，
-  点杯后以 `targetGlassId` 调 `playTrick`。「不出卡」调 `passTrick`。
-- `selectGlassPlayer`：点选酒杯。双杯双饮需 2 杯——引擎在凑满数量时立即锁定且不可撤销，
-  故双杯在 VM 层本地暂存（可点第二次取消、可重选），「确认 2 杯」才提交。碎杯破局生效时
-  显示「跳过选杯」（`confirmSkipSelect`）。梵先手锁定的杯不可点（与原作一致）。
-- `selectedGlassBoth`/`cheer`：引擎一次性结算（选杯锁定 → Cheer → 爆杯分支），UI 永不
-  观察到这两个阶段的停留。Cheer 的结算数字与日志在随后的 `drawCard`/`continueOrLeave`
-  画面以「🍻 Cheer」揭晓面板 + 最新日志呈现，醉意条用动画过渡。
-- `drawCard`：抽卡结果 + 当前手牌一览，「继续」调 `advanceAfterDraw`。
-- `ruleProposal`：女神规则提案卡片（名称 + 数据内中文描述 + changeCost），接受/拒绝。
-- `soulBar`：3 个候选灵魂卡片（名称/效果摘要/价格），不够钱置灰；「离开酒吧」推进关卡。
-- `continueOrLeave`：胜利后「继续连战」/「收兵离开（前往灵魂酒吧）」。
-- `gameOver`/`victory`：解锁结局标题（沿用 v1 结局表）、本局统计、再来一局/清除存档。
-- 顶部常驻 HUD：玩家醉意条（含灵魂加成的 `Engine2.playerLimit`）、梵醉意条、硬币、
-  关卡/轮次（L5 显示「无尽 第 N 层」）、激活规则修饰中文名胶囊条。
+- **桌面 3 杯制**（§2.2/§2.5）：开局 3 杯、空位从有序牌堆顶补、喝掉的酒 `addDrinkToDeckRandom`
+  随机插回牌堆 —— 推翻旧版 6 杯发满；重掷 = 洗牌+取顶**换掉随机一杯**（费用 base×(rerollCount+1) 递增占位）。
+- **骰子先手**（§2.1，A6 证伪掷硬币）：开局掷一次 1-6，≥4 玩家先手整场不变；
+  1stCheers 首杯玩家固定先选，之后 ping-pong 交替选杯（`waitingOn` 驱动）。
+- **Cheer 顺序结算**（§2.4，A3 证伪同时结算）：先梵后玩家，每杯 `trunc(度数×倍率)` 逐杯累加；
+  呕吐之吻转移可在玩家结算时补判梵爆杯（OR bBusted 语义）；双倒嵌套在最内层。
+- **被动收集技能卡**（§2.6）：喝掉的酒按 `AdditionalSkills` 权重被动抽卡（仅玩家杯产卡），
+  允许超限加入；超限进 `discardMode` 强制弃牌到上限内（弃牌后回 `ruleProposal`/`continueOrLeave`）。
+- **规则提案两键**（§2.7，A5 证伪免费拒绝）：只有 Accept（修饰下轮生效）与付费 Change
+  （`famRuleChangeCostBase × (count+1)` 递增，钱不够禁按），重抽提案。
+- **多卡连出**（§2.3）：非 force 卡用后停留 `selectTrickCard`，可继续出或 pass；
+  `forceMoveToSelectGlass` 卡直进选杯。
+- **TP 3 选 1**（§2.8）：喝酒按酒 tp 累加 `tpTrack`，胜利结算满 3 → 清零 + `tpCardChoice` 免费 3 选 1。
+- **跨场醉意**（§2.9）：玩家每场清零；失败再战 `retryAfterDefeat` 梵保留 `trunc(×0.1)` 醉意。
+- 上桌奖励 `calcDrinkDeckBonus`（§2.2，§11-4 占位）：特殊酒数量×5 + 同度数对×3。
 
-### 设备适配
+### v2.1 UI 与引擎阶段的映射
 
-- iPhone 竖屏：6 杯 2行×3列；iPhone 横屏（vertical compact）：1行×6列紧凑排。
-- iPad / regular width：左栏牌桌一行+操作面板，右栏手牌与日志，最大内容宽度 ~900pt 居中。
-- `Info.plist`：iPhone 支持竖屏+双向横屏，iPad 四方向；`TARGETED_DEVICE_FAMILY` 改为 `1,2`。
-- 触控目标 ≥44pt；字号全部用相对字体（`.body/.headline/.caption` 等），支持 Dynamic Type。
+- `playDrinkToBoard`：3 杯牌桌（背面朝上）+ 骰子横幅（`🎲 骰子 N · 先手方`，1stCheers 显示
+  「揭幕战：你先选」）+ 重掷按钮（显示递增费用，免费次数优先）+「接受牌桌」。
+- `selectTrickCard`：横滑手牌列表，可连出多张；带目标效果的卡在 UI 层先进「点一杯作为目标」
+  待决态；「不出卡」调 `passTrick` 进 ping-pong 选杯。
+- `selectGlass`：ping-pong 选杯，`waitingOn` 驱动 —— 轮到玩家可点杯（梵已选紫标/你已选橙标）；
+  轮到梵时引擎自动推进（防御性兜底显示「梵在挑选…」）。双杯双饮在 VM 层本地暂存 2 杯可撤销，
+  「确认 2 杯」逐杯提交（梵的中间穿插选择由引擎自动处理）。
+- `discardMode`：手牌超限强制弃牌 —— 点选手牌加入弃牌选择集（红框标记），「确认弃牌」
+  调 `discardCards`；弃到上限内自动回到原流程。
+- `ruleProposal`：女神规则提案卡片 + **Accept / 付费 Change 两键**（无免费拒绝）：
+  Change 按钮显示当前费用 `famRuleChangeCost`，钱不够置灰。
+- `tpCardChoice`：TP 满 3 的三张候选技能卡横向展示，点选一张 `chooseTpCard`（`tpCard0..2`）。
+- Cheer 顺序结算（先梵后玩家）以日志面板按序呈现；醉意条动画过渡。
+- `continueOrLeave`：胜利后「继续连战」（双方醒酒重掷骰子）/「收兵离开（灵魂酒吧）」。
+- `gameOver`：失败时「再战」（`retryAfterDefeat`，梵保留 10% 醉意，`btnRetry`）与
+  「重开」（`newBattle`，`btnRestart`）分开；平手只有「重开」。
+- `soulBar`/`victory`：同旧版。
+- 顶部常驻 HUD：玩家醉意条（含灵魂加成）、梵醉意条、硬币、TP 轨道、关卡/轮次、激活规则胶囊条。
+
+### 设备适配（v2.1 修正 iPad 顶天留底）
+
+- iPhone 竖屏：3 杯一行，上下堆叠；iPhone 横屏（vertical compact）：一行紧凑排。
+- iPad / regular width（含竖屏）：**内容垂直居中分布**——Spacer 上下弹性撑开，
+  左牌桌+操作区、右手牌栏（330pt）、底部日志，最大内容宽度 ~980pt 居中；
+  **醉意条限宽 560pt** 居中，不再铺满整行/挤在顶部。
+- `Info.plist`：iPhone 支持竖屏+双向横屏，iPad 四方向；`TARGETED_DEVICE_FAMILY` 为 `1,2`。
+- 触控目标 ≥44pt；字号全部用相对字体，支持 Dynamic Type。
 
 ### 部署目标提升到 iOS 17
 

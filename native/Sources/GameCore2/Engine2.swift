@@ -1,15 +1,19 @@
 //
 //  Engine2.swift
-//  GameCore2 — 1:1 port of src/engine2/engine.ts.
+//  GameCore2 — 1:1 port of src/engine2/engine.ts (v2.1 字节码裁决版).
 //
 //  Pure functions, injected randomness (E2Random closure returning [0, 1)),
-//  value-type state — same style as the v1 GameEngine port.
-//  Line-by-line correspondence with docs/engine-v2-spec.md:
+//  value-type state. Line-by-line correspondence with docs/engine-v2-spec.md:
 //  spec §2 回合循环 / §3 牌桌 / §4 酒诡卡 / §5 女神规则 / §6 灵魂 / §7 经济 / §8 胜负
 //
-//  Numeric note: TS `number` arithmetic is Double here. Coins/counts are Int;
-//  conversions happen at the exact spots TS mixes them (tax/cost/reward are
-//  integral in practice, so rounding is lossless).
+//  v2.1 矫正要点（对照旧版已删除的语义）：
+//   - 桌面 3 杯制 + 有序回收牌堆（§2.2/§2.5），推翻 6 杯发满
+//   - 骰子 1-6 开局一次定先手（§2.1，A6 证伪掷硬币）+ ping-pong 交替选杯
+//   - Cheer 先梵后玩家顺序结算（§2.4，A3 证伪同时结算），呕吐之吻转移可补判梵
+//   - 被动收集技能卡 + 超限强制弃牌（§2.6，A5 证伪主动抽牌阶段）
+//   - 规则提案 Accept/付费 Change 两键（§2.7，A5 证伪免费拒绝）
+//   - 一回合多卡连出（§2.3）+ TP 满 3 免费 3 选 1（§2.8）
+//   - 失败再战梵保留 trunc(×0.1) 醉意（§2.9）
 //
 
 import Foundation
@@ -48,6 +52,11 @@ public enum Engine2 {
         }
     }
 
+    /// 整数样式格式化（日志用，避免 "21.0"）
+    static func formatNumber(_ v: Double) -> String {
+        v == v.rounded() ? String(Int(v)) : String(v)
+    }
+
     // MARK: - 通用查询
 
     /// spec §1: 困难模式女神上限 ×1.5（数据已证实）
@@ -57,15 +66,6 @@ public enum Engine2 {
         let round = level.rounds.indices.contains(idx) ? level.rounds[idx] : level.rounds.first
         let base = round?.famAlcoholMax ?? 6
         return difficulty == .hard ? (base * data.hardFamAlcoholMultiplier).rounded() : base
-    }
-
-    /// spec §7: 重掷费用（数据已证实；A1 L1 免费，L5 round11+ 覆写 60）
-    public static func rerollCost(data: E2GameData, state: E2EngineState, asm: E2Assumptions = .standard) -> Double {
-        let level = data.levels.indices.contains(state.levelIndex) ? data.levels[state.levelIndex] : data.levels[0]
-        let idx = min(state.roundIndex, level.rounds.count - 1)
-        let round = level.rounds.indices.contains(idx) ? level.rounds[idx] : nil
-        if let round, round.rerollCostBaseOverride > 0 { return round.rerollCostBaseOverride }
-        return level.rerollCostBase ?? asm.a1_level1RerollCost
     }
 
     /// spec §4 (A9): rank 由醉意阈值判定。呕吐之舌为 OffsetFromAlcoholMax（数据已证实）
@@ -118,6 +118,7 @@ public enum Engine2 {
     // MARK: - spec §5: 规则修饰系统
 
     /// 把一组女神规则资产编译为当轮修饰器（数据驱动：按 abilityClass 分发）。
+    /// Rule/Bottle/Card 三族统一叠加进 RoundModifiers。
     public static func compileModifiers(data: E2GameData, rules: [String], magnitudeScale: Double = 1) -> E2RoundModifiers {
         var mods = E2RoundModifiers.empty()
         for asset in rules {
@@ -127,7 +128,7 @@ public enum Engine2 {
             let magnitude = (rule.eventMagnitude ?? 2) * magnitudeScale
             for ability in rule.abilityClasses {
                 if ability.contains("MultiplyGlassAlcohol") {
-                    // spec §5 双倍/三倍
+                    // spec §5 双倍/三倍：硬币、度数、梵诡进度 ×2/×3
                     mods.magnitude = max(mods.magnitude, magnitude)
                 } else if ability.contains("FamDrinkReducesAlcohol") {
                     mods.famDrinkReducesAlcohol = true // spec §5 恶魔谕令
@@ -170,7 +171,7 @@ public enum Engine2 {
         return mods
     }
 
-    // MARK: - spec §3: 6 杯制桌面
+    // MARK: - spec §3/§2.5: 3 杯制桌面 + 有序回收牌堆
 
     /// 候选池（spec §3：已解锁酒 + 规则混入；末日决战/殊死一搏改写）
     public static func candidatePool(data: E2GameData, unlockedDrinks: [String], mods: E2RoundModifiers) -> [E2DrinkDef] {
@@ -203,96 +204,100 @@ public enum Engine2 {
         return drink
     }
 
-    static func makeGlass(data: E2GameData, drink: E2DrinkDef, id: Int, random: E2Random) -> E2Glass {
-        let skillEntry = drink.additionalSkills.isEmpty
-            ? nil
-            : pickWeighted(drink.additionalSkills.map { ($0.skill, $0.weight) }, random: random)
-        return E2Glass(
+    static func makeGlass(drink: E2DrinkDef, id: Int) -> E2Glass {
+        // spec §2.6（字节码裁决）：普通 AdditionalSkills 抽卡改为喝酒时被动抽取，上桌不再预抽。
+        E2Glass(
             id: id,
             drinkAsset: drink.asset,
             alcohol: drink.alcohol,
             baseAlcohol: drink.alcohol,
             revealed: false,
             consumed: false,
-            attachedSkill: skillEntry,
             specialSkill: drink.additionalSpecialSkill
         )
     }
 
-    /// spec §3 (A7): 模板加权发杯 —— 开局按模板发满 6 杯。
-    public static func dealTable(data: E2GameData, unlockedDrinks: [String], mods: E2RoundModifiers,
-                                 random: E2Random, asm: E2Assumptions = .standard) -> [E2Glass] {
-        let template = pickWeighted(asm.a7_deckTemplates.map { ($0, $0.weight) }, random: random)
-        let pool = candidatePool(data: data, unlockedDrinks: unlockedDrinks, mods: mods)
+    /// 按 DrinkDeckPatterns（3 杯一批强弱配比，数据已证实）抽一杯候选酒
+    static func drawBatchDrink(data: E2GameData, pool: [E2DrinkDef], pattern: E2DeckPattern, slotInBatch: Int,
+                               random: E2Random, asm: E2Assumptions) -> E2DrinkDef {
         let weakPool = pool.filter { $0.alcohol <= asm.weakAlcoholThreshold }
         let strongPool = pool.filter { $0.alcohol > asm.weakAlcoholThreshold }
+        let wantStrong = slotInBatch < pattern.strongCount
+        let list = wantStrong ? strongPool : weakPool
         let fallback = pool.first ?? data.drinks[0]
-
-        // 特殊酒（bIsSpecial，需已解锁）作为额外候选注入强池 —— spec §3 特殊酒字段
-        let unlockedSpecials = unlockedDrinks
-            .compactMap { data.drinkByAsset[$0] }
-            .filter { $0.isSpecial && !$0.drawOnlyByTransform }
-        let specialBaseChance = 0.25 * mods.specialDrinkRateMultiplier // 实现补充假设：基础 25%，炼狱七宗罪 ×2
-
-        func pickFrom(_ list: [E2DrinkDef]) -> E2DrinkDef {
-            if !unlockedSpecials.isEmpty && clampRoll(random) < specialBaseChance {
-                return pickRandom(unlockedSpecials, random: random)
-            }
-            if !list.isEmpty { return pickRandom(list, random: random) }
-            return fallback
-        }
-
-        var chosen: [E2DrinkDef] = []
-        for _ in 0..<template.strongCount {
-            chosen.append(applyTransformRules(data: data, drink: pickFrom(strongPool), unlockedDrinks: unlockedDrinks, random: random))
-        }
-        for _ in 0..<template.weakCount {
-            chosen.append(applyTransformRules(data: data, drink: pickFrom(weakPool), unlockedDrinks: unlockedDrinks, random: random))
-        }
-        while chosen.count < 6 {
-            chosen.append(applyTransformRules(data: data, drink: pickFrom(pool), unlockedDrinks: unlockedDrinks, random: random))
-        }
-
-        shuffleInPlace(&chosen, random: random)
-        return chosen.prefix(6).enumerated().map { (id, drink) in
-            makeGlass(data: data, drink: drink, id: id, random: random)
-        }
+        if !list.isEmpty { return pickRandom(list, random: random) }
+        return pickRandom(pool.isEmpty ? [fallback] : pool, random: random)
     }
 
-    /// spec §3 (A7): 每轮喝完的杯子位置按 DrinkDeckPatterns 补 3 杯一批。
-    public static func refillGlasses(data: E2GameData, glasses: [E2Glass], unlockedDrinks: [String],
-                                     mods: E2RoundModifiers, random: E2Random, asm: E2Assumptions = .standard) -> [E2Glass] {
-        let emptyCount = glasses.filter { $0.consumed }.count
-        if emptyCount == 0 { return glasses }
-        var result = glasses
-        var remaining = emptyCount
-        while remaining > 0 {
-            let batch = min(asm.a7_refillBatchSize, remaining)
-            // 只有凑满一批 3 杯时才按 pattern 配比；不足一批时按比例取整
+    /// spec §2.5（字节码裁决）：构建有序牌堆。
+    /// ShuffleDrinkDeck(5) + TakeDrinkFromDeck 语义：牌堆为有序候选，补杯从堆顶取。
+    /// DrinkDeckPatterns 是 3 杯一批的强弱配比（A7 方向证实）；牌堆规模为实现补充假设（asm.deckBatchCount）。
+    public static func buildDeck(data: E2GameData, unlockedDrinks: [String], mods: E2RoundModifiers,
+                                 random: E2Random, asm: E2Assumptions = .standard) -> [String] {
+        let pool = candidatePool(data: data, unlockedDrinks: unlockedDrinks, mods: mods)
+        var deck: [String] = []
+        for _ in 0..<asm.deckBatchCount {
             let pattern = pickWeighted(data.drinkDeckPatterns.map { ($0, $0.weight) }, random: random)
-            let scale = Double(batch) / Double(asm.a7_refillBatchSize)
-            let strongCount = Int((Double(pattern.strongCount) * scale).rounded())
-            let weakCount = batch - strongCount
-            let pool = candidatePool(data: data, unlockedDrinks: unlockedDrinks, mods: mods)
-            let weakPool = pool.filter { $0.alcohol <= asm.weakAlcoholThreshold }
-            let strongPool = pool.filter { $0.alcohol > asm.weakAlcoholThreshold }
-            let fallback = pool.first ?? data.drinks[0]
-            var composition: [E2DrinkDef] = []
-            for _ in 0..<max(0, strongCount) {
-                composition.append(pickRandom(strongPool.isEmpty ? pool : strongPool, random: random))
+            for slot in 0..<3 {
+                deck.append(drawBatchDrink(data: data, pool: pool, pattern: pattern, slotInBatch: slot, random: random, asm: asm).asset)
             }
-            for _ in 0..<max(0, weakCount) {
-                composition.append(pickRandom(weakPool.isEmpty ? pool : weakPool, random: random))
-            }
-            for drink in composition {
-                guard let slot = result.firstIndex(where: { $0.consumed }) else { break }
-                let transformed = applyTransformRules(data: data, drink: drink, unlockedDrinks: unlockedDrinks, random: random)
-                result[slot] = makeGlass(data: data, drink: transformed, id: slot, random: random)
-                remaining -= 1
-            }
-            if composition.isEmpty { break }
         }
-        return result
+        // spec §2.5 ShuffleDrinkDeck(5)：洗牌
+        shuffleInPlace(&deck, random: random)
+        return deck
+    }
+
+    /// spec §2.5 AddDrinkToDeckRandom：喝掉/换下的酒随机插回牌堆（不是丢弃）
+    public static func addDrinkToDeckRandom(deck: [String], drinkAsset: String, random: E2Random) -> [String] {
+        let pos = Int(clampRoll(random) * Double(deck.count + 1))
+        var next = deck
+        next.insert(drinkAsset, at: min(pos, next.count))
+        return next
+    }
+
+    /// 从牌堆顶取一杯；空了则重新构建（实现补充假设：牌堆循环使用，原作 native 行为未知）。
+    /// 返回 (drinkAsset, newDeck)。
+    public static func takeDrinkFromDeck(data: E2GameData, deck: [String], unlockedDrinks: [String], mods: E2RoundModifiers,
+                                         random: E2Random, asm: E2Assumptions = .standard) -> (String, [String]) {
+        if deck.isEmpty {
+            let rebuilt = buildDeck(data: data, unlockedDrinks: unlockedDrinks, mods: mods, random: random, asm: asm)
+            return (rebuilt[0], Array(rebuilt.dropFirst()))
+        }
+        return (deck[0], Array(deck.dropFirst()))
+    }
+
+    /// 上桌：转换规则在 serve 时应用（spec §3 上桌/饮用时变身）
+    static func serveGlass(data: E2GameData, drinkAsset: String, id: Int, unlockedDrinks: [String], random: E2Random) -> E2Glass {
+        let base = data.drinkByAsset[drinkAsset] ?? data.drinks[0]
+        let transformed = applyTransformRules(data: data, drink: base, unlockedDrinks: unlockedDrinks, random: random)
+        return makeGlass(drink: transformed, id: id)
+    }
+
+    /// spec §2.2/§2.5（字节码裁决，A7 部分证实）：桌面 3 杯制。
+    /// 开局固定 Drink Options[0..2] 三杯上桌——推翻旧版 6 杯发满；模板「3强3弱」等 6 杯构成无消费点，不再使用。
+    public static func dealTable(data: E2GameData, deck: [String], unlockedDrinks: [String], mods: E2RoundModifiers,
+                                 random: E2Random, asm: E2Assumptions = .standard) -> (glasses: [E2Glass], deck: [String]) {
+        var rest = deck
+        var glasses: [E2Glass] = []
+        for i in 0..<3 {
+            let (asset, nextDeck) = takeDrinkFromDeck(data: data, deck: rest, unlockedDrinks: unlockedDrinks, mods: mods, random: random, asm: asm)
+            rest = nextDeck
+            glasses.append(serveGlass(data: data, drinkAsset: asset, id: i, unlockedDrinks: unlockedDrinks, random: random))
+        }
+        return (glasses, rest)
+    }
+
+    /// spec §2.5（字节码裁决）：每轮结算后补满 3 杯一批——空位从牌堆顶补。
+    public static func refillGlasses(data: E2GameData, glasses: [E2Glass], deck: [String], unlockedDrinks: [String],
+                                     mods: E2RoundModifiers, random: E2Random, asm: E2Assumptions = .standard) -> (glasses: [E2Glass], deck: [String]) {
+        var result = glasses
+        var rest = deck
+        for slot in result.indices where result[slot].consumed {
+            let (asset, nextDeck) = takeDrinkFromDeck(data: data, deck: rest, unlockedDrinks: unlockedDrinks, mods: mods, random: random, asm: asm)
+            rest = nextDeck
+            result[slot] = serveGlass(data: data, drinkAsset: asset, id: slot, unlockedDrinks: unlockedDrinks, random: random)
+        }
+        return (result, rest)
     }
 
     // spec §3: 阿斯塔龙舌兰度数 = 梵当前醉意（bAlcoholFollowsBartender 数据已证实）
@@ -305,101 +310,243 @@ public enum Engine2 {
 
     // MARK: - spec §2: 战斗初始化与回合循环
 
+    /// spec §2.1（A6 证伪）：掷骰子 1-6，≥4 玩家先手。仅战斗开始掷一次，整场不变。
+    /// 注：GA_SkillEffect_FixCoinFlipResult 技能资产在语义目录中不存在（全目录 grep 无命中），不实现强制 6。
+    public static func rollDice(_ random: E2Random) -> Int {
+        1 + Int(clampRoll(random) * 6)
+    }
+
     public static func newBattle(data: E2GameData, levelIndex: Int = 0, roundIndex: Int = 0,
                                  difficulty: E2Difficulty = .normal, random: E2Random = e2SystemRandom,
                                  asm: E2Assumptions = .standard) -> E2EngineState {
-        var state = E2EngineState(
+        // spec §2.1：骰子决定先手，全场一次
+        let diceRoll = rollDice(random)
+        let roundStarter: E2RoundStarter = diceRoll >= 4 ? .player : .bartender
+        let mods = E2RoundModifiers.empty()
+        let unlockedDrinks = data.initialUnlockedDrinks
+        // spec §2.5：ShuffleDrinkDeck(5) 建堆 + 开局上 3 杯（1stCheers 循环 3 次 TakeDrinkFromDeck）
+        var deck = buildDeck(data: data, unlockedDrinks: unlockedDrinks, mods: mods, random: random, asm: asm)
+        let dealt = dealTable(data: data, deck: deck, unlockedDrinks: unlockedDrinks, mods: mods, random: random, asm: asm)
+        deck = dealt.deck
+        return E2EngineState(
             phase: .playDrinkToBoard,
             difficulty: difficulty,
             levelIndex: levelIndex,
             roundIndex: roundIndex,
             turnCount: 1,
-            playerAlcohol: 0,
+            playerAlcohol: 0, // spec §2.9：玩家醉意每场清零
             bartenderAlcohol: 0,
             playerLimitBase: data.initialAlcoholMax,
             bartenderLimit: computeBartenderLimit(data: data, levelIndex: levelIndex, roundIndex: roundIndex, difficulty: difficulty),
             coins: 0,
-            glasses: [],
+            glasses: dealt.glasses,
             playerGlassIds: [],
             bartenderGlassIds: [],
-            unlockedDrinks: data.initialUnlockedDrinks,
+            unlockedDrinks: unlockedDrinks,
             hand: asm.initialHand.map { E2HandCard(asset: $0, remainingTurns: nil, faceDown: false) },
             skillRankUps: [:],
             ownedSouls: [],
             keyItems: [],
             levelWinCount: 0,
             tpTrack: 0,
-            modifiers: .empty(),
+            modifiers: mods,
             proposedRules: [],
             proposedChangeCost: 0,
             pendingTrick: .empty(),
             nextRoundBuffs: .empty(),
             soulOffers: [],
-            roundStarter: .player,
+            diceRoll: diceRoll,
+            roundStarter: roundStarter,
+            isFirstCheer: true,
+            waitingOn: nil,
+            drinkDeck: deck,
+            rerollCount: 0,
+            famRuleChangeCount: 0,
+            tpCardOptions: [],
+            discardReturnPhase: nil,
+            lastBattleLost: false,
             winner: nil,
             unlockedEndings: [],
             messages: [],
-            log: []
+            log: ["ダイスの目：\(diceRoll)（\(roundStarter == .player ? "玩家" : "梵")先手）"]
         )
-        state.glasses = dealTable(data: data, unlockedDrinks: state.unlockedDrinks, mods: state.modifiers, random: random, asm: asm)
-        return state
     }
 
-    /// spec §2.1 + §7: 重掷（费用数据已证实；双倍/三倍硬币消耗也翻倍）
+    /// spec §2.2/§7：重掷费用 = base × (rerollCount+1) 线性占位（§11-3 native 黑盒递增曲线）；
+    /// 免费重掷次数优先消耗（FreeChangeCountBonus 检查必在 native 内部，此处按语义实现）
+    public static func rerollCost(data: E2GameData, state: E2EngineState, asm: E2Assumptions = .standard) -> Double {
+        if freeChangeCount(data: data, state: state) > 0 { return 0 }
+        return rerollCostBase(data: data, state: state, asm: asm) * Double(state.rerollCount + 1)
+    }
+
+    /// 重掷费用基数：关卡数据已证实（L2=20/L3=30/L4=40/L5=50，L5 round11+ 覆写 60）；L1 无 base（A1 仍未定）
+    public static func rerollCostBase(data: E2GameData, state: E2EngineState, asm: E2Assumptions = .standard) -> Double {
+        let level = data.levels.indices.contains(state.levelIndex) ? data.levels[state.levelIndex] : data.levels[0]
+        let idx = min(state.roundIndex, level.rounds.count - 1)
+        if level.rounds.indices.contains(idx), level.rounds[idx].rerollCostBaseOverride > 0 {
+            return level.rounds[idx].rerollCostBaseOverride
+        }
+        return level.rerollCostBase ?? asm.a1_level1RerollCost
+    }
+
+    /// spec §2.2（字节码裁决）：重掷实体行为 = ShuffleDrinkDeck(5) + TakeDrinkFromDeck + AddGlassToBoard
+    /// —— 一次一杯换杯（实现补充假设：随机选桌面一杯替换，被换下的酒随机插回牌堆）。
+    /// 扣费 AddCoin(-cost) → rerollCount+1 → 重算费用。钱不够禁按（返回原状态+日志）。
     public static func rerollBoard(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom,
                                    asm: E2Assumptions = .standard) -> E2EngineState {
         guard state.phase == .playDrinkToBoard else { return state }
-        let free = freeChangeCount(data: data, state: state) > 0
-        let costValue = free ? 0.0 : rerollCost(data: data, state: state, asm: asm) * state.modifiers.magnitude // spec §5 双倍：消耗的硬币也 ×N
+        let costValue = rerollCost(data: data, state: state, asm: asm)
         let cost = Int(costValue)
         if state.coins < cost {
-            var next = state
-            next.log.append("重掷失败：硬币不足（需 \(cost)）")
-            return next
+            var denied = state
+            denied.log.append("重掷失败：硬币不足（需 \(formatNumber(costValue))）") // spec §2.2 钱不够禁按
+            return denied
+        }
+        let free = freeChangeCount(data: data, state: state) > 0
+        // ShuffleDrinkDeck(5)：重洗整堆
+        var deck = state.drinkDeck
+        shuffleInPlace(&deck, random: random)
+        let (asset, rest) = takeDrinkFromDeck(data: data, deck: deck, unlockedDrinks: state.unlockedDrinks,
+                                              mods: state.modifiers, random: random, asm: asm)
+        deck = rest
+        // 随机换桌面一杯
+        let openSlots = state.glasses.filter { !$0.consumed }.map { $0.id }
+        let slot = openSlots.isEmpty ? 0 : pickRandom(openSlots, random: random)
+        if let replaced = state.glasses.first(where: { $0.id == slot }) {
+            deck = addDrinkToDeckRandom(deck: deck, drinkAsset: replaced.drinkAsset, random: random)
+        }
+        var glasses = state.glasses
+        for i in glasses.indices where glasses[i].id == slot {
+            glasses[i] = serveGlass(data: data, drinkAsset: asset, id: slot, unlockedDrinks: state.unlockedDrinks, random: random)
         }
         var next = state
-        next.glasses = dealTable(data: data, unlockedDrinks: state.unlockedDrinks, mods: state.modifiers, random: random, asm: asm)
+        next.glasses = glasses
+        next.drinkDeck = deck
         next.coins = state.coins - cost
+        next.rerollCount = state.rerollCount + 1
         // 免费更换次数消耗（下一轮加成属一次性）
         if free && state.nextRoundBuffs.freeChangeCountBonus > 0 {
             next.nextRoundBuffs.freeChangeCountBonus = state.nextRoundBuffs.freeChangeCountBonus - 1
         }
-        next.log.append("重掷酒杯，费用 \(cost)")
+        next.log.append("重掷换掉 \(slot + 1) 号杯，费用 \(formatNumber(costValue))")
         return next
     }
 
-    /// spec §2.1→2.4: Accept 后洗牌（演出略）+ 掷硬币先手（A6），梵先手则立即随机选杯（A2）
+    /// spec §2.2（字节码裁决，§11-4 native 黑盒）：Accept 上桌时按桌面构成发硬币奖励。
+    /// 占位公式：特殊酒数量×perSpecial + 同度数对数×perPair（asm.drinkDeckBonus* 可调）。
+    public static func calcDrinkDeckBonus(data: E2GameData, glasses: [E2Glass], asm: E2Assumptions = .standard) -> Double {
+        var special = 0
+        var counts: [Int: Int] = [:] // 度数（整型键）→ 数量
+        for g in glasses where !g.consumed {
+            if data.drinkByAsset[g.drinkAsset]?.isSpecial == true { special += 1 }
+            let alc = data.drinkByAsset[g.drinkAsset]?.alcohol ?? g.baseAlcohol
+            let key = Int(alc * 100) // 度数为 Double，避免浮点键问题按 1/100 精度归并（数据均为整数度）
+            counts[key, default: 0] += 1
+        }
+        var pairs = 0
+        for (_, n) in counts where n >= 2 {
+            pairs += n / 2
+        }
+        return Double(special) * asm.drinkDeckBonusPerSpecialDrink + Double(pairs) * asm.drinkDeckBonusPerSameAlcoholPair
+    }
+
+    /// spec §2.2→2.3：Accept 上桌 → 结算桌面构成奖励 → 进入出牌阶段。
+    /// 先手已在战斗开始由骰子决定（§2.1），此处不再掷硬币（A6 证伪）。
     public static func acceptBoard(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom,
                                    asm: E2Assumptions = .standard) -> E2EngineState {
         guard state.phase == .playDrinkToBoard else { return state }
-        // spec §2 (A6): 掷硬币决定谁先选杯
-        let starter: E2RoundStarter = asm.a6_coinFlipEveryRound && clampRoll(random) < 0.5 ? .bartender : .player
+        let bonus = calcDrinkDeckBonus(data: data, glasses: state.glasses, asm: asm)
         var next = state
         next.phase = .selectTrickCard
-        next.roundStarter = starter
+        next.coins = state.coins + Int(bonus)
         next.playerGlassIds = []
         next.bartenderGlassIds = []
-        next.log.append(starter == .player ? "硬币落定：玩家先手" : "硬币落定：梵先手")
-        if starter == .bartender {
-            next = bartenderPick(data: data, state: next, random: random)
-        }
+        next.log.append("接受桌面\(bonus > 0 ? "，构成奖励 +\(formatNumber(bonus)) 硬币（CalcDrinkDeckBonus 占位）" : "")")
         return next
     }
 
-    /// spec §2.5 (A2): 酒保随机选杯（权重未知，均匀随机）
-    public static func bartenderPick(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom) -> E2EngineState {
-        let needed = state.pendingTrick.madnessBell ? 2 : 1
+    // MARK: - spec §2.1：ping-pong 选杯
+
+    /// 玩家本轮需选杯数（双杯双饮 2，碎杯跳过 0）
+    public static func playerPickQuota(state: E2EngineState) -> Int {
+        if state.pendingTrick.skipPlayerSelect { return 0 }
+        return state.pendingTrick.doubleDrink ? 2 : 1
+    }
+
+    /// 梵本轮需选杯数（错乱之钟 2）
+    public static func bartenderPickQuota(state: E2EngineState) -> Int {
+        state.pendingTrick.madnessBell ? 2 : 1
+    }
+
+    /// spec §2.1（字节码裁决）：本轮第一杯谁先选。
+    /// 1stCheers 固定玩家先选一杯（CustomDeck→1stCheers）；之后按骰子先手。
+    /// 实现注：骰子与 1stCheers 的关系裁决存疑——采用「第一场第一杯玩家先选，之后按骰子先手」（asm.firstCheerPlayerFirst）。
+    public static func roundFirstPicker(state: E2EngineState, asm: E2Assumptions = .standard) -> E2RoundStarter {
+        if state.isFirstCheer && asm.firstCheerPlayerFirst { return .player }
+        return state.roundStarter
+    }
+
+    /// spec §2.1 ping-pong：已选数量少的一方先选；平手由本轮先手决定。
+    public static func nextPicker(state: E2EngineState, asm: E2Assumptions = .standard) -> E2RoundStarter? {
+        let pq = playerPickQuota(state: state)
+        let bq = bartenderPickQuota(state: state)
+        let pDone = state.playerGlassIds.count >= pq
+        let bDone = state.bartenderGlassIds.count >= bq
+        if pDone && bDone { return nil }
+        if pDone { return .bartender }
+        if bDone { return .player }
+        if state.playerGlassIds.count < state.bartenderGlassIds.count { return .player }
+        if state.bartenderGlassIds.count < state.playerGlassIds.count { return .bartender }
+        return roundFirstPicker(state: state, asm: asm)
+    }
+
+    /// spec §2.1（A2 证实）：酒保选杯 RandomIntegerInRange(0, len-1) 均匀随机，无权重/读心/难度调节。
+    public static func bartenderPickOne(state: E2EngineState, random: E2Random = e2SystemRandom) -> E2EngineState {
         let available = state.glasses.filter {
             !$0.consumed && !state.playerGlassIds.contains($0.id) && !state.bartenderGlassIds.contains($0.id)
         }
-        var picks = state.bartenderGlassIds
-        while picks.count < needed {
-            let pool = available.filter { !picks.contains($0.id) }
-            if pool.isEmpty { break }
-            picks.append(pickRandom(pool, random: random).id)
-        }
+        if available.isEmpty { return state }
+        let pick = pickRandom(available, random: random)
         var next = state
-        next.bartenderGlassIds = picks
+        next.bartenderGlassIds.append(pick.id)
+        return next
+    }
+
+    /// 进入选杯阶段（出牌结束或强制转选杯时调用）。
+    /// 引擎自动推进梵的回合（均匀随机），直到轮到玩家或双方选齐锁定。
+    public static func enterGlassSelection(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom,
+                                           asm: E2Assumptions = .standard) -> E2EngineState {
+        var next = state
+        next.phase = .selectGlass
+        // 碎杯破局：玩家配额 0 时玩家视为已完成
+        while true {
+            guard let picker = nextPicker(state: next, asm: asm) else {
+                next.waitingOn = nil
+                return lockSelections(data: data, state: next, random: random, asm: asm)
+            }
+            if picker == .bartender {
+                let before = next.bartenderGlassIds.count
+                next.waitingOn = .bartender
+                next = bartenderPickOne(state: next, random: random)
+                if next.bartenderGlassIds.count == before { break } // 无杯可选，防死循环
+                continue
+            }
+            next.waitingOn = .player // 等玩家 selectGlass
+            return next
+        }
+        next.waitingOn = nil
+        return lockSelections(data: data, state: next, random: random, asm: asm)
+    }
+
+    /// 旧 API 兼容：一次性为梵选满配额（测试/工具用）
+    public static func bartenderPick(state: E2EngineState, random: E2Random = e2SystemRandom) -> E2EngineState {
+        let quota = bartenderPickQuota(state: state)
+        var next = state
+        while next.bartenderGlassIds.count < quota {
+            let before = next.bartenderGlassIds.count
+            next = bartenderPickOne(state: next, random: random)
+            if next.bartenderGlassIds.count == before { break }
+        }
         return next
     }
 
@@ -431,12 +578,8 @@ public enum Engine2 {
         return nil
     }
 
-    /// 整数样式格式化（日志用，避免 "21.0"）
-    static func formatNumber(_ v: Double) -> String {
-        v == v.rounded() ? String(Int(v)) : String(v)
-    }
-
     /// spec §4: 使用主动卡。targetGlassId 为目标杯（查验/恶魔的祝福/天堂地狱/碎杯破局）。
+    /// 每张卡按 rank（A9 醉意阈值判定）实现真实语义。
     public static func playTrick(data: E2GameData, state: E2EngineState, handIndex: Int,
                                  targetGlassId: Int? = nil, random: E2Random = e2SystemRandom,
                                  asm: E2Assumptions = .standard) -> E2EngineState {
@@ -491,7 +634,7 @@ public enum Engine2 {
                 }
             }
 
-            // spec §4 双杯双饮：选两杯喝（减半概率由 ReduceAlcoholResultRandom 提供）
+            // spec §4 双杯双饮：选两杯喝（SelectGlassTwice 标记，减半概率由 ReduceAlcoholResultRandom 提供）
             if cls.contains("BP_SkillEffect_SelectGlassTwice_C") {
                 next.pendingTrick.doubleDrink = true
             }
@@ -558,15 +701,12 @@ public enum Engine2 {
             if cls.contains("AddDrawCardByAlcoh") {
                 let liverAsset = p["additionalSkillItemDataAsset"]?.e2Ref ?? "DA_SkillItemV2_0101"
                 let drunkCount = max(next.playerGlassIds.count, 1) // 实现补充假设：至少 1 张（当轮尚未喝）
-                var added = 0
                 for _ in 0..<drunkCount {
                     if next.hand.count < handLimit(data: data, state: next, asm: asm) {
                         next.hand.append(E2HandCard(asset: liverAsset, remainingTurns: 2, faceDown: false))
-                        added += 1
                     }
                 }
                 next.log.append("兴奋剂：获得 \(drunkCount) 张恶魔之肝")
-                _ = added
             }
 
             // spec §4 天堂地狱：硬币决定一杯变水/生命之水（RotateSpeedPercent 仅表现层）
@@ -608,117 +748,131 @@ public enum Engine2 {
             }
         }
 
-        // spec §4 bForceMoveToSelectGlass：用后直接进入选杯
+        // spec §2.3/§4 bForceMoveToSelectGlass：用后直接进入选杯，不可再出卡（出牌循环终止）
         if skill.forceMoveToSelectGlass {
-            next.phase = .selectGlassPlayer
-            // 错乱之钟：立即为梵选两杯（A2 随机）
-            if next.pendingTrick.madnessBell {
-                next = bartenderPick(data: data, state: next, random: random)
-            }
+            return enterGlassSelection(data: data, state: next, random: random, asm: asm)
         }
+        // spec §2.3（字节码裁决 Restart V2）：否则一回合可出多张卡 —— 保持 selectTrickCard 阶段，
+        // 由玩家显式 passTrick 或无可用卡（trickUseError 全失败）时进入选杯。
+        // IsTrickOveruseSelfDestructPending 为 native（§11-9），低优先未实现（asm.a11_selfDestructEnabled）。
         return next
     }
 
-    /// spec §2.3→2.4: 不出卡，直接进入选杯
-    public static func passTrick(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom) -> E2EngineState {
+    /// spec §2.3→2.1：玩家显式 pass，结束出牌进入 ping-pong 选杯
+    public static func passTrick(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom,
+                                 asm: E2Assumptions = .standard) -> E2EngineState {
         guard state.phase == .selectTrickCard else { return state }
-        var next = state
-        next.phase = .selectGlassPlayer
-        // 若梵先手但尚未选杯（错乱之钟场景已由 playTrick 处理），此处兜底
-        if state.bartenderGlassIds.isEmpty {
-            next = bartenderPick(data: data, state: next, random: random)
-        }
-        return next
+        return enterGlassSelection(data: data, state: state, random: random, asm: asm)
     }
 
-    /// spec §2.4: 玩家选杯。双杯双饮需选满两杯自动锁定。
+    /// spec §2.1（字节码裁决）：ping-pong 玩家选杯。
+    /// 一方选完即检查双方是否齐：齐 → 锁定结算（SelectedGlassBoth）；未齐 → 自动推进梵的回合，轮到玩家则等待。
     public static func selectGlass(data: E2GameData, state: E2EngineState, glassId: Int,
-                                   random: E2Random = e2SystemRandom) -> E2EngineState {
-        guard state.phase == .selectGlassPlayer else { return state }
+                                   random: E2Random = e2SystemRandom, asm: E2Assumptions = .standard) -> E2EngineState {
+        guard state.phase == .selectGlass, state.waitingOn == .player else { return state }
         guard let glass = state.glasses.first(where: { $0.id == glassId }), !glass.consumed else { return state }
-        if state.playerGlassIds.contains(glassId) { return state }
+        if state.playerGlassIds.contains(glassId) || state.bartenderGlassIds.contains(glassId) { return state }
 
-        // 碎杯破局：跳过玩家选杯（spec §4）
-        if state.pendingTrick.skipPlayerSelect {
-            var skipped = state
-            skipped.playerGlassIds = []
-            return lockSelections(data: data, state: skipped, random: random)
-        }
-
-        let needed = state.pendingTrick.doubleDrink ? 2 : 1
-        let picks = state.playerGlassIds + [glassId]
-        if picks.count >= needed {
-            var locked = state
-            locked.playerGlassIds = picks
-            return lockSelections(data: data, state: locked, random: random)
-        }
         var next = state
-        next.playerGlassIds = picks
-        return next
+        next.playerGlassIds.append(glassId)
+        // 玩家选完一杯 → 继续 ping-pong：自动执行梵的回合直至锁定或再次轮到玩家
+        return continuePingPong(data: data, state: next, random: random, asm: asm)
     }
 
-    /// 玩家不选杯直接确认（碎杯破局跳过场景）
-    public static func confirmSkipSelect(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom) -> E2EngineState {
-        guard state.phase == .selectGlassPlayer, state.pendingTrick.skipPlayerSelect else { return state }
-        return lockSelections(data: data, state: state, random: random)
-    }
-
-    /// spec §2.6 SelectedGlassBoth: 锁定确认，进入 Cheer
-    static func lockSelections(data: E2GameData, state: E2EngineState, random: E2Random) -> E2EngineState {
+    /// ping-pong 推进循环：梵出手自动化，玩家出手交还 UI
+    static func continuePingPong(data: E2GameData, state: E2EngineState, random: E2Random, asm: E2Assumptions) -> E2EngineState {
         var next = state
-        next.phase = .selectedGlassBoth
-        if next.bartenderGlassIds.isEmpty {
-            next = bartenderPick(data: data, state: next, random: random) // spec §2.5 (A2)
+        while true {
+            guard let picker = nextPicker(state: next, asm: asm) else {
+                next.waitingOn = nil
+                return lockSelections(data: data, state: next, random: random, asm: asm)
+            }
+            if picker == .bartender {
+                let before = next.bartenderGlassIds.count
+                next.waitingOn = .bartender
+                next = bartenderPickOne(state: next, random: random)
+                if next.bartenderGlassIds.count == before {
+                    next.waitingOn = nil
+                    return lockSelections(data: data, state: next, random: random, asm: asm) // 无杯可选兜底
+                }
+                continue
+            }
+            next.waitingOn = .player
+            return next
         }
-        return resolveCheer(data: data, state: next, random: random)
     }
 
-    // MARK: - spec §2.7 Cheer 结算核心
+    /// spec §2.1 SelectedGlassBoth：双方选齐锁定，进入 Cheer 结算（OnGlassSelected → SetSelectionEnabled(false)，出牌无回路）
+    static func lockSelections(data: E2GameData, state: E2EngineState, random: E2Random, asm: E2Assumptions = .standard) -> E2EngineState {
+        resolveCheer(data: data, state: state, random: random, asm: asm)
+    }
 
-    /// spec §2 (A3): 双方同时结算，爆杯判定在双方结算后统一进行。
+    // MARK: - spec §2.4 Cheer 结算核心（字节码裁决：A3 证伪，顺序结算）
+
+    /// spec §2.4（字节码裁决，严格按序实现）：
+    /// 1. 取杯求和：每杯醉意 = trunc(杯度数 × EffectToDrink.Multiplier)，逐杯累加，每人最多 2 杯
+    ///    （实现注：per-glass EffectToDrink 倍率体系在本引擎以 modifiers.magnitude 占位——native 黑盒 §11-1/§11-11）
+    /// 2. 先 Apply Drink Bartender（一次调用传整批）→ IsBustedBartender
+    /// 3. 演出间隔（引擎无计时，略）
+    /// 4. 后 Apply Drink Player → IsBustedPlayer；且 IsBustedBartender OR= 梵 native bBusted
+    ///    （呕吐之吻转移等导致玩家结算补判梵 —— 字节码确认的 OR 语义）
+    /// 5. Busted 分派：玩家爆优先判、双倒最内层 —— 玩家爆+梵爆 → BustBoth；仅玩家 → BustPlayer；仅梵 → BustBartender
+    /// 6. 无人爆 → Back to Deck()：喝过的酒随机插回牌堆（spec §2.5，不消失）
     public static func resolveCheer(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom,
                                     asm: E2Assumptions = .standard) -> E2EngineState {
-        guard state.phase == .selectedGlassBoth else { return state }
         let mods = state.modifiers
         let limit = playerLimit(data: data, state: state)
 
         let playerGlasses = state.playerGlassIds.compactMap { id in state.glasses.first(where: { $0.id == id }) }
         let bartenderGlasses = state.bartenderGlassIds.compactMap { id in state.glasses.first(where: { $0.id == id }) }
 
-        // ---- 玩家侧饮酒 ----
-        var playerDelta: Double = 0
+        // ---- 第一步：Apply Drink Bartender（先梵后玩家） ----
+        var bartenderSum: Double = 0
+        for g in bartenderGlasses {
+            // 每杯 trunc(alcohol × multiplier) 逐杯累加（spec §2.4 字节码 [12318-13132]）
+            bartenderSum += (followsBartenderAlcohol(data: data, glass: g, bartenderAlcohol: state.bartenderAlcohol) * mods.magnitude).rounded(.towardZero)
+        }
+        // spec §5 恶魔谕令：梵喝酒降醉意
+        if mods.famDrinkReducesAlcohol { bartenderSum = -bartenderSum }
+        var bartenderAlcohol = max(0, state.bartenderAlcohol + bartenderSum)
+        var bartenderBust = bartenderAlcohol >= state.bartenderLimit
+        // spec §5 终杯宣告：只能被超醉（上限+10）打倒，否则恢复到上限-6（实现注：恢复时机在 native Drink() 内，此处结算时应用）
+        if bartenderBust && mods.overkillOnlyFinish && bartenderAlcohol < state.bartenderLimit + 10 {
+            bartenderBust = false
+            bartenderAlcohol = max(0, state.bartenderLimit - 6)
+        }
+
+        // ---- 第二步：Apply Drink Player ----
+        var playerSum: Double = 0
         var tpGained: Double = 0
-        var gainedSkills: [String] = []
         for g in playerGlasses {
             let def = data.drinkByAsset[g.drinkAsset]
-            // spec §5 双倍/三倍：度数 × magnitude；spec §3 阿斯塔龙舌兰度数跟随梵
             var alcohol = followsBartenderAlcohol(data: data, glass: g, bartenderAlcohol: state.bartenderAlcohol) * mods.magnitude
             if def?.ignorePerGlassAlcoholEffects == true {
-                // spec §3 水免疫单杯效果（倍率先行，offset 类效果跳过）
+                // spec §3 水免疫单杯效果：倍率为轮级规则修饰仍应用（实现注），per-glass offset 类效果跳过
                 alcohol = g.baseAlcohol * mods.magnitude
             }
-            playerDelta += alcohol
-            tpGained += def?.tp ?? 0 // spec §3 (A8): TP 轨道仅记录
-            if let attached = g.attachedSkill { gainedSkills.append(attached) } // spec §3 喝酒掉技能卡
-            if let special = g.specialSkill { gainedSkills.append(special) }
+            playerSum += alcohol.rounded(.towardZero)
+            // spec §2.8（A8 证实）：TP 累加在 native Drink() 内，推测按酒 TP 1-3 字段 —— 按此实现（asm.tpPerGlass）
+            if asm.tpPerGlass { tpGained += def?.tp ?? 0 }
         }
 
         // spec §4 双杯双饮：概率使醉意上升量减半（仅正增量）
-        if state.pendingTrick.doubleDrink && state.pendingTrick.doubleDrinkHalveChance > 0 && playerDelta > 0 {
+        if state.pendingTrick.doubleDrink && state.pendingTrick.doubleDrinkHalveChance > 0 && playerSum > 0 {
             if clampRoll(random) * 100 < state.pendingTrick.doubleDrinkHalveChance {
-                playerDelta = (playerDelta / 2).rounded(.down)
+                playerSum = (playerSum / 2).rounded(.down)
             }
         }
 
-        // spec §4 被动卡 offset 结算：恶魔之肝 -1~-4 / 烂醉 +1~+4（数据已证实 OffsetAlcoholResult）
+        // spec §4 被动卡 offset：恶魔之肝 -1~-4 / 烂醉 +1~+4（数据已证实 OffsetAlcoholResult）
         // 水免疫单杯效果（bIgnorePerGlassAlcoholEffects 数据已证实）
         let playerDrankOnlyWater = !playerGlasses.isEmpty
             && playerGlasses.allSatisfy { data.drinkByAsset[$0.drinkAsset]?.ignorePerGlassAlcoholEffects == true }
         if !playerDrankOnlyWater {
-            for card in state.hand {
-                guard let def = data.playerSkillByAsset[card.asset], def.passive else { continue }
+            for handCard in state.hand {
+                guard let def = data.playerSkillByAsset[handCard.asset], def.passive else { continue }
                 let offset = def.ranks.first?.effects.first(where: { $0.effectClass.contains("OffsetAlcoholResult") })?.params["value"]?.e2Number ?? 0
-                playerDelta += offset
+                playerSum += offset
             }
         }
 
@@ -730,96 +884,170 @@ public enum Engine2 {
             if playerBest <= bartenderBest { playerLimitPenalty = 10 }
         }
 
-        // ---- 梵侧饮酒 ----
-        var bartenderDelta: Double = 0
-        for g in bartenderGlasses {
-            bartenderDelta += followsBartenderAlcohol(data: data, glass: g, bartenderAlcohol: state.bartenderAlcohol) * mods.magnitude
+        // spec §4 呕吐之吻：本回合上升的全部醉意转移给梵 —— 玩家结算时可能补判梵（字节码 OR 语义的来源之一）
+        var transfer: Double = 0
+        if state.pendingTrick.pukeyKiss && playerSum > 0 {
+            transfer = playerSum
+            playerSum = 0
+            // 补判梵：转移后重新检查梵爆杯（spec §2.4: IsBustedBartender OR= 梵.DrinkerStatus.bBusted）
+            if !bartenderBust {
+                let afterTransfer = max(0, bartenderAlcohol + transfer)
+                if afterTransfer >= state.bartenderLimit {
+                    if mods.overkillOnlyFinish && afterTransfer < state.bartenderLimit + 10 {
+                        bartenderAlcohol = max(0, state.bartenderLimit - 6)
+                    } else {
+                        bartenderBust = true
+                        bartenderAlcohol = afterTransfer
+                    }
+                } else {
+                    bartenderAlcohol = afterTransfer
+                }
+            }
         }
-        // spec §5 恶魔谕令：梵的醉意按所饮度数减少
-        if mods.famDrinkReducesAlcohol { bartenderDelta = -bartenderDelta }
 
-        // spec §4 呕吐之吻：本回合上升的全部醉意转移给梵
-        if state.pendingTrick.pukeyKiss && playerDelta > 0 {
-            bartenderDelta += playerDelta
-            playerDelta = 0
-        }
-
-        // ---- 同时结算（A3） ----
-        let playerAlcohol = max(0, state.playerAlcohol + playerDelta)
-        let bartenderAlcohol = max(0, state.bartenderAlcohol + bartenderDelta)
+        let playerAlcohol = max(0, state.playerAlcohol + playerSum)
         let playerLimitFinal = max(1, limit - playerLimitPenalty)
-
-        // 爆杯判定
         let playerBust = playerAlcohol >= playerLimitFinal
-        var bartenderBust = bartenderAlcohol >= state.bartenderLimit
-        var bartenderRecovered = false
-        // spec §5 终杯宣告：只能被超醉（超过上限+10）打倒，否则恢复到上限-6
-        if bartenderBust && mods.overkillOnlyFinish && bartenderAlcohol < state.bartenderLimit + 10 {
-            bartenderBust = false
-            bartenderRecovered = true
-        }
-        let bartenderAlcoholFinal = bartenderRecovered ? max(0, state.bartenderLimit - 6) : bartenderAlcohol
 
-        // 酒杯回收（Back to Deck）：喝掉的杯标记 consumed
+        // ---- 酒杯回收：spec §2.5 Back to Deck —— 双方喝掉的每杯 AddDrinkToDeckRandom 随机插回牌堆 ----
         let consumedIds = state.playerGlassIds + state.bartenderGlassIds
         var glasses = state.glasses
         for i in glasses.indices where consumedIds.contains(glasses[i].id) {
             glasses[i].consumed = true
             glasses[i].revealed = true
         }
-
-        // 喝酒掉技能卡（spec §3，手牌上限 A10）
-        var hand2 = state.hand
-        for s in gainedSkills {
-            if hand2.count < handLimit(data: data, state: state, asm: asm) {
-                let def = data.playerSkillByAsset[s]
-                hand2.append(E2HandCard(asset: s, remainingTurns: def?.passive == true ? 2 : nil, faceDown: false))
+        var deck = state.drinkDeck
+        for id in consumedIds {
+            if let g = state.glasses.first(where: { $0.id == id }) {
+                deck = addDrinkToDeckRandom(deck: deck, drinkAsset: g.drinkAsset, random: random)
             }
         }
 
+        // ---- spec §2.6（字节码裁决）：被动收集技能卡 —— 仅玩家喝下的酒产卡，双杯独立 ----
+        var hand = state.hand
+        var logs: [String] = []
+        // spec §2.6: AddCurrentSkillItemAllowOverLimit —— 允许超限加入，超限稍后强制弃牌
+        func pushOverLimit(_ asset: String) {
+            let def = data.playerSkillByAsset[asset]
+            hand.append(E2HandCard(asset: asset, remainingTurns: def?.passive == true ? 2 : nil, faceDown: false))
+        }
+        for g in playerGlasses {
+            guard let def = data.drinkByAsset[g.drinkAsset] else { continue }
+            // 1. native GetAdditionalSkillRandom：按 AdditionalSkills 权重抽，可能为空（§11-8 黑盒；
+            //    占位实现：权重和视为百分概率，未命中得空 —— asm.a4_drinkDrawWeightIsPercent）
+            if !def.additionalSkills.isEmpty {
+                let totalWeight = def.additionalSkills.reduce(0.0) { $0 + $1.weight }
+                let roll = clampRoll(random) * 100
+                if roll < totalWeight {
+                    var pick: String? = nil
+                    var acc: Double = 0
+                    for entry in def.additionalSkills {
+                        acc += entry.weight
+                        if roll < acc { pick = entry.skill; break }
+                    }
+                    if let pick, data.playerSkillByAsset[pick] != nil {
+                        pushOverLimit(pick)
+                        logs.append("被动收集：喝下「\(def.name)」获得「\(data.playerSkillByAsset[pick]?.name ?? pick)」")
+                    }
+                }
+            }
+            // 2. AdditionalSpecialSkill 非空 → 必给，无概率（spec §2.6）
+            if let special = def.additionalSpecialSkill, data.playerSkillByAsset[special] != nil {
+                pushOverLimit(special)
+                logs.append("特殊附带：获得「\(data.playerSkillByAsset[special]?.name ?? special)」")
+            }
+        }
+        // 3. DrawCardEffects（卡效果注入的抽卡，如碎杯破局/重置一饮附加查验）：全量加入后清空（spec §2.6 Array_Clear）
+        for bonus in state.pendingTrick.pendingDrawBonuses {
+            for _ in 0..<bonus.count {
+                if clampRoll(random) * 100 < bonus.chance {
+                    pushOverLimit(bonus.asset)
+                    logs.append("附加抽卡：获得查验")
+                }
+            }
+        }
+        // spec §6 灵魂下一轮 DrawSkillItemCandidates
+        for cand in state.nextRoundBuffs.drawSkillItemCandidates {
+            for _ in 0..<cand.count {
+                pushOverLimit(cand.skill)
+                logs.append("灵魂加持：获得候选卡")
+            }
+        }
+        // spec §4 呕吐之吻：下次抽牌后手牌清空/仅剩查验
+        if let replacements = state.pendingTrick.pukeyKissReplacements {
+            hand = replacements.map { E2HandCard(asset: $0, remainingTurns: nil, faceDown: false) }
+            logs.append(!hand.isEmpty ? "呕吐之吻：手牌仅剩 \(hand.count) 张查验" : "呕吐之吻：手牌清空")
+        }
+
         // 被动卡 2 回合消失（数据已证实 AutoRemoveRemainTurn=2）：本轮饮酒结算后计数衰减
-        let hand3 = agePassiveCards(hand2)
+        hand = agePassiveCards(hand)
 
         var log = state.log
-        log.append("Cheer：玩家 \(playerDelta >= 0 ? "+" : "")\(formatNumber(playerDelta)) → \(formatNumber(playerAlcohol))/\(formatNumber(playerLimitFinal))；梵 \(bartenderDelta >= 0 ? "+" : "")\(formatNumber(bartenderDelta)) → \(formatNumber(bartenderAlcoholFinal))/\(formatNumber(state.bartenderLimit))")
-        if bartenderRecovered { log.append("终杯宣告：梵未超醉，醉意恢复至上限-6") }
+        log.append("Cheer：梵先饮 \(bartenderSum >= 0 ? "+" : "")\(formatNumber(bartenderSum)) → \(formatNumber(bartenderAlcohol))/\(formatNumber(state.bartenderLimit))；玩家后饮 \(playerSum >= 0 ? "+" : "")\(formatNumber(playerSum)) → \(formatNumber(playerAlcohol))/\(formatNumber(playerLimitFinal))")
+        if transfer > 0 { log.append("呕吐之吻：\(formatNumber(transfer)) 醉意转移给梵") }
         if playerLimitPenalty > 0 { log.append("梵的祝福：玩家上限 -10") }
+        log.append(contentsOf: logs)
 
         var base = state
-        base.phase = .cheer
         base.playerAlcohol = playerAlcohol
-        base.bartenderAlcohol = bartenderAlcoholFinal
-        base.playerLimitBase = state.playerLimitBase - playerLimitPenalty
+        base.bartenderAlcohol = bartenderAlcohol
+        base.playerLimitBase = max(1, state.playerLimitBase - playerLimitPenalty)
         base.glasses = glasses
-        base.hand = hand3
+        base.drinkDeck = deck
+        base.hand = hand
         base.tpTrack = state.tpTrack + tpGained
+        base.isFirstCheer = false // 1stCheers 首杯已消费（spec §2.1）
+        base.waitingOn = nil
+        base.pendingTrick.pendingDrawBonuses = [] // spec §2.6 Array_Clear
+        base.pendingTrick.pukeyKissReplacements = nil
         base.log = log
 
-        // ---- spec §8: 爆杯三分支 ----
-        if playerBust && bartenderBust {
-            // spec §8 BustBoth：双倒平手
-            return finishGame(base, winner: .draw, asm: asm)
-        }
+        // ---- spec §2.4 第 8 步：Busted 检查分派 —— 玩家爆优先判、双倒最内层（严格按字节码嵌套方向） ----
         if playerBust {
-            // spec §8 BustPlayer：失败
+            if bartenderBust {
+                // BustBoth：双倒平手
+                return finishGame(base, winner: .draw, asm: asm)
+            }
+            // BustPlayer：失败
             return finishGame(base, winner: .goddess, asm: asm)
         }
         if bartenderBust {
-            // spec §8 BustBartender：胜利 + 奖励 + 继续/离开选择
+            // spec §2.10 BustBartender：胜利 + CalcVictoryCoinReward（§11-2 native 黑盒占位）+ 继续/离开选择
             let reward = victoryReward(state: state, asm: asm)
             var next = base
-            next.phase = .continueOrLeave
             next.coins = state.coins + Int(reward)
             next.winner = .player
             next.levelWinCount = state.levelWinCount + 1
-            next.log.append("梵醉倒！胜利奖励 +\(formatNumber(reward)) 硬币")
+            next.lastBattleLost = false
+            next.log.append("梵醉倒！胜利奖励 +\(formatNumber(reward)) 硬币（CalcVictoryCoinReward 占位）")
+            // spec §2.8（A8 证实并精确化）：ChoiseSkillItem 检查 TotalTP==3 → 清零 + 免费 3 选 1 技能卡
+            // 存疑点：字节码仅此一处检查，推测 TP 仅在胜利结算时结算（spec §2.8）
+            if next.tpTrack >= 3 {
+                next.phase = .tpCardChoice
+                next.tpTrack = 0
+                next.tpCardOptions = drawTpCardOptions(data: data, random: random)
+                next.log.append("梵诡 TP 满 3：免费 3 选 1 技能卡")
+                return next
+            }
+            next.phase = .continueOrLeave
+            // spec §2.6：手牌超限 → EnterDiscardMode 强制弃牌
+            if next.hand.count > handLimit(data: data, state: next, asm: asm) {
+                next.phase = .discardMode
+                next.discardReturnPhase = .continueOrLeave
+            }
             return next
         }
 
-        // 未分胜负：进入抽卡阶段
-        var continuing = base
-        continuing.winner = nil
-        return drawCardPhase(data: data, state: continuing, random: random, asm: asm)
+        // 未分胜负：进入规则提案（spec §2.7 SuggestChangeRules —— DrawCard 已是被动收集，无主动抽牌阶段）
+        var next = base
+        next.winner = nil
+        if next.hand.count > handLimit(data: data, state: next, asm: asm) {
+            // spec §2.6 手牌超限：先强制弃牌，再回到规则提案
+            next.phase = .discardMode
+            next.discardReturnPhase = .ruleProposal
+            return next
+        }
+        return proposeRules(data: data, state: next, random: random)
     }
 
     /// 被动卡回合衰减：remainingTurns-1，归零消失（spec §4，数据 AutoRemoveRemainTurn=2）
@@ -831,10 +1059,74 @@ public enum Engine2 {
         }
     }
 
-    /// spec §7 (A16): 胜利奖励占位公式 40+level×15+round×10，双倍/三倍硬币也翻倍
+    /// spec §7/§11-2：胜利硬币 —— native CalcVictoryCoinReward() 一次算（黑盒）。
+    /// 占位公式 40+level×15+round×10「证伪风险高」（A16），双倍/三倍硬币也翻倍，仅供测试闭环。
     public static func victoryReward(state: E2EngineState, asm: E2Assumptions = .standard) -> Double {
         let base = asm.a16_rewardBase + Double(state.levelIndex) * asm.a16_rewardPerLevel + Double(state.roundIndex) * asm.a16_rewardPerRound
         return (base * state.modifiers.magnitude * state.nextRoundBuffs.coinGainedMultiplier).rounded()
+    }
+
+    /// spec §2.8（A15 证实 3 候选）：TP 免费 3 选 1 的候选抽取 —— 加权在 native，占位按 randomDrawRate 加权取 3 张不重复主动卡
+    public static func drawTpCardOptions(data: E2GameData, random: E2Random = e2SystemRandom) -> [String] {
+        let pool = data.playerSkills
+            .filter { !$0.passive && $0.randomDrawRate > 0 }
+            .map { (asset: $0.asset, weight: $0.randomDrawRate) }
+        var options: [String] = []
+        var rest = pool
+        while options.count < 3 && !rest.isEmpty {
+            let pickedAsset = pickWeighted(rest.map { ($0.asset, $0.weight) }, random: random)
+            options.append(pickedAsset)
+            if let idx = rest.firstIndex(where: { $0.asset == pickedAsset }) {
+                rest.remove(at: idx)
+            }
+        }
+        return options
+    }
+
+    /// spec §2.8：TP 满 3 免费 3 选 1 —— 选定后加入手牌，随后进入继续/离开选择
+    public static func chooseTpCard(data: E2GameData, state: E2EngineState, index: Int,
+                                    asm: E2Assumptions = .standard) -> E2EngineState {
+        guard state.phase == .tpCardChoice else { return state }
+        guard state.tpCardOptions.indices.contains(index) else { return state }
+        let asset = state.tpCardOptions[index]
+        let def = data.playerSkillByAsset[asset]
+        var next = state
+        next.hand.append(E2HandCard(asset: asset, remainingTurns: def?.passive == true ? 2 : nil, faceDown: false))
+        next.tpCardOptions = []
+        next.phase = .continueOrLeave
+        next.log.append("梵诡选卡：获得「\(def?.name ?? asset)」")
+        if next.hand.count > handLimit(data: data, state: next, asm: asm) {
+            next.phase = .discardMode
+            next.discardReturnPhase = .continueOrLeave
+        }
+        return next
+    }
+
+    /// spec §2.6（字节码裁决）：手牌超限强制弃牌 —— EnterDiscardMode 等待 OnDiscardConfirmed。
+    /// 玩家手动弃牌弃到上限内；上限数值在 native（A10 仍未定，占位 asm.a10_handLimitBase）。
+    public static func discardCards(data: E2GameData, state: E2EngineState, indexes: [Int],
+                                    random: E2Random = e2SystemRandom, asm: E2Assumptions = .standard) -> E2EngineState {
+        guard state.phase == .discardMode else { return state }
+        var unique: [Int] = []
+        for i in indexes where i >= 0 && i < state.hand.count && !unique.contains(i) {
+            unique.append(i)
+        }
+        if unique.isEmpty { return state }
+        let hand = state.hand.enumerated().filter { !unique.contains($0.offset) }.map { $0.element }
+        var next = state
+        next.hand = hand
+        next.log.append("弃牌：弃掉 \(unique.count) 张")
+        if hand.count <= handLimit(data: data, state: next, asm: asm) {
+            // 弃到上限内 → 回到原流程（ruleProposal 时重新生成提案）
+            let returnPhase = next.discardReturnPhase ?? .ruleProposal
+            next.discardReturnPhase = nil
+            if returnPhase == .ruleProposal {
+                return proposeRules(data: data, state: next, random: random)
+            }
+            next.phase = returnPhase
+            return next
+        }
+        return next
     }
 
     static func finishGame(_ state: E2EngineState, winner: E2Winner, asm: E2Assumptions) -> E2EngineState {
@@ -843,6 +1135,8 @@ public enum Engine2 {
         var next = state
         next.phase = .gameOver
         next.winner = winner
+        // spec §2.9：玩家失败 —— 标记以在再战时为梵保留 trunc(×0.1) 醉意
+        if winner == .goddess { next.lastBattleLost = true }
         if !next.unlockedEndings.contains(ending) {
             next.unlockedEndings.append(ending)
         }
@@ -850,83 +1144,17 @@ public enum Engine2 {
         return next
     }
 
-    // MARK: - spec §2.8 抽卡（A4 加权+衰减）
+    // MARK: - spec §2.7 女神规则提案（字节码裁决：A5 证伪，Accept/付费 Change 两键）
 
-    /// spec §2 (A4): 按 RandomDrawRate 加权，手牌每多一张该卡权重 ×HandCountDrawDecay（0.7）
-    public static func drawSkillCardWeights(data: E2GameData, hand: [String]) -> [(asset: String, weight: Double)] {
-        data.playerSkills
-            .filter { !$0.passive && $0.randomDrawRate > 0 }
-            .map { s in
-                let count = hand.filter { $0 == s.asset }.count
-                let decay = s.handCountDrawDecay ?? 1
-                return (asset: s.asset, weight: s.randomDrawRate * pow(decay, Double(count)))
-            }
+    /// 换规则费用占位（§11-6 native 黑盒 GetFamRuleChangeCost）：base × (次数+1)，asm.famRuleChangeCostBase=10 起
+    public static func famRuleChangeCost(state: E2EngineState, asm: E2Assumptions = .standard) -> Double {
+        asm.famRuleChangeCostBase * Double(state.famRuleChangeCount + 1)
     }
 
-    public static func drawOneSkillCard(data: E2GameData, handAssets: [String], random: E2Random) -> String? {
-        let weights = drawSkillCardWeights(data: data, hand: handAssets).filter { $0.weight > 0 }
-        if weights.isEmpty { return nil }
-        return pickWeighted(weights.map { ($0.asset, $0.weight) }, random: random)
-    }
-
-    /// spec §2.8 DrawCard：抽卡 + 碎杯/重置附加 + 呕吐之吻清牌 + 灵魂下一轮候选
-    public static func drawCardPhase(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom,
-                                     asm: E2Assumptions = .standard) -> E2EngineState {
-        var hand = state.hand
-        var logs: [String] = []
-
-        func pushCard(_ asset: String) -> Bool {
-            if hand.count >= handLimit(data: data, state: state, asm: asm) { return false }
-            let def = data.playerSkillByAsset[asset]
-            hand.append(E2HandCard(asset: asset, remainingTurns: def?.passive == true ? 2 : nil, faceDown: false))
-            return true
-        }
-
-        // 基础抽卡（实现补充假设：每轮抽 1 张）
-        for _ in 0..<asm.a4_defaultDrawCountPerTurn {
-            if let asset = drawOneSkillCard(data: data, handAssets: hand.map { $0.asset }, random: random) {
-                if pushCard(asset) {
-                    logs.append("抽卡：获得「\(data.playerSkillByAsset[asset]?.name ?? asset)」")
-                }
-            }
-        }
-
-        // spec §4 碎杯破局/重置一饮附加查验
-        for bonus in state.pendingTrick.pendingDrawBonuses {
-            for _ in 0..<bonus.count {
-                if clampRoll(random) * 100 < bonus.chance {
-                    if pushCard(bonus.asset) { logs.append("附加抽卡：获得查验") }
-                }
-            }
-        }
-
-        // spec §6 灵魂下一轮 DrawSkillItemCandidates 加权抽
-        for cand in state.nextRoundBuffs.drawSkillItemCandidates {
-            for _ in 0..<cand.count {
-                if pushCard(cand.skill) { logs.append("灵魂加持：获得候选卡") }
-            }
-        }
-
-        // spec §4 呕吐之吻：下次抽牌后手牌清空/仅剩查验
-        if let replacements = state.pendingTrick.pukeyKissReplacements {
-            hand = replacements.map { E2HandCard(asset: $0, remainingTurns: nil, faceDown: false) }
-            logs.append(!hand.isEmpty ? "呕吐之吻：手牌仅剩 \(hand.count) 张查验" : "呕吐之吻：手牌清空")
-        }
-
-        var next = state
-        next.phase = .drawCard
-        next.hand = hand
-        next.pendingTrick.pendingDrawBonuses = []
-        next.pendingTrick.pukeyKissReplacements = nil
-        next.log.append(contentsOf: logs)
-        return next
-    }
-
-    // MARK: - spec §2.9 女神规则提案（A5）
-
-    /// spec §2.9 + §5: 生成规则提案。规则池来自关卡 FamSkillItems 加权；连携按 FamSkillComboBaseChance 触发双规则。
+    /// spec §2.7（字节码裁决）：提案生成 —— native SelectRandomFamSkillItem() 加权抽取（§11-5）。
+    /// 连携伙伴由 native GetSuggestedFamSkillPartnerID() 给出；占位实现沿用关卡权重表 + FamSkillComboBaseChance。
+    /// 每轮 Cheer 后自动提案（状态链 DrawCard → SuggestChangeRules）。
     public static func proposeRules(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom) -> E2EngineState {
-        guard state.phase == .drawCard else { return state }
         let level = data.levels.indices.contains(state.levelIndex) ? data.levels[state.levelIndex] : data.levels[0]
         let entries = level.famSkillItems.filter { data.famRuleByAsset[$0.skill] != nil }
         if entries.isEmpty {
@@ -938,9 +1166,8 @@ public enum Engine2 {
         }
         let picked = pickWeighted(entries.map { ($0, $0.weight) }, random: random)
         var rules = [picked.skill]
-        let changeCost = picked.changeCost
 
-        // spec §2 连携：FamSkillComboBaseChance（L2 0.4/L3 0.7/L4 1.0）概率触发双规则
+        // spec §2.7 连携：FamSkillComboBaseChance（L2 0.4/L3 0.7/L4 1.0）消费点在 native，占位沿用
         let comboChance = level.famSkillComboBaseChance ?? 0
         if comboChance > 0 && clampRoll(random) < comboChance && !level.famSkillCombos.isEmpty {
             let comboPool = level.famSkillCombos.filter { !$0.randomPair }
@@ -951,7 +1178,6 @@ public enum Engine2 {
                     rules.append(partner)
                 }
             } else {
-                // bRandomPair：随机第二规则
                 let others = entries.filter { $0.skill != picked.skill }
                 if !others.isEmpty {
                     rules.append(pickWeighted(others.map { ($0, $0.weight) }, random: random).skill)
@@ -962,12 +1188,13 @@ public enum Engine2 {
         var next = state
         next.phase = .ruleProposal
         next.proposedRules = rules
-        next.proposedChangeCost = changeCost
+        next.proposedChangeCost = famRuleChangeCost(state: state)
         next.log.append("女神提案规则：\(rules.map { data.famRuleByAsset[$0]?.name ?? $0 }.joined(separator: " + "))")
         return next
     }
 
-    /// spec §2 (A5): 接受提案 —— 修饰作用于下一轮（A12 持续一轮）
+    /// spec §2.7（字节码裁决）：Accept —— 只有 Accept 路径有 ApplyFamSkill。
+    /// 修饰作用于下一轮（A12 持续一轮仍未定，占位）
     public static func acceptRuleProposal(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom,
                                           asm: E2Assumptions = .standard) -> E2EngineState {
         guard state.phase == .ruleProposal else { return state }
@@ -976,19 +1203,33 @@ public enum Engine2 {
         return startRound(data: data, state: next, random: random, asm: asm)
     }
 
-    /// spec §2 (A5): 拒绝提案 —— 无规则修饰
-    public static func rejectRuleProposal(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom,
+    /// spec §2.7（字节码裁决，A5 证伪）：Change —— 没有免费拒绝路径，只有付费更换。
+    /// PayFamRuleChangeCost() 扣硬币（native §11-6，占位 famRuleChangeCost）→ 重新提案；
+    /// 钱不够（GetCoin() < GetFamRuleChangeCost()）禁按 —— 返回原状态+日志。
+    public static func changeRuleProposal(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom,
                                           asm: E2Assumptions = .standard) -> E2EngineState {
         guard state.phase == .ruleProposal else { return state }
-        var next = state
-        next.modifiers = .empty()
-        return startRound(data: data, state: next, random: random, asm: asm)
+        let costValue = famRuleChangeCost(state: state, asm: asm)
+        let cost = Int(costValue)
+        if state.coins < cost {
+            var denied = state
+            denied.log.append("换规则失败：硬币不足（需 \(formatNumber(costValue))）")
+            return denied
+        }
+        var paid = state
+        paid.coins = state.coins - cost
+        paid.famRuleChangeCount = state.famRuleChangeCount + 1
+        paid.log.append("付费更换规则 -\(cost) 硬币")
+        return proposeRules(data: data, state: paid, random: random)
     }
 
     // MARK: - 下一轮开始
 
     /// spec §2 循环回到 PlayDrinkToBoard：
-    /// 补杯 / 应用本轮规则修饰 / 阿斯塔龙舌兰减半 / 清理 pendingTrick 与灵魂一次性 buff
+    /// - 补杯（A7 pattern 补 3 杯一批）
+    /// - 应用本轮规则修饰（A12 持续一轮）：Bottle 已在 candidatePool、Card 族即时处理手牌
+    /// - 阿斯塔龙舌兰：梵醉意减半
+    /// - 清理 pendingTrick 与灵魂下一轮一次性 buff
     public static func startRound(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom,
                                   asm: E2Assumptions = .standard) -> E2EngineState {
         let mods = state.modifiers
@@ -1063,13 +1304,14 @@ public enum Engine2 {
             }
         }
 
-        // spec §3 (A7): 补杯；首轮外桌面若有空位按 pattern 补 3 杯一批
-        let glasses = refillGlasses(data: data, glasses: next.glasses, unlockedDrinks: next.unlockedDrinks,
-                                    mods: mods, random: random, asm: asm)
+        // spec §2.5（字节码裁决）：补满 3 杯一批 —— 空位从牌堆顶补
+        let refilled = refillGlasses(data: data, glasses: next.glasses, deck: next.drinkDeck,
+                                     unlockedDrinks: next.unlockedDrinks, mods: mods, random: random, asm: asm)
 
         next.phase = .playDrinkToBoard
         next.turnCount = next.turnCount + 1
-        next.glasses = glasses
+        next.glasses = refilled.glasses
+        next.drinkDeck = refilled.deck
         next.hand = hand
         next.playerGlassIds = []
         next.bartenderGlassIds = []
@@ -1081,40 +1323,63 @@ public enum Engine2 {
         return next
     }
 
-    /// 从 drawCard 阶段推进：提案规则（若玩家拒绝/接受后由 startRound 收尾）
-    public static func advanceAfterDraw(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom) -> E2EngineState {
-        guard state.phase == .drawCard else { return state }
-        return proposeRules(data: data, state: state, random: random)
+    // MARK: - spec §2.10/§8: 胜利后继续/离开
+
+    /// 开启一场新战斗（连战/下一轮/再战共用）：重掷骰子（spec §2.1）、1stCheers 复位、
+    /// 玩家醉意每场清零（spec §2.9 数据证实 SetCurrentAlcohol(0)）、重建牌堆上 3 杯
+    static func openBattle(data: E2GameData, state: E2EngineState, levelIndex: Int, roundIndex: Int,
+                           bartenderAlcohol: Double, random: E2Random, asm: E2Assumptions, logMsg: String) -> E2EngineState {
+        let diceRoll = rollDice(random)
+        let roundStarter: E2RoundStarter = diceRoll >= 4 ? .player : .bartender
+        let mods = E2RoundModifiers.empty()
+        var deck = buildDeck(data: data, unlockedDrinks: state.unlockedDrinks, mods: mods, random: random, asm: asm)
+        let dealt = dealTable(data: data, deck: deck, unlockedDrinks: state.unlockedDrinks, mods: mods, random: random, asm: asm)
+        deck = dealt.deck
+        var next = state
+        next.phase = .playDrinkToBoard
+        next.levelIndex = levelIndex
+        next.roundIndex = roundIndex
+        next.turnCount = 1
+        next.playerAlcohol = 0 // spec §2.9：玩家醉意每场清零（字节码证实）
+        next.bartenderAlcohol = bartenderAlcohol
+        next.bartenderLimit = computeBartenderLimit(data: data, levelIndex: levelIndex, roundIndex: roundIndex, difficulty: state.difficulty)
+        next.modifiers = mods
+        next.glasses = dealt.glasses
+        next.drinkDeck = deck
+        next.playerGlassIds = []
+        next.bartenderGlassIds = []
+        next.proposedRules = []
+        next.proposedChangeCost = 0
+        next.diceRoll = diceRoll
+        next.roundStarter = roundStarter
+        next.isFirstCheer = true
+        next.waitingOn = nil
+        next.rerollCount = 0
+        next.famRuleChangeCount = 0
+        next.tpCardOptions = []
+        next.discardReturnPhase = nil
+        next.pendingTrick = .empty()
+        next.winner = nil
+        next.log.append(logMsg)
+        next.log.append("ダイスの目：\(diceRoll)（\(roundStarter == .player ? "玩家" : "梵")先手）")
+        return next
     }
 
-    // MARK: - spec §8: 胜利后继续/离开
-
-    /// spec §8 BustBartender：继续喝（连战）—— 梵醉意清零重新开局，玩家醉意保留
+    /// spec §2.10 BustBartender：继续喝（OnSelectDrinkCoutinue，Ending ID 6）——
+    /// 梵醉意清零（spec §2.9 胜利语义 SetCurrentAlcohol(0)），玩家醉意随新战斗清零
     public static func chooseContinue(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom,
                                       asm: E2Assumptions = .standard) -> E2EngineState {
         guard state.phase == .continueOrLeave else { return state }
         let levelRoundCount = data.levels.indices.contains(state.levelIndex) ? data.levels[state.levelIndex].rounds.count : 1
         let isFinalRound = state.roundIndex >= levelRoundCount - 1
         let nextRoundIndex = isFinalRound ? state.roundIndex : state.roundIndex + 1 // 无尽/同轮重战占位（实现补充假设）
-        let glasses = dealTable(data: data, unlockedDrinks: state.unlockedDrinks, mods: .empty(), random: random, asm: asm)
         let newLimit = computeBartenderLimit(data: data, levelIndex: state.levelIndex, roundIndex: nextRoundIndex, difficulty: state.difficulty)
-        var next = state
-        next.phase = .playDrinkToBoard
-        next.roundIndex = nextRoundIndex
-        next.turnCount = 1
-        next.bartenderAlcohol = 0
-        next.bartenderLimit = newLimit
-        next.modifiers = .empty()
-        next.glasses = glasses
-        next.playerGlassIds = []
-        next.bartenderGlassIds = []
-        next.proposedRules = []
-        next.winner = nil
-        next.log.append("选择继续喝：梵以新上限 \(formatNumber(newLimit)) 重新入局")
-        return next
+        return openBattle(data: data, state: state, levelIndex: state.levelIndex, roundIndex: nextRoundIndex,
+                          bartenderAlcohol: 0, random: random, asm: asm,
+                          logMsg: "选择继续喝：梵醉意清零，以新上限 \(formatNumber(newLimit)) 重新入局")
     }
 
-    /// spec §8 BustBartender：离开酒吧 —— 进入灵魂酒吧（spec §6）
+    /// spec §2.10 BustBartender：离开酒吧（OnSelectGoOutBar，Ending ID 5）—— 进入灵魂酒吧（spec §6）
     public static func chooseLeave(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom,
                                    asm: E2Assumptions = .standard) -> E2EngineState {
         guard state.phase == .continueOrLeave else { return state }
@@ -1122,8 +1387,21 @@ public enum Engine2 {
         var next = state
         next.phase = .soulBar
         next.soulOffers = offers
-        next.playerAlcohol = max(0, state.playerAlcohol - 4) // 实现补充假设：休息醒酒 4 点
         next.log.append("离开酒吧，进入灵魂酒吧")
+        return next
+    }
+
+    /// spec §2.9（字节码裁决）：失败后再战 —— DecreseFamAlcohol()：
+    /// 梵保留 trunc(AlcoholCurrent × 0.1) 醉意（玩家失败后梵大幅醒酒），玩家醉意清零。
+    /// DecreaseLP 扣命属 meta 层，未实现。
+    public static func retryAfterDefeat(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom,
+                                        asm: E2Assumptions = .standard) -> E2EngineState {
+        guard state.phase == .gameOver, state.winner == .goddess else { return state }
+        let carried = (state.bartenderAlcohol * 0.1).rounded(.towardZero)
+        var next = openBattle(data: data, state: state, levelIndex: state.levelIndex, roundIndex: state.roundIndex,
+                              bartenderAlcohol: carried, random: random, asm: asm,
+                              logMsg: "失败再战：梵保留 \(formatNumber(carried)) 醉意（trunc ×0.1）")
+        next.lastBattleLost = false
         return next
     }
 
@@ -1247,22 +1525,8 @@ public enum Engine2 {
             }
         }
 
-        let glasses = dealTable(data: data, unlockedDrinks: state.unlockedDrinks, mods: .empty(), random: random, asm: asm)
-        let newLimit = computeBartenderLimit(data: data, levelIndex: nextLevelIndex, roundIndex: nextRoundIndex, difficulty: state.difficulty)
-        var next = state
-        next.phase = .playDrinkToBoard
-        next.levelIndex = nextLevelIndex
-        next.roundIndex = nextRoundIndex
-        next.turnCount = 1
-        next.bartenderAlcohol = 0
-        next.bartenderLimit = newLimit
-        next.modifiers = .empty()
-        next.glasses = glasses
-        next.playerGlassIds = []
-        next.bartenderGlassIds = []
-        next.proposedRules = []
-        next.winner = nil
-        next.log.append("进入关卡 \(nextLevelIndex + 1) 第 \(nextRoundIndex + 1) 轮")
-        return next
+        return openBattle(data: data, state: state, levelIndex: nextLevelIndex, roundIndex: nextRoundIndex,
+                          bartenderAlcohol: 0, random: random, asm: asm,
+                          logMsg: "进入关卡 \(nextLevelIndex + 1) 第 \(nextRoundIndex + 1) 轮")
     }
 }
