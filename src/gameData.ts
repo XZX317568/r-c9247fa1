@@ -1,33 +1,106 @@
-export type SourceAsset = {
-  sourceAsset: string;
-  displayName: string;
-  alcohol: number;
-  trick: 'safe' | 'strong' | 'reverse';
+import rulesData from './generated/gameRules.json';
+
+export type DeckPattern = {
+  strongCount: number;
+  weakCount: number;
+  weight: number;
 };
 
-// These identifiers come from the extracted DA_Drink_* assets.
-// The numeric effects remain provisional until the cooked properties are decoded.
-export const extractedDrinks: SourceAsset[] = [
-  { sourceAsset: 'DA_Drink_0010', displayName: '酒杯 0010', alcohol: 0, trick: 'safe' },
-  { sourceAsset: 'DA_Drink_0020', displayName: '酒杯 0020', alcohol: 1, trick: 'safe' },
-  { sourceAsset: 'DA_Drink_0030', displayName: '酒杯 0030', alcohol: 2, trick: 'strong' },
-  { sourceAsset: 'DA_Drink_0040', displayName: '酒杯 0040', alcohol: 1, trick: 'reverse' },
-  { sourceAsset: 'DA_Drink_0050', displayName: '酒杯 0050', alcohol: 3, trick: 'strong' },
-  { sourceAsset: 'DA_Drink_0060', displayName: '酒杯 0060', alcohol: 2, trick: 'reverse' },
-  { sourceAsset: 'DA_Drink_0070', displayName: '酒杯 0070', alcohol: 1, trick: 'safe' },
-  { sourceAsset: 'DA_Drink_0080', displayName: '酒杯 0080', alcohol: 2, trick: 'strong' },
-  { sourceAsset: 'DA_Drink_0090', displayName: '酒杯 0090', alcohol: 1, trick: 'reverse' },
-  { sourceAsset: 'DA_Drink_0100', displayName: '酒杯 0100', alcohol: 3, trick: 'strong' },
-  { sourceAsset: 'DA_Drink_0110', displayName: '酒杯 0110', alcohol: 2, trick: 'reverse' },
-  { sourceAsset: 'DA_Drink_0120', displayName: '酒杯 0120', alcohol: 0, trick: 'safe' },
-];
+export type TransformRule = {
+  sourceDrink: string | null;
+  targetDrink: string | null;
+  rate: number;
+  requireTargetUnlocked: boolean;
+};
 
-// These are real extracted asset identifiers; effect descriptions are intentionally not guessed.
-export const extractedSkills = [
-  'DA_SkillItemV2_0001', 'DA_SkillItemV2_0002', 'DA_SkillItemV2_0003',
-  'DA_SkillItemV2_0004', 'DA_SkillItemV2_0005', 'DA_SkillItemV2_0006',
-  'DA_SkillItemV2_0007', 'DA_SkillItemV2_0008', 'DA_SkillItemV2_0009',
-  'DA_SkillItemV2_0010', 'DA_SkillItemV2_0101', 'DA_SkillItemV2_0102',
-  'DA_SkillItemV2_0103', 'DA_SkillItemV2_0104', 'DA_SkillItemV2_0201',
-  'DA_SkillItemV2_0202', 'DA_SkillItemV2_0203', 'DA_SkillItemV2_0204',
+export type DrinkDefinition = {
+  asset: string;
+  id: number;
+  name: string;
+  alcohol: number;
+  tp: number;
+  drawOnlyByTransform: boolean;
+  ignorePerGlassAlcoholEffects: boolean;
+  icon: string | null;
+  additionalSkills: { skill: string | null; weight: number }[];
+};
+
+export type LevelRound = {
+  roundIndex: number;
+  famAlcoholMax: number;
+  famTableLevel: number;
+};
+
+export type LevelDefinition = {
+  asset: string;
+  rounds: LevelRound[];
+  battleBgmByAlcohol: { minAlcohol: number; sound: string | null }[];
+  searchBgm: string | null;
+  famSkillItems: { skill: string | null; weight: number; changeCost: number }[];
+};
+
+export type PlayerSkillDefinition = {
+  asset: string;
+  id: number;
+  name: string;
+  description: string;
+  icon: string | null;
+  requiredAlcohol: number;
+  randomDrawRate: number;
+  requiresUnopenedGlass: boolean;
+  effects: string[];
+};
+
+export type FamSkillDefinition = {
+  asset: string;
+  id: number;
+  name: string;
+  description: string;
+  icon: string | null;
+};
+
+export type SoulDefinition = {
+  asset: string;
+  id: string;
+  category: string;
+  name: string;
+  descriptionMain: string;
+  descriptionSub: string;
+  requiredCoin: number;
+  drawWeight: number;
+  series: string;
+  unlockDrinks: string[];
+};
+
+export const mainRule = rulesData.mainRule as {
+  initialAlcoholMax: number;
+  hardFamAlcoholMultiplier: number;
+  initialUnlockedDrinks: string[];
+  deckPatterns: DeckPattern[];
+  transformRules: TransformRule[];
+};
+
+export const allDrinks = rulesData.drinks as DrinkDefinition[];
+export const allLevels = rulesData.levels as LevelDefinition[];
+export const allPlayerSkills = rulesData.playerSkills as PlayerSkillDefinition[];
+export const allFamSkills = rulesData.famSkills as FamSkillDefinition[];
+export const allSouls = rulesData.souls as SoulDefinition[];
+
+export const drinkByAsset = new Map(allDrinks.map((d) => [d.asset, d]));
+export const playerSkillByAsset = new Map(allPlayerSkills.map((s) => [s.asset, s]));
+export const famSkillByAsset = new Map(allFamSkills.map((s) => [s.asset, s]));
+export const soulByAsset = new Map(allSouls.map((s) => [s.asset, s]));
+
+export const endingThumbnails = [
+  { id: 'T_ENDING_000', title: '结局 000 · 宿醉初醒' },
+  { id: 'T_ENDING_010', title: '结局 010 · 地狱酒馆常客' },
+  { id: 'T_ENDING_020', title: '结局 020 · 女神的微醺' },
+  { id: 'T_ENDING_030', title: '结局 030 · 银匙之约' },
+  { id: 'T_ENDING_040', title: '结局 040 · 灵魂契约' },
+  { id: 'T_ENDING_050', title: '结局 050 · 深渊干杯' },
+  { id: 'T_ENDING_060', title: '结局 060 · 恶魔敕令' },
+  { id: 'T_ENDING_070', title: '结局 070 · 傲慢之杯' },
+  { id: 'T_ENDING_080', title: '结局 080 · 暴食盛宴' },
+  { id: 'T_ENDING_090', title: '结局 090 · 秩序重构' },
+  { id: 'T_ENDING_100', title: '结局 100 · 真结局 · 破晓之杯' },
 ];

@@ -1,6 +1,6 @@
-node_modules/
-dist/
-ios/
+node_modules
+dist
+ios
+public/media
+*.ipa
 .DS_Store
-*.xcuserstate
-*.tsbuildinfo

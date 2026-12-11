@@ -1,96 +1,120 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buySoul,
+  computeGoddessLimit,
   confirmSelection,
   giveTurnToPlayer,
+  leaveShopToNextStage,
   newGame,
   nextRound,
+  resolveBattleBgm,
   resolveRound,
   selectGlass,
   startGame,
+  usePlayerSkill,
 } from './game';
+import { allDrinks, allLevels, allPlayerSkills, allSouls, mainRule } from './gameData';
 
-function readyToReveal(glassId = 0) {
-  return confirmSelection(selectGlass(startGame(newGame(), 1), glassId));
-}
-
-describe('core drink-off prototype', () => {
-  it('starts with the coin-toss winner choosing first', () => {
-    expect(startGame(newGame(), 1).currentTurn).toBe('player');
-    const goddessStarts = startGame(newGame(), 2, () => 0);
-    expect(goddessStarts.currentTurn).toBe('goddess');
-    expect(goddessStarts.goddessGlass).toBe(0);
+describe('PUKEY GODDESS SHOT TRICK 1:1 parsed rules engine', () => {
+  it('loads real UE5.8 parsed datasets', () => {
+    expect(mainRule.initialAlcoholMax).toBe(14);
+    expect(allDrinks.length).toBe(12);
+    expect(allLevels.length).toBe(5);
+    expect(allPlayerSkills.length).toBe(18);
+    expect(allSouls.length).toBe(54);
   });
 
-  it('lets the goddess preselect before handing the turn to the player', () => {
-    const state = startGame(newGame(), 2, () => 0);
-    expect(giveTurnToPlayer(state).currentTurn).toBe('player');
-    expect(giveTurnToPlayer(state).lastMessage).toContain('女神已经先手落杯');
-    expect(giveTurnToPlayer(startGame(newGame(), 1))).toEqual(startGame(newGame(), 1));
+  it('initializes level 1 round 1 with official limits for normal and hard difficulty', () => {
+    const normal = newGame('normal', [], () => 0);
+    expect(normal.playerLimit).toBe(14);
+    expect(normal.goddessLimit).toBe(6);
+    expect(normal.glasses.length).toBe(3);
+
+    const hard = newGame('hard', [], () => 0);
+    expect(hard.goddessLimit).toBe(Math.round(6 * mainRule.hardFamAlcoholMultiplier));
+    expect(computeGoddessLimit(0, 1, 'normal')).toBe(12);
+    expect(computeGoddessLimit(0, 2, 'normal')).toBe(18);
   });
 
-  it('requires a valid selection before confirming the reveal', () => {
-    const ready = startGame(newGame(), 1);
-    expect(confirmSelection(ready)).toBe(ready);
-    expect(selectGlass(newGame(), 1).phase).toBe('intro');
-    expect(selectGlass(ready, 999)).toBe(ready);
-    expect(selectGlass(ready, 0).phase).toBe('choose');
-    expect(confirmSelection(selectGlass(ready, 0)).phase).toBe('reveal');
+  it('switches battle BGM dynamically based on alcohol threshold', () => {
+    expect(resolveBattleBgm(0, 0)).toBe('bgm020-1');
+    expect(resolveBattleBgm(0, 7)).toBe('bgm020-2');
+    expect(resolveBattleBgm(0, 14)).toBe('bgm020-4');
   });
 
-  it('prevents selecting the goddess cup when she has the first move', () => {
-    const state = giveTurnToPlayer(startGame(newGame(), 2, () => 0));
-    expect(selectGlass(state, state.goddessGlass!)).toBe(state);
-    expect(selectGlass(state, 1).selectedGlass).toBe(1);
-    const result = resolveRound(confirmSelection(selectGlass(state, 1)), () => 1);
-    expect(result.goddessAlcohol).toBe(0);
+  it('handles coin toss and prevents selecting the goddess preselected glass', () => {
+    const goddessFirst = startGame(newGame('normal', [], () => 0), 2, () => 0);
+    expect(goddessFirst.currentTurn).toBe('goddess');
+    expect(goddessFirst.goddessGlass).not.toBeNull();
+
+    const playerTurn = giveTurnToPlayer(goddessFirst);
+    expect(playerTurn.currentTurn).toBe('player');
+    expect(selectGlass(playerTurn, playerTurn.goddessGlass!)).toBe(playerTurn);
+
+    const otherId = playerTurn.glasses.find((g) => g.id !== playerTurn.goddessGlass)!.id;
+    expect(selectGlass(playerTurn, otherId).selectedGlass).toBe(otherId);
   });
 
-  it('allows the player to change or clear their selection before confirming', () => {
-    const first = selectGlass(startGame(newGame(), 1), 0);
-    expect(selectGlass(first, 1).selectedGlass).toBe(1);
-    expect(selectGlass(first, 0).selectedGlass).toBeNull();
+  it('supports real player skills: inspect glass and multiply alcohol', () => {
+    const state = startGame(newGame('normal', [], () => 0), 1, () => 0);
+    expect(state.glasses[0].revealed).toBe(false);
+
+    const afterInspect = usePlayerSkill(state, 'DA_SkillItemV2_0001', 0, () => 0);
+    expect(afterInspect.glasses[0].revealed).toBe(true);
+    expect(afterInspect.playerHandSkills.length).toBe(1);
+
+    const baseAlc = afterInspect.glasses[0].alcohol;
+    const afterDouble = usePlayerSkill(afterInspect, 'DA_SkillItemV2_0002', 0, () => 0);
+    expect(afterDouble.glasses[0].alcohol).toBe(baseAlc * 2);
+    expect(afterDouble.glasses[0].multiplied).toBe(true);
   });
 
-  it('resolves against a different glass and increments the round only on continue', () => {
-    const result = resolveRound(readyToReveal(0), () => 0);
-    expect(result.phase).toBe('result');
-    expect(result.playerAlcohol).toBe(0);
-    expect(result.goddessAlcohol).toBe(1);
-    expect(result.round).toBe(1);
-    expect(nextRound(result, () => 0).phase).toBe('choose');
-    expect(nextRound(result, () => 0).round).toBe(2);
-    expect(nextRound(result, () => 0).currentTurn).toBe('goddess');
+  it('transitions to soul shop when goddess gets drunk and advances to next stage', () => {
+    const started = startGame(newGame('normal', [], () => 0), 1, () => 0);
+    const forced = {
+      ...started,
+      goddessAlcohol: started.goddessLimit - 1,
+      glasses: started.glasses.map((g, idx) => ({ ...g, alcohol: idx === 0 ? 1 : 5 })),
+    };
+    const resolved = resolveRound(confirmSelection(selectGlass(forced, 0)), () => 0.9);
+    expect(resolved.phase).toBe('shop');
+    expect(resolved.coins).toBeGreaterThan(0);
+    expect(resolved.shopOffers.length).toBeGreaterThan(0);
+
+    const rich = { ...resolved, coins: 999 };
+    const offer = rich.shopOffers[0];
+    const bought = buySoul(rich, offer);
+    expect(bought.ownedSouls).toContain(offer);
+
+    const nextStage = leaveShopToNextStage(bought, () => 0);
+    expect(nextStage.phase).toBe('choose');
+    expect(nextStage.roundIndex).toBe(1);
+    expect(nextStage.goddessLimit).toBe(12);
   });
 
-  it('ends the game when the player exceeds the limit', () => {
-    const state = { ...readyToReveal(2), playerAlcohol: 7 };
-    const result = resolveRound(state, () => 0);
-    expect(result.phase).toBe('gameOver');
-    expect(result.winner).toBe('goddess');
+  it('ends game and unlocks ending when player exceeds alcohol limit', () => {
+    const started = startGame(newGame('normal', [], () => 0), 1, () => 0);
+    const nearLimit = {
+      ...started,
+      playerAlcohol: started.playerLimit - 1,
+      glasses: started.glasses.map((g) => ({ ...g, alcohol: 5 })),
+    };
+    const resolved = resolveRound(confirmSelection(selectGlass(nearLimit, 0)), () => 0.9);
+    expect(resolved.phase).toBe('gameOver');
+    expect(resolved.winner).toBe('goddess');
+    expect(resolved.unlockedEndings).toContain('T_ENDING_010');
   });
 
-  it('ends the game when the goddess exceeds the limit', () => {
-    const state = { ...readyToReveal(0), goddessAlcohol: 7 };
-    const result = resolveRound(state, () => 1);
-    expect(result.phase).toBe('gameOver');
-    expect(result.winner).toBe('player');
-  });
-
-  it('reports a draw if both players exceed the limit in the same round', () => {
-    const state = { ...readyToReveal(2), playerAlcohol: 7, goddessAlcohol: 7 };
-    const result = resolveRound(state, () => 1);
-    expect(result.phase).toBe('gameOver');
-    expect(result.winner).toBe('draw');
-  });
-
-  it('safely clamps an out-of-range random value', () => {
-    const result = resolveRound(readyToReveal(0), () => 1);
-    expect(result.phase).toBe('result');
-    expect(result.goddessAlcohol).toBe(3);
-  });
-
-  it('does not allow advancing from a non-result phase', () => {
-    const state = startGame(newGame(), 1);
-    expect(nextRound(state)).toBe(state);
+  it('continues to next turn on non-lethal round resolution', () => {
+    const started = startGame(newGame('normal', [], () => 0), 1, () => 0);
+    const safeGlasses = {
+      ...started,
+      glasses: started.glasses.map((g) => ({ ...g, alcohol: 1 })),
+    };
+    const resolved = resolveRound(confirmSelection(selectGlass(safeGlasses, 0)), () => 0.9);
+    expect(resolved.phase).toBe('result');
+    const next = nextRound(resolved, () => 0);
+    expect(next.phase).toBe('choose');
+    expect(next.turnCount).toBe(2);
   });
 });
