@@ -301,7 +301,7 @@ public struct E2SkillWeight: Equatable {
     }
 }
 
-public struct E2DrinkRateBoost: Equatable {
+public struct E2DrinkRateBoost: Equatable, Codable {
     public var drink: String
     public var boost: Double
 
@@ -367,7 +367,7 @@ public struct E2SoulDef: Equatable {
 
 // MARK: - 运行时状态
 
-public struct E2Glass: Equatable {
+public struct E2Glass: Equatable, Codable {
     public var id: Int
     public var drinkAsset: String
     /// 当前结算度数（恶魔的祝福、双倍规则等修改后的动态值）
@@ -395,7 +395,7 @@ public struct E2Glass: Equatable {
 }
 
 /// spec §5: 规则修饰系统 —— 当轮叠加的数据驱动修饰器
-public struct E2RoundModifiers: Equatable {
+public struct E2RoundModifiers: Equatable, Codable {
     /// 双倍/三倍：硬币与度数倍率
     public var magnitude: Double
     /// 恶魔谕令：梵喝酒降醉意
@@ -467,7 +467,7 @@ public struct E2RoundModifiers: Equatable {
     }
 }
 
-public struct E2HandCard: Equatable {
+public struct E2HandCard: Equatable, Codable {
     public var asset: String
     /// 被动卡剩余回合数（AutoRemoveRemainTurn=2，数据已证实）
     public var remainingTurns: Int?
@@ -481,7 +481,7 @@ public struct E2HandCard: Equatable {
     }
 }
 
-public struct E2DrawBonus: Equatable {
+public struct E2DrawBonus: Equatable, Codable {
     public var asset: String
     public var count: Int
     public var chance: Double
@@ -493,7 +493,7 @@ public struct E2DrawBonus: Equatable {
     }
 }
 
-public struct E2PendingTrick: Equatable {
+public struct E2PendingTrick: Equatable, Codable {
     /// 双杯双饮：玩家需选两杯
     public var doubleDrink: Bool
     /// 双杯双饮减半概率（0-100，0 无）
@@ -534,7 +534,7 @@ public struct E2PendingTrick: Equatable {
     }
 }
 
-public enum E2Phase: String, Equatable {
+public enum E2Phase: String, Equatable, Codable {
     case playDrinkToBoard   // spec §2.1 上酒（可重掷）
     case shuffleDrinks      // spec §2.2 洗牌（演出，无决策）
     case selectTrickCard    // spec §2.3 出卡
@@ -549,19 +549,19 @@ public enum E2Phase: String, Equatable {
     case victory
 }
 
-public enum E2Winner: String, Equatable {
+public enum E2Winner: String, Equatable, Codable {
     case player, goddess, draw
 }
 
-public enum E2Difficulty: String, Equatable {
+public enum E2Difficulty: String, Equatable, Codable {
     case normal, hard
 }
 
-public enum E2RoundStarter: String, Equatable {
+public enum E2RoundStarter: String, Equatable, Codable {
     case player, bartender
 }
 
-public struct E2DrawCandidate: Equatable {
+public struct E2DrawCandidate: Equatable, Codable {
     public var skill: String
     public var weight: Double
     public var count: Int
@@ -574,7 +574,7 @@ public struct E2DrawCandidate: Equatable {
 }
 
 /// 灵魂 NextRoundEffect 激活状态（仅限下一轮）
-public struct E2NextRoundBuffs: Equatable {
+public struct E2NextRoundBuffs: Equatable, Codable {
     public var requiredAlcoholOffset: Double
     public var alcoholMaxBonus: Double
     public var freeChangeCountBonus: Int
@@ -607,7 +607,7 @@ public struct E2NextRoundBuffs: Equatable {
     }
 }
 
-public struct E2EngineState: Equatable {
+public struct E2EngineState: Equatable, Codable {
     public var phase: E2Phase
     public var difficulty: E2Difficulty
     public var levelIndex: Int

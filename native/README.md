@@ -101,3 +101,63 @@ Swift 版同样注入 `() -> Double` 闭包，单元测试用 `{ 0 }` / `{ 0.9 }
 `Number.EPSILON`，保证 `clampRoll` 边界语义一致。
 
 当前尚未在真机上运行验证过 —— 所有验证路径为 CI 构建 + 模拟器测试。
+
+## 引擎 v2 原生界面（2026-12 新增）
+
+`PukeyGoddessApp` 的 @main 入口已切换到 **v2 界面**（`E2RootView` + `E2GameViewModel`），
+由 `GameCore2`（Engine2 纯函数引擎，移植自 `src/engine2/`）驱动，严格按 `docs/engine-v2-spec.md`
+的阶段语义呈现。v1 文件（`RootView`/`GameViewModel`/`GameEngine`）全部保留未删，仅不再作为入口。
+
+### v2 UI 与引擎阶段的映射
+
+- `playDrinkToBoard`：6 杯牌桌（全部背面朝上——杯内容只有 查验/喝掉/碎杯 后揭晓），
+  重掷按钮（费用 = `Engine2.rerollCost` × magnitude，免费更换次数优先），「接受牌桌」。
+- `shuffleDrinks`：引擎内瞬时态（`acceptBoard` 直接落到 `selectTrickCard`），UI 无独立画面，
+  仅保留防御性兜底文案。
+- `selectTrickCard`：横滑手牌列表。每卡显示名称/当前 rank（`Engine2.skillRank` 按实时醉意判定）/
+  rank 效果描述；不可用卡置灰并显示 `trickUseError` 的中文原因；被动卡（恶魔之肝/烂醉）标注
+  剩余回合数；障眼洗牌背面朝上；禁止/限制/sealed 全部来自引擎判定；诡计税生效时显示每卡硬币
+  消耗。出牌后引擎不保证自动流转（`forceMoveToSelectGlass` 仅部分卡），因此查验/恶魔的祝福/
+  天堂地狱/碎杯破局这类带目标效果的卡在 UI 层先进入「点一杯作为目标」的待决状态，
+  点杯后以 `targetGlassId` 调 `playTrick`。「不出卡」调 `passTrick`。
+- `selectGlassPlayer`：点选酒杯。双杯双饮需 2 杯——引擎在凑满数量时立即锁定且不可撤销，
+  故双杯在 VM 层本地暂存（可点第二次取消、可重选），「确认 2 杯」才提交。碎杯破局生效时
+  显示「跳过选杯」（`confirmSkipSelect`）。梵先手锁定的杯不可点（与原作一致）。
+- `selectedGlassBoth`/`cheer`：引擎一次性结算（选杯锁定 → Cheer → 爆杯分支），UI 永不
+  观察到这两个阶段的停留。Cheer 的结算数字与日志在随后的 `drawCard`/`continueOrLeave`
+  画面以「🍻 Cheer」揭晓面板 + 最新日志呈现，醉意条用动画过渡。
+- `drawCard`：抽卡结果 + 当前手牌一览，「继续」调 `advanceAfterDraw`。
+- `ruleProposal`：女神规则提案卡片（名称 + 数据内中文描述 + changeCost），接受/拒绝。
+- `soulBar`：3 个候选灵魂卡片（名称/效果摘要/价格），不够钱置灰；「离开酒吧」推进关卡。
+- `continueOrLeave`：胜利后「继续连战」/「收兵离开（前往灵魂酒吧）」。
+- `gameOver`/`victory`：解锁结局标题（沿用 v1 结局表）、本局统计、再来一局/清除存档。
+- 顶部常驻 HUD：玩家醉意条（含灵魂加成的 `Engine2.playerLimit`）、梵醉意条、硬币、
+  关卡/轮次（L5 显示「无尽 第 N 层」）、激活规则修饰中文名胶囊条。
+
+### 设备适配
+
+- iPhone 竖屏：6 杯 2行×3列；iPhone 横屏（vertical compact）：1行×6列紧凑排。
+- iPad / regular width：左栏牌桌一行+操作面板，右栏手牌与日志，最大内容宽度 ~900pt 居中。
+- `Info.plist`：iPhone 支持竖屏+双向横屏，iPad 四方向；`TARGETED_DEVICE_FAMILY` 改为 `1,2`。
+- 触控目标 ≥44pt；字号全部用相对字体（`.body/.headline/.caption` 等），支持 Dynamic Type。
+
+### 部署目标提升到 iOS 17
+
+醉意条/硬币数字使用 `.contentTransition(.numericText())`（iOS 17 API），
+因此 deployment target 从 16.0 **提升到 17.0**（iPhone XS/XR 及以后全部支持）。
+若需要降回 16，删掉这两处 `contentTransition` 即可。
+
+### v2 存档
+
+`E2SaveStore`（`pukey.native.gamestate.v2` / `pukey.native.unlockedEndings.v2`）：
+`E2EngineState` 整棵树补了 `Codable`（合成实现，存进 `Engine2Types.swift` 的类型声明），
+每次引擎状态变更后自动保存，启动时恢复，结局解锁记录跨局持久化并与存档内记录合并。
+
+### 已知取舍
+
+- `E2GameViewModel` 位于 app target，unit-test bundle 不引用它（避免把 @main/SwiftUI
+  并入测试 target）。UI smoke 测试以引擎侧等价物实现（`E2UISmokeTests`）：
+  存档 round-trip 无损断言 + 400 步自动对局复刻 VM 驱动链，验证主流转链全覆盖、无死锁。
+- 出牌目标选择是 UI 层编排（引擎 `playTrick` 的 `targetGlassId` 本就是可选参数，
+  缺省时引擎自选第一杯）。对原作而言玩家本应总能指定目标，因此对所有主动卡开放点杯，
+  不影响无目标卡的效果语义。
