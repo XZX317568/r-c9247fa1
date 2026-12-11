@@ -40,7 +40,7 @@ struct E2RootView: View {
                         .frame(maxWidth: contentMaxWidth)
                         .padding(.top, 10)
                     Spacer(minLength: 8)
-                    HStack(alignment: .stretch, spacing: 22) {
+                    HStack(alignment: .top, spacing: 22) {
                         tableSection
                             .frame(maxWidth: .infinity)
                         sidePanel
