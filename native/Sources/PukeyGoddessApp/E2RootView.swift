@@ -168,38 +168,54 @@ struct E2RootView: View {
     private func glassesGrid(columns: Int, large: Bool = false) -> some View {
         let spacing: CGFloat = large ? 14 : 10
         let cols = Array(repeating: GridItem(.flexible(), spacing: spacing), count: columns)
-        let targeting = vm.pendingTrickIndex != nil
-        let selecting = vm.isPlayerPickTurn
         return LazyVGrid(columns: cols, spacing: spacing) {
             ForEach(vm.state.glasses, id: \.id) { glass in
-                let tappable = (selecting && !glass.consumed && !vm.state.bartenderGlassIds.contains(glass.id))
-                    || (targeting && !glass.consumed)
-                Button {
-                    if targeting {
-                        vm.tapGlassForTrickTarget(glass.id)
-                    } else if selecting {
-                        vm.tapGlassForSelection(glass.id)
-                    }
-                } label: {
-                    E2GlassCard(
-                        glass: glass,
-                        drink: vm.drink(glass.drinkAsset),
-                        faceUp: glass.revealed || glass.consumed,
-                        isPlayerPicked: vm.state.playerGlassIds.contains(glass.id),
-                        isBartenderPicked: vm.state.bartenderGlassIds.contains(glass.id),
-                        isStaged: vm.stagedGlassIds.contains(glass.id),
-                        isTargetable: targeting && !glass.consumed,
-                        magnified: glass.alcohol != glass.baseAlcohol,
-                        large: large
-                    )
-                }
-                .buttonStyle(.plain)
-                .disabled(!tappable)
-                .accessibilityLabel("\(glass.id + 1) 号杯")
-                .accessibilityIdentifier("glass\(glass.id)")
+                glassButton(glass, large: large)
             }
         }
         .animation(.spring(duration: 0.3), value: vm.state.glasses)
+    }
+
+    /// iPad 牌桌盘里的 3 杯横排：HStack 等比分配宽度，确保铺满盘宽
+    private func glassesRow(large: Bool) -> some View {
+        HStack(spacing: 14) {
+            ForEach(vm.state.glasses, id: \.id) { glass in
+                glassButton(glass, large: large)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .animation(.spring(duration: 0.3), value: vm.state.glasses)
+    }
+
+    /// 单杯按钮（compact 网格与 iPad 横排共用）
+    private func glassButton(_ glass: E2Glass, large: Bool) -> some View {
+        let targeting = vm.pendingTrickIndex != nil
+        let selecting = vm.isPlayerPickTurn
+        let tappable = (selecting && !glass.consumed && !vm.state.bartenderGlassIds.contains(glass.id))
+            || (targeting && !glass.consumed)
+        return Button {
+            if targeting {
+                vm.tapGlassForTrickTarget(glass.id)
+            } else if selecting {
+                vm.tapGlassForSelection(glass.id)
+            }
+        } label: {
+            E2GlassCard(
+                glass: glass,
+                drink: vm.drink(glass.drinkAsset),
+                faceUp: glass.revealed || glass.consumed,
+                isPlayerPicked: vm.state.playerGlassIds.contains(glass.id),
+                isBartenderPicked: vm.state.bartenderGlassIds.contains(glass.id),
+                isStaged: vm.stagedGlassIds.contains(glass.id),
+                isTargetable: targeting && !glass.consumed,
+                magnified: glass.alcohol != glass.baseAlcohol,
+                large: large
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(!tappable)
+        .accessibilityLabel("\(glass.id + 1) 号杯")
+        .accessibilityIdentifier("glass\(glass.id)")
     }
 
     // MARK: - 阶段操作面板
@@ -810,8 +826,7 @@ struct E2RootView: View {
             diceBanner
                 .padding(.top, 14)
             Spacer(minLength: 8)
-            glassesGrid(columns: 3, large: true)
-                .padding(.horizontal, 30)
+            glassesRow(large: true)
             Spacer(minLength: 8)
         }
         .padding(.horizontal, 12)
