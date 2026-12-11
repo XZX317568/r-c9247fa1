@@ -61,7 +61,7 @@ struct E2RootView: View {
                         diceBanner
                         glassesGrid(columns: 3)
                         actionPanel
-                        handPanel
+                        handPanel()
                         logPanel
                     }
                     .frame(maxWidth: vSize == .compact ? .infinity : meterMaxWidth)
