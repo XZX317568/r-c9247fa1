@@ -186,6 +186,17 @@ struct E2HandCardView: View {
 
     private var isPassive: Bool { skill?.passive == true }
 
+    /// 拆出的标题计算（Swift 类型检查器对嵌套三目+插值大表达式会超时）
+    private var cardTitle: String {
+        if card.faceDown { return "背面朝上" }
+        return skill?.name ?? card.asset
+    }
+
+    private var cardIcon: String {
+        if card.faceDown { return "🂠" }
+        return isPassive ? "🫀" : "🃏"
+    }
+
     private var rankDescription: String {
         guard let skill, skill.ranks.indices.contains(rank) else { return skill?.ranks.first?.description ?? "" }
         return skill.ranks[rank].description
@@ -194,10 +205,10 @@ struct E2HandCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack {
-                Text(card.faceDown ? "🂠" : isPassive ? "🫀" : "🃏")
+                Text(cardIcon)
                     .font(.title3)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(card.faceDown ? "背面朝上" : (skill?.name ?? card.asset))
+                    Text(cardTitle)
                         .font(.subheadline.bold())
                         .lineLimit(1)
                     if isPassive, let remaining = card.remainingTurns {

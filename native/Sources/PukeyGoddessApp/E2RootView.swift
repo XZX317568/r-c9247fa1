@@ -648,12 +648,18 @@ struct E2RootView: View {
         return parts.isEmpty ? "效果未知（原作词条未还原项）" : parts.joined(separator: "\n")
     }
 
+    /// 拆出的结算标题（嵌套三目会让类型检查器超时）
+    private func endTitle(victory: Bool) -> String {
+        if victory { return "通关胜利！" }
+        return vm.state.winner == .draw ? "双双醉倒 · 平手" : "你醉倒了"
+    }
+
     // spec §8 结算（失败再战 vs 重开：spec §2.9）
     private func endPanel(victory: Bool) -> some View {
         VStack(spacing: 12) {
             Text(victory ? "🏆" : "🤢")
                 .font(.system(size: 60))
-            Text(victory ? "通关胜利！" : (vm.state.winner == .draw ? "双双醉倒 · 平手" : "你醉倒了"))
+            Text(endTitle(victory: victory))
                 .font(.title2.bold())
                 .foregroundStyle(victory ? .yellow : .red)
 
