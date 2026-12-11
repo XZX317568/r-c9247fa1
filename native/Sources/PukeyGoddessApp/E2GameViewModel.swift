@@ -25,6 +25,11 @@ final class E2GameViewModel: ObservableObject {
     private let saveStore = E2SaveStore()
 
     init() {
+        // UI 截图测试通过该环境变量要求冷启动（忽略并清除旧存档），
+        // 保证 CI 截图管线每次从同一初始局面出发。
+        if ProcessInfo.processInfo.environment["PG_WIPE_SAVE"] == "1" {
+            saveStore.clear()
+        }
         let data = E2GameData.shared
         self.data = data
         if let saved = saveStore.load() {

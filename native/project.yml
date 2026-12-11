@@ -41,6 +41,18 @@ targets:
       base:
         SWIFT_VERSION: "5.9"
 
+  ScreenshotTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Tests/ScreenshotTests
+    dependencies:
+      - target: PukeyGoddessNative
+    settings:
+      base:
+        SWIFT_VERSION: "5.9"
+        TEST_TARGET_NAME: PukeyGoddessNative
+
 schemes:
   PukeyGoddessNative:
     build:
@@ -48,6 +60,9 @@ schemes:
         PukeyGoddessNative: all
         GameCoreTests:
           - test
+        ScreenshotTests:
+          - test
     test:
       targets:
-        - GameCoreTests
+        - name: GameCoreTests
+        - name: ScreenshotTests

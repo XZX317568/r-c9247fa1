@@ -102,6 +102,60 @@ Swift 版同样注入 `() -> Double` 闭包，单元测试用 `{ 0 }` / `{ 0.9 }
 
 当前尚未在真机上运行验证过 —— 所有验证路径为 CI 构建 + 模拟器测试。
 
+## 截图验证管线（CI）
+
+`build-native-ios.yml` 里除主构建外还有一个 **`screenshots` job**（macos-15，
+`continue-on-error: true`，失败不阻塞主构建）：
+
+1. 用 `xcrun simctl list` 探测 iPhone 16 / iPad Pro 11-inch (M4) 模拟器，不存在则用
+   最新可用 iOS runtime 现场创建；预热 boot 一次再关机。
+2. `xcodebuild test -only-testing:ScreenshotTests -resultBundlePath …xcresult`
+   跑 XCUITest：真实启动 v2 app（带 `PG_WIPE_SAVE=1` 环境变量冷启动、忽略旧存档），
+   按引擎阶段推进一个回合 —— 开局牌桌 → 接受牌桌 → 不出卡 → 选杯揭晓 → 继续，
+   每个阶段 `XCUIScreen.main.screenshot()` 截全屏。
+3. 截图以 `XCTAttachment(lifetime: .keepAlways)` 存进 xcresult（**这是唯一传输通道**，
+   不往 app 容器或磁盘写文件），再用 `Scripts/extract-xcresult-screenshots.py`
+   （`xcresulttool --legacy`，无第三方依赖）导出 PNG。
+
+### 在哪看截图
+
+Actions 运行页的 Artifacts 区：
+
+- `screenshots-iphone` / `screenshots-ipad` —— PNG：`01-board`（开局牌桌）、
+  `02-trick-phase`（出卡阶段）、`03-reveal`（Cheer 揭晓+抽卡）、
+  `04-next-phase`（下一回合/规则提案）、`05-final`（收尾）。
+- `screenshots-*-logs` —— xcodebuild 与提取脚本的完整日志，排障用。
+
+### UI 标识约定
+
+截图测试按 accessibilityIdentifier 找按钮（`E2RootView`/`E2Components` 里已加）：
+
+- `btnAcceptBoard` 接受牌桌、`btnReroll` 重掷、`btnPassTrick` 不出卡、
+  `btnSkipSelect` 跳过选杯、`btnConfirmGlasses` 确认 2 杯、`btnNext` 继续 ▶、
+  `btnAcceptRules`/`btnRejectRules` 规则提案、`btnContinueBattle`/`btnLeave` 连战/收兵、
+  `btnLeaveSoulBar` 离开酒吧、`btnRestart`/`btnWipeSave` 结算画面
+- `glass0`..`glass5` 六个酒杯
+
+改动 UI 时**不要复用/删除这些 id**，否则截图管线会退化（宽松序列下不会全挂，
+但会丢截图）。`E2PrimaryButton` 新增可选参数 `accessibilityId:`，默认 nil 不影响
+现有调用。
+
+### 本机 macOS 复现
+
+```sh
+cd native && xcodegen generate
+xcodebuild test -project PukeyGoddessNative.xcodeproj -scheme PukeyGoddessNative \
+  -destination 'platform=iOS Simulator,name=iPhone 16' \
+  -only-testing:ScreenshotTests \
+  -resultBundlePath /tmp/shots.xcresult CODE_SIGNING_ALLOWED=NO
+python3 Scripts/extract-xcresult-screenshots.py /tmp/shots.xcresult /tmp/shots-png
+```
+
+已知坑（macos runner 通用）：首次启动模拟器可能遇到 "Unable to boot" / 权限弹窗，
+预热 boot 步骤就是为缓解这个；若仍失败，job 标 continue-on-error，日志 artifact
+里有 xcodebuild 全量输出可查。xcresulttool 在 Xcode 16 起弃用旧参数需要 `--legacy`，
+若未来 Xcode 大改 schema 导致提取为空，退化表现为 PNG artifact 缺失而 job 仍绿。
+
 ## 引擎 v2 原生界面（2026-12 新增）
 
 `PukeyGoddessApp` 的 @main 入口已切换到 **v2 界面**（`E2RootView` + `E2GameViewModel`），

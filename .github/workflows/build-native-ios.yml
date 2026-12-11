@@ -70,3 +70,139 @@ jobs:
           path: ${{ runner.temp }}/PukeyGoddessNative-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
+
+  # ------------------------------------------------------------------
+  # 截图验证管线（XCUITest）
+  # 在 iPhone / iPad 模拟器上真实启动 v2 app，按引擎阶段推进一个回合，
+  # XCTAttachment 截图存进 xcresult，再用 xcresulttool 导出 PNG 上传 artifact。
+  # 整段 job 是 best-effort：失败不阻塞主构建，但会上传诊断日志。
+  # ------------------------------------------------------------------
+  screenshots:
+    runs-on: macos-15
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: native
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # device_type 用于目标设备不存在时动态创建；
+          # runtime 自动挑选 simctl 里可用的最新 iOS runtime。
+          - device_slug: iphone
+            device_name: "iPhone 16"
+            device_type: "com.apple.CoreSimulator.SimDeviceType.iPhone-16"
+          - device_slug: ipad
+            device_name: "iPad Pro 11-inch (M4)"
+            device_type: "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M4"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sync gameRules.json from web prototype
+        run: cp ../src/generated/gameRules.json Resources/gameRules.json
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Detect or create simulator device
+        env:
+          DEVICE_NAME: ${{ matrix.device_name }}
+          DEVICE_TYPE: ${{ matrix.device_type }}
+        run: |
+          set -e
+          echo "--- available devices ---"
+          xcrun simctl list devices available | grep -i ios || true
+          echo "--- runtimes ---"
+          xcrun simctl list runtimes | grep -i ios || true
+
+          # 目标设备已存在则直接用；否则取最新可用 iOS runtime 现场创建一个
+          if xcrun simctl list devices available -j | python3 -c "
+            import json,sys
+            d=json.load(sys.stdin)['devices']
+            hit=any(dev['name']=='$DEVICE_NAME' for devs in d.values() for dev in devs if dev.get('isAvailable'))
+            sys.exit(0 if hit else 1)
+          "; then
+            echo "device '$DEVICE_NAME' already exists"
+          else
+            RUNTIME=$(xcrun simctl list runtimes -j | python3 -c "
+            import json,sys
+            rt=[r for r in json.load(sys.stdin)['runtimes'] if r.get('isAvailable') and r['platform']=='iOS']
+            rt.sort(key=lambda r: r['version'], reverse=True)
+            print(rt[0]['identifier'] if rt else '')
+            ")
+            if [ -z "$RUNTIME" ]; then
+              echo "no iOS runtime available" >&2
+              exit 1
+            fi
+            echo "creating device '$DEVICE_NAME' on runtime $RUNTIME"
+            xcrun simctl create "$DEVICE_NAME" "$DEVICE_TYPE" "$RUNTIME"
+          fi
+
+      - name: Pre-boot simulator
+        env:
+          DEVICE_NAME: ${{ matrix.device_name }}
+        run: |
+          # 预热：先启动再关机，首次开机缓存建好以后 xcodebuild test 更快更稳
+          xcrun simctl boot "$DEVICE_NAME" || true
+          sleep 5
+          xcrun simctl shutdown "$DEVICE_NAME" || true
+
+      - name: Run screenshot UI tests
+        env:
+          DEVICE_NAME: ${{ matrix.device_name }}
+          DEVICE_SLUG: ${{ matrix.device_slug }}
+        run: |
+          set -o pipefail
+          RESULT_BUNDLE="$RUNNER_TEMP/Screenshots-${DEVICE_SLUG}.xcresult"
+          rm -rf "$RESULT_BUNDLE"
+          xcodebuild test \
+            -project PukeyGoddessNative.xcodeproj \
+            -scheme PukeyGoddessNative \
+            -destination "platform=iOS Simulator,name=${DEVICE_NAME}" \
+            -only-testing:ScreenshotTests \
+            -derivedDataPath "$RUNNER_TEMP/ShotDerivedData-${DEVICE_SLUG}" \
+            -resultBundlePath "$RESULT_BUNDLE" \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee "$RUNNER_TEMP/shot-test-${DEVICE_SLUG}.log" || true
+          echo "--- test exit captured; xcresult contents ---"
+          ls -la "$RESULT_BUNDLE" 2>/dev/null || echo "no xcresult bundle produced"
+
+      - name: Extract screenshot PNGs from xcresult
+        env:
+          DEVICE_SLUG: ${{ matrix.device_slug }}
+        run: |
+          RESULT_BUNDLE="$RUNNER_TEMP/Screenshots-${DEVICE_SLUG}.xcresult"
+          OUT_DIR="$RUNNER_TEMP/screenshots-${DEVICE_SLUG}"
+          mkdir -p "$OUT_DIR"
+          if [ -d "$RESULT_BUNDLE" ]; then
+            python3 Scripts/extract-xcresult-screenshots.py "$RESULT_BUNDLE" "$OUT_DIR" \
+              2>&1 | tee "$RUNNER_TEMP/extract-${DEVICE_SLUG}.log" || true
+          else
+            echo "no xcresult to extract" | tee "$RUNNER_TEMP/extract-${DEVICE_SLUG}.log"
+          fi
+          ls -la "$OUT_DIR" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ matrix.device_slug }}
+          path: ${{ runner.temp }}/screenshots-${{ matrix.device_slug }}
+          if-no-files-found: warn
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ matrix.device_slug }}-logs
+          path: |
+            ${{ runner.temp }}/shot-test-${{ matrix.device_slug }}.log
+            ${{ runner.temp }}/extract-${{ matrix.device_slug }}.log
+          if-no-files-found: ignore
+          retention-days: 7

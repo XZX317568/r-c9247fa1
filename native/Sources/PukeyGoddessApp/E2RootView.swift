@@ -141,6 +141,7 @@ struct E2RootView: View {
                 .buttonStyle(.plain)
                 .disabled(!tappable)
                 .accessibilityLabel("\(glass.id + 1) 号杯")
+                .accessibilityIdentifier("glass\(glass.id)")
             }
         }
         .animation(.spring(duration: 0.3), value: vm.state.glasses)
@@ -203,8 +204,10 @@ struct E2RootView: View {
                 }
                 .buttonStyle(.bordered)
                 .disabled(vm.state.coins < vm.rerollCost)
+                .accessibilityIdentifier("btnReroll")
 
-                E2PrimaryButton(title: "接受牌桌", systemImage: "checkmark.circle.fill") {
+                E2PrimaryButton(title: "接受牌桌", systemImage: "checkmark.circle.fill",
+                                accessibilityId: "btnAcceptBoard") {
                     vm.acceptBoard()
                 }
             }
@@ -261,6 +264,7 @@ struct E2RootView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(.orange)
+                    .accessibilityIdentifier("btnPassTrick")
                 }
             }
         }
@@ -275,7 +279,8 @@ struct E2RootView: View {
                 Text("碎杯破局生效：本回合跳过选杯")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                E2PrimaryButton(title: "跳过选杯", systemImage: "forward.fill", tint: .teal) {
+                E2PrimaryButton(title: "跳过选杯", systemImage: "forward.fill", tint: .teal,
+                                accessibilityId: "btnSkipSelect") {
                     vm.confirmSkipSelect()
                 }
             } else {
@@ -301,6 +306,7 @@ struct E2RootView: View {
                         .buttonStyle(.borderedProminent)
                         .tint(.orange)
                         .disabled(vm.stagedGlassIds.count < 2)
+                        .accessibilityIdentifier("btnConfirmGlasses")
                     }
                 }
             }
@@ -334,7 +340,7 @@ struct E2RootView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            E2PrimaryButton(title: "继续 ▶") {
+            E2PrimaryButton(title: "继续 ▶", accessibilityId: "btnNext") {
                 vm.advanceAfterDraw()
             }
         }
@@ -386,8 +392,10 @@ struct E2RootView: View {
                         .frame(minHeight: 44)
                 }
                 .buttonStyle(.bordered)
+                .accessibilityIdentifier("btnRejectRules")
 
-                E2PrimaryButton(title: "接受规则", systemImage: "checkmark.seal.fill", tint: .purple) {
+                E2PrimaryButton(title: "接受规则", systemImage: "checkmark.seal.fill", tint: .purple,
+                                accessibilityId: "btnAcceptRules") {
                     vm.acceptRuleProposal()
                 }
             }
@@ -416,6 +424,7 @@ struct E2RootView: View {
                     .frame(minHeight: 44)
                 }
                 .buttonStyle(.bordered)
+                .accessibilityIdentifier("btnLeave")
 
                 Button {
                     vm.chooseContinue()
@@ -432,6 +441,7 @@ struct E2RootView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.orange)
+                .accessibilityIdentifier("btnContinueBattle")
             }
         }
     }
@@ -457,7 +467,8 @@ struct E2RootView: View {
                 }
             }
 
-            E2PrimaryButton(title: "离开酒吧 ▶", systemImage: "door.right.hand.open", tint: .orange) {
+            E2PrimaryButton(title: "离开酒吧 ▶", systemImage: "door.right.hand.open", tint: .orange,
+                            accessibilityId: "btnLeaveSoulBar") {
                 vm.leaveSoulBar()
             }
         }
@@ -567,9 +578,11 @@ struct E2RootView: View {
                     .buttonStyle(.borderedProminent)
                     .tint(.orange)
                     .frame(minHeight: 44)
+                    .accessibilityIdentifier("btnRestart")
                 Button("清除存档") { vm.wipeSave() }
                     .buttonStyle(.bordered)
                     .frame(minHeight: 44)
+                    .accessibilityIdentifier("btnWipeSave")
             }
         }
     }

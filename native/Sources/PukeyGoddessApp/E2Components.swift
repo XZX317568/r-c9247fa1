@@ -314,12 +314,16 @@ struct E2PrimaryButton: View {
     let title: String
     var systemImage: String? = nil
     var tint: Color = .orange
+    /// XCUITest 截图管线用：稳定的无障碍标识，默认 nil 不改变任何现有行为
+    var accessibilityId: String? = nil
     let action: () -> Void
 
-    init(title: String, systemImage: String? = nil, tint: Color = .orange, action: @escaping () -> Void) {
+    init(title: String, systemImage: String? = nil, tint: Color = .orange,
+         accessibilityId: String? = nil, action: @escaping () -> Void) {
         self.title = title
         self.systemImage = systemImage
         self.tint = tint
+        self.accessibilityId = accessibilityId
         self.action = action
     }
 
@@ -339,5 +343,6 @@ struct E2PrimaryButton: View {
         }
         .buttonStyle(.borderedProminent)
         .tint(tint)
+        .accessibilityIdentifier(accessibilityId ?? "")
     }
 }
