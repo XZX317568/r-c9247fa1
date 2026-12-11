@@ -190,3 +190,5 @@ footer button { min-height: 44px; padding: 8px 0 8px 12px; border: 0; background
 @media (prefers-reduced-motion: reduce) { .screen.drunk { animation: none !important; } }
 .fam-portrait-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; z-index: 1; }
 .portrait-tag { z-index: 2; text-shadow: 0 1px 4px rgb(0 0 0 / 85%); }
+.speech-bubble { margin-top: 6px; padding: 6px 8px; border: 1px solid rgb(209 133 156 / 35%); border-radius: 8px; background: rgb(36 22 30 / 92%); color: #f4d8e2; font-size: 11px; line-height: 1.45; }
+.portrait.goddess .portrait-art { cursor: pointer; }

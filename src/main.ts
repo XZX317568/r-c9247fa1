@@ -14,6 +14,7 @@ import {
   type GameState,
 } from './game';
 import { allLevels, endingThumbnails, playerSkillByAsset, soulByAsset } from './gameData';
+import mediaManifest from './generated/mediaManifest.json';
 import { audio } from './audio';
 import './style.css';
 
@@ -43,6 +44,37 @@ function loadGame(): GameState {
 
 let state = loadGame();
 let drawer: 'none' | 'help' | 'endings' = 'none';
+let activeSpeech = '';
+let animFrameIndex = 0;
+
+type AnimKey = keyof typeof mediaManifest.animations;
+function currentAnimKey(): AnimKey {
+  if (state.phase === 'shop' || state.phase === 'victory' || state.goddessAlcohol / Math.max(1, state.goddessLimit) >= 0.75) {
+    return 'puke';
+  }
+  if (state.phase === 'gameOver' && state.winner === 'goddess') return 'win';
+  if (state.lastFamSkill) return 'trick';
+  return 'cheers';
+}
+
+function triggerVoiceLine(mode: 'battle' | 'bar') {
+  const pool = mode === 'bar'
+    ? mediaManifest.barVoices.filter((v) => v.text)
+    : mediaManifest.battleVoices.filter((v) => v.text);
+  if (pool.length === 0) return;
+  const picked = pool[Math.floor(Math.random() * pool.length)];
+  activeSpeech = picked.text;
+  audio.playVoice(picked.id);
+}
+
+window.setInterval(() => {
+  const img = app.querySelector<HTMLImageElement>('.fam-portrait-img');
+  if (!img) return;
+  const frames = mediaManifest.animations[currentAnimKey()];
+  if (!frames || frames.length === 0) return;
+  animFrameIndex = (animFrameIndex + 1) % frames.length;
+  img.src = frames[animFrameIndex];
+}, 150);
 
 const backdrop = document.createElement('canvas');
 backdrop.className = 'bar-canvas';
@@ -252,7 +284,8 @@ function render(focusSelector?: string) {
   audio.playBgm(state.activeBgm);
   const level = allLevels[state.levelIndex] ?? allLevels[0];
   const isDrunk = state.playerAlcohol / Math.max(1, state.playerLimit) >= 0.6;
-  const famImg = goddessPortraitAsset();
+  const frames = mediaManifest.animations[currentAnimKey()];
+  const famSrc = frames && frames.length > 0 ? frames[animFrameIndex % frames.length] : `./media/fam/${goddessPortraitAsset()}.png`;
 
   app.querySelector('.screen')?.remove();
   const screen = document.createElement('main');
@@ -273,7 +306,8 @@ function render(focusSelector?: string) {
     </section>
     <section class="duel" aria-label="双方醉意状态">
       <article class="portrait goddess">
-        <div class="portrait-art"><div class="halo"></div><img class="fam-portrait-img" src="./media/fam/${famImg}.png" alt="女神立绘" onerror="this.hidden=true" /><div class="silhouette" aria-hidden="true">♀</div><span class="portrait-tag">THE GODDESS</span></div>
+        <div class="portrait-art" data-action="talk" title="点击与女神互动"><div class="halo"></div><img class="fam-portrait-img" src="${famSrc}" alt="女神立绘" onerror="this.hidden=true" /><div class="silhouette" aria-hidden="true">♀</div><span class="portrait-tag">THE GODDESS</span></div>
+        ${activeSpeech ? `<div class="speech-bubble">「${escapeHTML(activeSpeech)}」</div>` : ''}
         <div class="player-name">女神 <span>${state.difficulty === 'hard' ? '困难' : '对手'}</span></div>
         ${meter('醉意', state.goddessAlcohol, state.goddessLimit, 'rose')}
       </article>
@@ -328,21 +362,28 @@ app.addEventListener('click', (event) => {
     switch (target.dataset.action) {
       case 'start':
         state = startGame(state, Math.random() < 0.5 ? 1 : 2);
+        triggerVoiceLine('battle');
         break;
       case 'auto':
         state = giveTurnToPlayer(state);
+        triggerVoiceLine('battle');
         break;
       case 'confirm':
         state = confirmSelection(state);
         break;
       case 'resolve':
         state = resolveRound(state);
+        triggerVoiceLine(state.phase === 'shop' ? 'bar' : 'battle');
         break;
       case 'next':
         state = nextRound(state);
         break;
       case 'leave-shop':
         state = leaveShopToNextStage(state);
+        triggerVoiceLine('battle');
+        break;
+      case 'talk':
+        triggerVoiceLine(state.phase === 'shop' ? 'bar' : 'battle');
         break;
       case 'restart':
         state = newGame(state.difficulty, state.unlockedEndings);
