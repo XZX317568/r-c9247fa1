@@ -96,10 +96,10 @@ struct E2GlassCard: View {
     }
 
     var body: some View {
-        VStack(spacing: 3) {
+        VStack(spacing: large ? 8 : 3) {
             ZStack {
                 Text(glass.revealed || faceUp ? "🍷" : "🥃")
-                    .font(.system(size: large ? 58 : 34))
+                    .font(.system(size: large ? 72 : 34))
                 if faceUp, let drink {
                     // 酒液色晕：度数越高越红
                     Circle()
@@ -154,8 +154,8 @@ struct E2GlassCard: View {
             .frame(height: 14)
         }
         .frame(maxWidth: .infinity)
-        .frame(minHeight: large ? 150 : 96)
-        .padding(.vertical, large ? 12 : 8)
+        .frame(minHeight: large ? 210 : 96)
+        .padding(.vertical, large ? 16 : 8)
         .padding(.horizontal, 2)
         .background(
             RoundedRectangle(cornerRadius: 12)

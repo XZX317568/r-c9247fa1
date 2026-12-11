@@ -853,8 +853,9 @@ struct E2RootView: View {
     private var sidePanel: some View {
         VStack(alignment: .leading, spacing: 14) {
             actionPanel
+            Spacer(minLength: 4)
             handPanel(vertical: true)
-            Spacer(minLength: 0)
+            Spacer(minLength: 4)
             logPanel
         }
         .frame(maxHeight: .infinity, alignment: .top)
