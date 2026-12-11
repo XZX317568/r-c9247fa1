@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import {
   buySoul,
   confirmSelection,
@@ -15,7 +14,9 @@ import {
 } from './game';
 import { allLevels, endingThumbnails, playerSkillByAsset, soulByAsset } from './gameData';
 import mediaManifest from './generated/mediaManifest.json';
+import storyData from './generated/storyData.json';
 import { audio } from './audio';
+import { HellBarScene } from './scene3d';
 import './style.css';
 
 const SAVE_KEY = 'pukey-goddess-save-v2';
@@ -44,8 +45,20 @@ function loadGame(): GameState {
 
 let state = loadGame();
 let drawer: 'none' | 'help' | 'endings' = 'none';
+let shopTab: 'souls' | 'search' = 'souls';
+let searchedPoints = new Set<string>();
+let storyQueue: string[] = [];
+let storyTitle = '';
 let activeSpeech = '';
 let animFrameIndex = 0;
+
+function openStory(title: string, lines: string[], voiceMode: 'battle' | 'bar' = 'bar') {
+  const valid = lines.filter((l) => l && l.trim().length > 0);
+  if (valid.length === 0) return;
+  storyTitle = title;
+  storyQueue = [...valid];
+  triggerVoiceLine(voiceMode);
+}
 
 type AnimKey = keyof typeof mediaManifest.animations;
 function currentAnimKey(): AnimKey {
@@ -76,50 +89,7 @@ window.setInterval(() => {
   img.src = frames[animFrameIndex];
 }, 150);
 
-const backdrop = document.createElement('canvas');
-backdrop.className = 'bar-canvas';
-backdrop.setAttribute('aria-hidden', 'true');
-app.append(backdrop);
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color('#100d12');
-const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-camera.position.set(0, 2.5, 8);
-scene.add(new THREE.HemisphereLight(0xffd6ad, 0x17101d, 2.3));
-const light = new THREE.PointLight(0xff9d54, 28, 20);
-light.position.set(1, 4, 2);
-scene.add(light);
-const counter = new THREE.Mesh(
-  new THREE.BoxGeometry(14, 0.35, 4),
-  new THREE.MeshStandardMaterial({ color: '#40251f', roughness: 0.65 }),
-);
-counter.position.set(0, -0.3, 0);
-scene.add(counter);
-
-let renderer: THREE.WebGLRenderer | null = null;
-try {
-  renderer = new THREE.WebGLRenderer({ canvas: backdrop, alpha: false, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-} catch {
-  backdrop.hidden = true;
-}
-
-function resizeScene() {
-  if (!renderer) return;
-  const width = Math.max(app.clientWidth, 1);
-  const height = Math.max(app.clientHeight, 1);
-  renderer.setSize(width, height, false);
-  camera.aspect = width / height;
-  camera.updateProjectionMatrix();
-  renderer.render(scene, camera);
-}
-
-if (typeof ResizeObserver !== 'undefined') {
-  new ResizeObserver(resizeScene).observe(app);
-} else {
-  window.addEventListener('resize', resizeScene, { passive: true });
-}
-resizeScene();
+const barScene = new HellBarScene(app);
 
 function escapeHTML(text: string): string {
   return text.replace(/[&<>"']/g, (ch) => ({
@@ -204,15 +174,37 @@ function renderShop(): string {
         <p>${escapeHTML(soul.descriptionSub || soul.descriptionMain || '契约灵魂以获得永久加成')}</p>
       </button>`;
   }).join('');
+
+  const points = storyData.interactPoints.slice(0, 6).map((pt) => {
+    const done = searchedPoints.has(pt.asset);
+    return `
+      <button type="button" class="shop-card ${done ? 'searched' : ''}" data-search-point="${escapeHTML(pt.asset)}" ${done ? 'disabled' : ''}>
+        <div class="shop-head"><strong>🔍 ${escapeHTML(pt.id)}</strong><span>${done ? '已调查' : `+🪙 ${pt.rewardCoins}`}</span></div>
+        <p>${done ? '已回收该处的记忆碎片与硬币' : '调查酒吧房间中的可疑物件，触发原版记忆剧情'}</p>
+      </button>`;
+  }).join('');
+
   return `
-    <section class="shop-area" aria-label="灵魂酒吧补给">
-      <div class="section-head">
-        <div><span class="kicker">SOUL BAR</span><h2>灵魂酒吧 · 🪙 ${state.coins}</h2></div>
-        <span class="count">已契约 ${state.ownedSouls.length}</span>
+    <section class="shop-area" aria-label="灵魂酒吧与房间探索">
+      <div class="difficulty-row">
+        <button type="button" class="mode-btn ${shopTab === 'souls' ? 'active' : ''}" data-shop-tab="souls">灵魂酒吧 (🪙 ${state.coins})</button>
+        <button type="button" class="mode-btn ${shopTab === 'search' ? 'active' : ''}" data-shop-tab="search">房间探索 (SearchMode)</button>
       </div>
-      <div class="shop-grid">${cards || '<p class="skills-empty">本轮灵魂已全部契约</p>'}</div>
-      <button type="button" class="primary" data-action="leave-shop">前往下一轮 <span aria-hidden="true">→</span></button>
+      <div class="shop-grid">${shopTab === 'souls' ? (cards || '<p class="skills-empty">本轮灵魂已全部契约</p>') : points}</div>
+      <button type="button" class="primary" data-action="leave-shop">结束探索，前往下一轮 <span aria-hidden="true">→</span></button>
     </section>`;
+}
+
+function renderStoryOverlay(): string {
+  if (storyQueue.length === 0) return '';
+  return `
+    <div class="story-overlay" role="dialog" aria-modal="true" aria-label="${escapeHTML(storyTitle)}">
+      <div class="story-box">
+        <div class="story-header"><span>✦ ${escapeHTML(storyTitle)}</span><button type="button" data-action="story-skip">跳过</button></div>
+        <p class="story-text">${escapeHTML(storyQueue[0])}</p>
+        <button type="button" class="primary" data-action="story-next">${storyQueue.length > 1 ? `继续 (${storyQueue.length - 1})` : '结束对话'} →</button>
+      </div>
+    </div>`;
 }
 
 function renderDrawer(): string {
@@ -284,6 +276,7 @@ function render(focusSelector?: string) {
   audio.playBgm(state.activeBgm);
   const level = allLevels[state.levelIndex] ?? allLevels[0];
   const isDrunk = state.playerAlcohol / Math.max(1, state.playerLimit) >= 0.6;
+  barScene.setMood(state.playerAlcohol / Math.max(1, state.playerLimit), state.phase === 'shop' && shopTab === 'search');
   const frames = mediaManifest.animations[currentAnimKey()];
   const famSrc = frames && frames.length > 0 ? frames[animFrameIndex % frames.length] : `./media/fam/${goddessPortraitAsset()}.png`;
 
@@ -330,6 +323,7 @@ function render(focusSelector?: string) {
       ${currentAction()}
     </section>`}
     ${renderDrawer()}
+    ${renderStoryOverlay()}
     <footer>
       <span>离线版 · 官方真实规则</span>
       <div class="footer-btns">
@@ -344,7 +338,7 @@ function render(focusSelector?: string) {
 app.addEventListener('click', (event) => {
   audio.unlock();
   const origin = event.target instanceof Element ? event.target : null;
-  const target = origin?.closest<HTMLElement>('[data-action], [data-glass], [data-skill], [data-buy-soul], [data-difficulty]');
+  const target = origin?.closest<HTMLElement>('[data-action], [data-glass], [data-skill], [data-buy-soul], [data-difficulty], [data-shop-tab], [data-search-point]');
   if (!target) return;
 
   let focusSelector: string | undefined;
@@ -356,13 +350,23 @@ app.addEventListener('click', (event) => {
     state = usePlayerSkill(state, target.dataset.skill);
   } else if (target.dataset.buySoul) {
     state = buySoul(state, target.dataset.buySoul);
+  } else if (target.dataset.shopTab) {
+    shopTab = target.dataset.shopTab as 'souls' | 'search';
+  } else if (target.dataset.searchPoint) {
+    const pt = storyData.interactPoints.find((p) => p.asset === target.dataset.searchPoint);
+    if (pt && !searchedPoints.has(pt.asset)) {
+      searchedPoints.add(pt.asset);
+      state = { ...state, coins: state.coins + pt.rewardCoins, lastMessage: `调查了 ${pt.id}，获得 ${pt.rewardCoins} 硬币！` };
+      const idx = searchedPoints.size % Math.max(1, storyData.memoryFragments.length);
+      openStory(`探索调查 · ${pt.id}`, storyData.memoryFragments.slice(idx, idx + 2), 'bar');
+    }
   } else if (target.dataset.difficulty) {
     state = newGame(target.dataset.difficulty as Difficulty, state.unlockedEndings);
   } else {
     switch (target.dataset.action) {
       case 'start':
         state = startGame(state, Math.random() < 0.5 ? 1 : 2);
-        triggerVoiceLine('battle');
+        openStory('序幕 · 地狱酒馆', storyData.openingStory.slice(0, 3), 'battle');
         break;
       case 'auto':
         state = giveTurnToPlayer(state);
@@ -378,9 +382,23 @@ app.addEventListener('click', (event) => {
       case 'next':
         state = nextRound(state);
         break;
-      case 'leave-shop':
+      case 'leave-shop': {
+        const prevLevel = state.levelIndex;
         state = leaveShopToNextStage(state);
-        triggerVoiceLine('battle');
+        shopTab = 'souls';
+        if (state.levelIndex !== prevLevel && storyData.chapterStories[state.levelIndex]) {
+          openStory(`第 ${state.levelIndex + 1} 关 · 章节剧情`, storyData.chapterStories[state.levelIndex].slice(0, 3), 'battle');
+        } else {
+          triggerVoiceLine('battle');
+        }
+        break;
+      }
+      case 'story-next':
+        storyQueue.shift();
+        if (storyQueue.length > 0) triggerVoiceLine(state.phase === 'shop' ? 'bar' : 'battle');
+        break;
+      case 'story-skip':
+        storyQueue = [];
         break;
       case 'talk':
         triggerVoiceLine(state.phase === 'shop' ? 'bar' : 'battle');
