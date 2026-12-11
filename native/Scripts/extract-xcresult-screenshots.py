@@ -7,13 +7,15 @@
 # 用法:
 #   python3 Scripts/extract-xcresult-screenshots.py <result.xcresult> <输出目录>
 #
-# 提取策略（按优先级）:
-#   1. Xcode 16+ 新 API: xcresulttool get test-results attachments --path X
-#      直接列出测试附件（含 payloadRef id）
-#   2. 旧版 --legacy JSON 的深度遍历：不对 schema 形状做任何假设，
-#      递归找到任意嵌套深度下含 payloadRef 的节点并取其 id
-#   导出时对每个 id 依次尝试新格式与 --legacy 格式的 export 命令，
-#   直到产出非空文件。
+# xcresult legacy JSON 的两层结构（实测 Xcode 16 / xcresulttool 23714）:
+#   1. 根对象 ActionsInvocationRecord：附件测试数据不内联，只在
+#      actions[].actionResult.testsRef 里给一个 Reference id
+#   2. 用 `xcresulttool get --legacy --path X --id <testsRef>` 二次取回
+#      ActionTestPlanRunSummaries，里面才有 testableSummaries → tests →
+#      activitySummaries → attachments（含 payloadRef）
+#   3. legacy schema 里所有原始值都是 typed wrapper：
+#      {"_type": {"_name":"String"}, "_value": "..."}，必须解包 _value
+#   导出: xcresulttool export --legacy --type file --id <payloadRef id>
 
 import json
 import subprocess
@@ -27,97 +29,63 @@ def run_tool(args):
     return out.returncode, out.stdout, out.stderr
 
 
-def name_from_container(container, depth=0):
-    """从一个附件节点（或其祖先）里提取人类可读的名字。"""
-    if depth > 4 or not isinstance(container, dict):
-        return None
-    for key in ("name", "filename", "uniformTypeIdentifier"):
-        v = container.get(key)
-        if isinstance(v, str) and v:
-            return v
-    values = container.get("_values")
-    if isinstance(values, dict):
-        return name_from_container(values, depth + 1)
-    return None
-
-
-def unwrap_typed(node):
-    """xcresulttool 的 typed JSON 形如 {"_type": {...}, "_values": {...}}，
-    返回 _values 以便继续向下遍历。"""
-    if isinstance(node, dict) and "_values" in node and "_type" in node:
-        return node["_values"]
+def unwrap(node):
+    """legacy typed wrapper 解包：{"_type":..., "_value": X} -> X。
+    非 wrapper 节点原样返回。"""
+    if isinstance(node, dict):
+        if "_value" in node and "_type" in node:
+            return node["_value"]
+        return {k: unwrap(v) for k, v in node.items()}
+    if isinstance(node, list):
+        return [unwrap(v) for v in node]
     return node
 
 
+def find_refs(node, target_type_fragment, found):
+    """在**解包后**的树里找 Reference 对象：
+    {"id": ..., "targetType": {"name": ...}}，targetType 含指定片段。"""
+    if isinstance(node, dict):
+        tt = node.get("targetType")
+        if isinstance(tt, dict) and isinstance(node.get("id"), str):
+            name = tt.get("name") or ""
+            if target_type_fragment in name:
+                found.append(node["id"])
+        for v in node.values():
+            find_refs(v, target_type_fragment, found)
+    elif isinstance(node, list):
+        for item in node:
+            find_refs(item, target_type_fragment, found)
+
+
 def collect_payload_refs(node, found):
-    """通用深度遍历：任何 dict 里只要出现 payloadRef 键就收集其 id。
-    不对 schema 形状做假设——Xcode 版本间结构差异很大。"""
+    """在解包后的树里收集所有含 payloadRef 的 attachment 对象。"""
     if isinstance(node, dict):
         if "payloadRef" in node:
             ref = node["payloadRef"]
-            # payloadRef 本身可能是 typed wrapper 或直接含 id
-            ref = unwrap_typed(ref)
-            rid = ref.get("id") if isinstance(ref, dict) else None
-            if isinstance(rid, str) and rid:
-                found.append((name_from_container(node) or rid[:12], rid))
-        for val in node.values():
-            collect_payload_refs(val, found)
+            if isinstance(ref, dict) and isinstance(ref.get("id"), str):
+                name = node.get("name") or node.get("filename") or ref["id"][:12]
+                found.append((name, ref["id"]))
+        for v in node.values():
+            collect_payload_refs(v, found)
     elif isinstance(node, list):
         for item in node:
             collect_payload_refs(item, found)
 
 
-def strategy_new_api(xcresult):
-    """Xcode 16+: xcresulttool get test-results attachments"""
-    rc, stdout, stderr = run_tool(
-        ["get", "test-results", "attachments", "--path", xcresult])
+def get_legacy_json(xcresult, obj_id=None):
+    cmd = ["get", "--legacy", "--path", xcresult, "--format", "json"]
+    if obj_id:
+        cmd += ["--id", obj_id]
+    rc, stdout, stderr = run_tool(cmd)
     if rc != 0:
-        print(f"[diag] new-api attachments failed: {stderr.strip()[:300]}",
+        print(f"[diag] legacy get (id={obj_id}) failed: {stderr.strip()[:300]}",
               file=sys.stderr)
-        return []
+        return None
     try:
-        data = json.loads(stdout)
+        return json.loads(stdout)
     except json.JSONDecodeError:
-        print("[diag] new-api output is not JSON", file=sys.stderr)
-        return []
-    found = []
-    collect_payload_refs(data, found)
-    return found, data
-
-
-def strategy_legacy(xcresult):
-    """旧 API: xcresulttool get --legacy --format json，深度遍历。"""
-    rc, stdout, stderr = run_tool(
-        ["get", "--legacy", "--path", xcresult, "--format", "json"])
-    if rc != 0:
-        print(f"[diag] legacy get failed: {stderr.strip()[:300]}",
-              file=sys.stderr)
-        return [], None
-    try:
-        data = json.loads(stdout)
-    except json.JSONDecodeError:
-        print("[diag] legacy output is not JSON", file=sys.stderr)
-        return [], None
-    found = []
-    collect_payload_refs(data, found)
-    return found, data
-
-
-def export_one(xcresult, rid, dest):
-    """对一个附件 id 依次尝试多种 export 调用形式。"""
-    attempts = [
-        ["export", "--type", "file", "--id", rid,
-         "--path", xcresult, "--output-path", dest],
-        ["export", "--legacy", "--type", "file", "--id", rid,
-         "--path", xcresult, "--output-path", dest],
-    ]
-    last_err = ""
-    for cmd in attempts:
-        rc, _, stderr = run_tool(cmd)
-        if rc == 0 and os.path.exists(dest) and os.path.getsize(dest) > 0:
-            return True, ""
-        last_err = stderr.strip()[:200]
-    return False, last_err
+        print(f"[diag] legacy output not json (id={obj_id})", file=sys.stderr)
+        return None
 
 
 def main():
@@ -134,26 +102,36 @@ def main():
 
     diag_dir = os.environ.get("EXTRACT_DIAG_DIR")
 
-    # 策略 1: Xcode 16 新 API
-    result1 = strategy_new_api(xcresult)
-    if result1:
-        found, data = result1
-    else:
-        found, data = [], None
-    print(f"[diag] new-api attachments found: {len(found)}")
-    if diag_dir and data is not None:
+    # 第一层：根对象，找 testsRef
+    root = get_legacy_json(xcresult)
+    if root is None:
+        print("no screenshots extracted", file=sys.stderr)
+        sys.exit(1)
+    if diag_dir:
         os.makedirs(diag_dir, exist_ok=True)
-        with open(os.path.join(diag_dir, "new-api-attachments.json"), "w") as f:
-            json.dump(data, f, indent=2)  # 完整 dump，体积小
+        with open(os.path.join(diag_dir, "root-unwrapped.json"), "w") as f:
+            json.dump(unwrap(root), f, indent=1)
 
-    # 策略 2: legacy 深度遍历（策略 1 没找到时）
-    if not found:
-        found, data = strategy_legacy(xcresult)
-        print(f"[diag] legacy deep-scan attachments found: {len(found)}")
-        if diag_dir and data is not None:
-            os.makedirs(diag_dir, exist_ok=True)
-            with open(os.path.join(diag_dir, "legacy-get.json"), "w") as f:
-                json.dump(data, f)
+    root_unwrapped = unwrap(root)
+    tests_ref_ids = []
+    find_refs(root_unwrapped, "TestPlanRunSummaries", tests_ref_ids)
+    print(f"[diag] testsRef ids found: {len(tests_ref_ids)}")
+
+    # 第二层：每个 testsRef 取回完整 test summaries，扫附件
+    found = []
+    for rid in tests_ref_ids:
+        tree = get_legacy_json(xcresult, rid)
+        if tree is None:
+            continue
+        tree_unwrapped = unwrap(tree)
+        if diag_dir:
+            with open(os.path.join(diag_dir, f"testsref-{rid[:16]}.json"), "w") as f:
+                json.dump(tree_unwrapped, f, indent=1)
+        collect_payload_refs(tree_unwrapped, found)
+
+    # 兜底：根对象本身也扫一遍（某些 Xcode 版本附件可能在浅层）
+    collect_payload_refs(root_unwrapped, found)
+    print(f"[diag] payloadRef attachments found: {len(found)}")
 
     # 去重
     seen = set()
@@ -165,14 +143,26 @@ def main():
 
     exported = 0
     for name, rid in unique:
-        safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in name)
+        safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in str(name))
         dest = os.path.join(outdir, f"{safe}.png")
-        ok, err = export_one(xcresult, rid, dest)
+        ok = False
+        last_err = ""
+        for cmd in (
+            ["export", "--legacy", "--type", "file", "--id", rid,
+             "--path", xcresult, "--output-path", dest],
+            ["export", "--type", "file", "--id", rid,
+             "--path", xcresult, "--output-path", dest],
+        ):
+            rc, _, stderr = run_tool(cmd)
+            if rc == 0 and os.path.exists(dest) and os.path.getsize(dest) > 0:
+                ok = True
+                break
+            last_err = stderr.strip()[:200]
         if ok:
             exported += 1
             print(f"exported: {dest}")
         else:
-            print(f"failed to export attachment {name} ({rid}): {err}",
+            print(f"failed to export attachment {name} ({rid}): {last_err}",
                   file=sys.stderr)
 
     print(f"done: {exported}/{len(unique)} attachments exported to {outdir}")
