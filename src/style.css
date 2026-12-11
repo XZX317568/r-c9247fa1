@@ -188,3 +188,5 @@ footer button { min-height: 44px; padding: 8px 0 8px 12px; border: 0; background
 .screen.drunk { animation: drunkSway 4.5s ease-in-out infinite; }
 @keyframes drunkSway { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(0.45deg) scale(1.005); } }
 @media (prefers-reduced-motion: reduce) { .screen.drunk { animation: none !important; } }
+.fam-portrait-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; z-index: 1; }
+.portrait-tag { z-index: 2; text-shadow: 0 1px 4px rgb(0 0 0 / 85%); }

@@ -14,6 +14,7 @@ import {
   type GameState,
 } from './game';
 import { allLevels, endingThumbnails, playerSkillByAsset, soulByAsset } from './gameData';
+import { audio } from './audio';
 import './style.css';
 
 const SAVE_KEY = 'pukey-goddess-save-v2';
@@ -230,10 +231,28 @@ function currentAction(): string {
   return '<button type="button" class="primary" data-action="restart">重新开始挑战 <span aria-hidden="true">↻</span></button>';
 }
 
+function goddessPortraitAsset(): string {
+  if (state.phase === 'shop' || state.phase === 'victory' || state.goddessAlcohol / Math.max(1, state.goddessLimit) >= 0.75) {
+    return 'T_FAM_PUKE_A_01_BACK_0001';
+  }
+  if (state.phase === 'gameOver' && state.winner === 'goddess') {
+    return 'T_FAM_WIN_A_TYPEA_BACK_0004';
+  }
+  if (state.lastFamSkill) {
+    return 'T_FAM_TRICK_TYPE-CARD_0012';
+  }
+  if (state.phase === 'result') {
+    return 'T_FAM_RESULT_A_TYPEA_01_BACK_0013';
+  }
+  return 'T_FAM_CHEERS_A_TYPEA_0012';
+}
+
 function render(focusSelector?: string) {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch { /* Ignore */ }
+  audio.playBgm(state.activeBgm);
   const level = allLevels[state.levelIndex] ?? allLevels[0];
   const isDrunk = state.playerAlcohol / Math.max(1, state.playerLimit) >= 0.6;
+  const famImg = goddessPortraitAsset();
 
   app.querySelector('.screen')?.remove();
   const screen = document.createElement('main');
@@ -243,6 +262,7 @@ function render(focusSelector?: string) {
       <div class="brand"><span class="brand-mark" aria-hidden="true">✦</span><span>PUKEY GODDESS <b>地狱酒馆</b></span></div>
       <div class="header-actions">
         <span class="coin-pill">🪙 ${state.coins}</span>
+        <button type="button" class="icon-btn" aria-label="${audio.isMuted() ? '开启声音' : '静音'}" data-action="mute">${audio.isMuted() ? '🔇' : '🔊'}</button>
         <button type="button" class="icon-btn" aria-label="重新开始" title="重新开始" data-action="restart">↻</button>
       </div>
     </header>
@@ -253,7 +273,7 @@ function render(focusSelector?: string) {
     </section>
     <section class="duel" aria-label="双方醉意状态">
       <article class="portrait goddess">
-        <div class="portrait-art"><div class="halo"></div><div class="silhouette" aria-hidden="true">♀</div><span class="portrait-tag">THE GODDESS</span></div>
+        <div class="portrait-art"><div class="halo"></div><img class="fam-portrait-img" src="./media/fam/${famImg}.png" alt="女神立绘" onerror="this.hidden=true" /><div class="silhouette" aria-hidden="true">♀</div><span class="portrait-tag">THE GODDESS</span></div>
         <div class="player-name">女神 <span>${state.difficulty === 'hard' ? '困难' : '对手'}</span></div>
         ${meter('醉意', state.goddessAlcohol, state.goddessLimit, 'rose')}
       </article>
@@ -288,6 +308,7 @@ function render(focusSelector?: string) {
 }
 
 app.addEventListener('click', (event) => {
+  audio.unlock();
   const origin = event.target instanceof Element ? event.target : null;
   const target = origin?.closest<HTMLElement>('[data-action], [data-glass], [data-skill], [data-buy-soul], [data-difficulty]');
   if (!target) return;
@@ -335,6 +356,9 @@ app.addEventListener('click', (event) => {
         break;
       case 'close-drawer':
         drawer = 'none';
+        break;
+      case 'mute':
+        audio.toggleMute();
         break;
       default:
         return;
