@@ -1,0 +1,2349 @@
+{
+  "generatedAt": "2026-12-11T06:41:00.580Z",
+  "source": "UE5.8 Cooked DataAssets parsed via CUE4Parse + Mappings.usmap",
+  "mainRule": {
+    "initialAlcoholMax": 14,
+    "hardFamAlcoholMultiplier": 1.5,
+    "initialUnlockedDrinks": [
+      "DA_Drink_0010",
+      "DA_Drink_0020"
+    ],
+    "deckPatterns": [
+      {
+        "strongCount": 1,
+        "weakCount": 2,
+        "weight": 45
+      },
+      {
+        "strongCount": 2,
+        "weakCount": 1,
+        "weight": 45
+      },
+      {
+        "strongCount": 0,
+        "weakCount": 3,
+        "weight": 5
+      },
+      {
+        "strongCount": 3,
+        "weakCount": 0,
+        "weight": 5
+      }
+    ],
+    "transformRules": [
+      {
+        "sourceDrink": "DA_Drink_0010",
+        "targetDrink": "DA_Drink_0030",
+        "rate": 30,
+        "requireTargetUnlocked": true
+      },
+      {
+        "sourceDrink": "DA_Drink_0010",
+        "targetDrink": "DA_Drink_0040",
+        "rate": 100,
+        "requireTargetUnlocked": true
+      }
+    ]
+  },
+  "drinks": [
+    {
+      "asset": "DA_Drink_0010",
+      "id": 10,
+      "name": "地狱味美思",
+      "alcohol": 1,
+      "tp": 1,
+      "drawOnlyByTransform": false,
+      "ignorePerGlassAlcoholEffects": false,
+      "icon": "T_BOTTLE_I_00_Hellmouth_010",
+      "additionalSkills": [
+        {
+          "skill": "DA_SkillItemV2_0001",
+          "weight": 70
+        },
+        {
+          "skill": "DA_SkillItemV2_0002",
+          "weight": 20
+        },
+        {
+          "skill": "DA_SkillItemV2_0003",
+          "weight": 10
+        }
+      ]
+    },
+    {
+      "asset": "DA_Drink_0020",
+      "id": 20,
+      "name": "地狱龙舌兰",
+      "alcohol": 5,
+      "tp": 1,
+      "drawOnlyByTransform": false,
+      "ignorePerGlassAlcoholEffects": false,
+      "icon": "T_BOTTLE_I_00_Hellquila_020",
+      "additionalSkills": [
+        {
+          "skill": "DA_SkillItemV2_0001",
+          "weight": 70
+        },
+        {
+          "skill": "DA_SkillItemV2_0002",
+          "weight": 20
+        },
+        {
+          "skill": "DA_SkillItemV2_0003",
+          "weight": 10
+        }
+      ]
+    },
+    {
+      "asset": "DA_Drink_0030",
+      "id": 30,
+      "name": "水",
+      "alcohol": -3,
+      "tp": 1,
+      "drawOnlyByTransform": true,
+      "ignorePerGlassAlcoholEffects": true,
+      "icon": "T_BOTTLE_I_01_Water_030",
+      "additionalSkills": [
+        {
+          "skill": "DA_SkillItemV2_0001",
+          "weight": 70
+        },
+        {
+          "skill": "DA_SkillItemV2_0002",
+          "weight": 20
+        },
+        {
+          "skill": "DA_SkillItemV2_0003",
+          "weight": 10
+        }
+      ]
+    },
+    {
+      "asset": "DA_Drink_0040",
+      "id": 40,
+      "name": "地狱生命之水",
+      "alcohol": 9,
+      "tp": 2,
+      "drawOnlyByTransform": true,
+      "ignorePerGlassAlcoholEffects": false,
+      "icon": "T_BOTTLE_I_01_Hellspiritus_040",
+      "additionalSkills": [
+        {
+          "skill": "DA_SkillItemV2_0001",
+          "weight": 70
+        },
+        {
+          "skill": "DA_SkillItemV2_0002",
+          "weight": 20
+        },
+        {
+          "skill": "DA_SkillItemV2_0003",
+          "weight": 10
+        }
+      ]
+    },
+    {
+      "asset": "DA_Drink_0050",
+      "id": 50,
+      "name": "路西法苦艾酒",
+      "alcohol": 1,
+      "tp": 2,
+      "drawOnlyByTransform": false,
+      "ignorePerGlassAlcoholEffects": false,
+      "icon": "T_BOTTLE_I_01_Lucifabsinthe_050",
+      "additionalSkills": [
+        {
+          "skill": "DA_SkillItemV2_0001",
+          "weight": 70
+        },
+        {
+          "skill": "DA_SkillItemV2_0002",
+          "weight": 20
+        },
+        {
+          "skill": "DA_SkillItemV2_0003",
+          "weight": 10
+        }
+      ]
+    },
+    {
+      "asset": "DA_Drink_0060",
+      "id": 60,
+      "name": "贝尔芬格蜂蜜酒",
+      "alcohol": 1,
+      "tp": 2,
+      "drawOnlyByTransform": false,
+      "ignorePerGlassAlcoholEffects": false,
+      "icon": "T_BOTTLE_I_01_Belphemead_060",
+      "additionalSkills": [
+        {
+          "skill": "DA_SkillItemV2_0001",
+          "weight": 70
+        },
+        {
+          "skill": "DA_SkillItemV2_0002",
+          "weight": 20
+        },
+        {
+          "skill": "DA_SkillItemV2_0003",
+          "weight": 10
+        }
+      ]
+    },
+    {
+      "asset": "DA_Drink_0070",
+      "id": 70,
+      "name": "阿斯莫德杏仁酒",
+      "alcohol": 1,
+      "tp": 3,
+      "drawOnlyByTransform": false,
+      "ignorePerGlassAlcoholEffects": false,
+      "icon": "T_BOTTLE_I_01_Asmoretto_070",
+      "additionalSkills": [
+        {
+          "skill": "DA_SkillItemV2_0001",
+          "weight": 70
+        },
+        {
+          "skill": "DA_SkillItemV2_0002",
+          "weight": 20
+        },
+        {
+          "skill": "DA_SkillItemV2_0003",
+          "weight": 10
+        }
+      ]
+    },
+    {
+      "asset": "DA_Drink_0080",
+      "id": 80,
+      "name": "撒旦伏特加",
+      "alcohol": 5,
+      "tp": 0,
+      "drawOnlyByTransform": false,
+      "ignorePerGlassAlcoholEffects": false,
+      "icon": "T_BOTTLE_I_01_Satavodka_080",
+      "additionalSkills": [
+        {
+          "skill": "DA_SkillItemV2_0001",
+          "weight": 70
+        },
+        {
+          "skill": "DA_SkillItemV2_0002",
+          "weight": 20
+        },
+        {
+          "skill": "DA_SkillItemV2_0003",
+          "weight": 10
+        }
+      ]
+    },
+    {
+      "asset": "DA_Drink_0090",
+      "id": 90,
+      "name": "玛门君度",
+      "alcohol": 5,
+      "tp": 2,
+      "drawOnlyByTransform": false,
+      "ignorePerGlassAlcoholEffects": false,
+      "icon": "T_BOTTLE_I_01_Mamontreau_090",
+      "additionalSkills": [
+        {
+          "skill": "DA_SkillItemV2_0001",
+          "weight": 70
+        },
+        {
+          "skill": "DA_SkillItemV2_0002",
+          "weight": 20
+        },
+        {
+          "skill": "DA_SkillItemV2_0003",
+          "weight": 10
+        }
+      ]
+    },
+    {
+      "asset": "DA_Drink_0100",
+      "id": 100,
+      "name": "利维坦阿夸维特",
+      "alcohol": 5,
+      "tp": 3,
+      "drawOnlyByTransform": false,
+      "ignorePerGlassAlcoholEffects": false,
+      "icon": "T_BOTTLE_I_01_Leviavit_100",
+      "additionalSkills": [
+        {
+          "skill": "DA_SkillItemV2_0001",
+          "weight": 70
+        },
+        {
+          "skill": "DA_SkillItemV2_0002",
+          "weight": 20
+        },
+        {
+          "skill": "DA_SkillItemV2_0003",
+          "weight": 10
+        }
+      ]
+    },
+    {
+      "asset": "DA_Drink_0110",
+      "id": 110,
+      "name": "别西卜波本",
+      "alcohol": 5,
+      "tp": 3,
+      "drawOnlyByTransform": false,
+      "ignorePerGlassAlcoholEffects": false,
+      "icon": "T_BOTTLE_I_01_Beelzebourbon_110",
+      "additionalSkills": [
+        {
+          "skill": "DA_SkillItemV2_0001",
+          "weight": 70
+        },
+        {
+          "skill": "DA_SkillItemV2_0002",
+          "weight": 20
+        },
+        {
+          "skill": "DA_SkillItemV2_0003",
+          "weight": 10
+        }
+      ]
+    },
+    {
+      "asset": "DA_Drink_0120",
+      "id": 120,
+      "name": "阿斯塔龙舌兰",
+      "alcohol": 1,
+      "tp": 3,
+      "drawOnlyByTransform": true,
+      "ignorePerGlassAlcoholEffects": false,
+      "icon": "T_BOTTLE_I_01_Astarquila_120",
+      "additionalSkills": [
+        {
+          "skill": "DA_SkillItemV2_0001",
+          "weight": 70
+        },
+        {
+          "skill": "DA_SkillItemV2_0002",
+          "weight": 20
+        },
+        {
+          "skill": "DA_SkillItemV2_0003",
+          "weight": 10
+        }
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "asset": "DA_GameLevel_01",
+      "rounds": [
+        {
+          "roundIndex": 1,
+          "famAlcoholMax": 6,
+          "famTableLevel": 0
+        },
+        {
+          "roundIndex": 2,
+          "famAlcoholMax": 12,
+          "famTableLevel": 0
+        },
+        {
+          "roundIndex": 3,
+          "famAlcoholMax": 18,
+          "famTableLevel": 0
+        }
+      ],
+      "battleBgmByAlcohol": [
+        {
+          "minAlcohol": 0,
+          "sound": "bgm020-1"
+        },
+        {
+          "minAlcohol": 7,
+          "sound": "bgm020-2"
+        },
+        {
+          "minAlcohol": 14,
+          "sound": "bgm020-4"
+        }
+      ],
+      "searchBgm": "bgm070",
+      "famSkillItems": [
+        {
+          "skill": "DA_FamSkillItem_0001",
+          "weight": 2,
+          "changeCost": 100
+        },
+        {
+          "skill": "DA_FamSkillItem_0003",
+          "weight": 0.5,
+          "changeCost": 50
+        },
+        {
+          "skill": "DA_FamSkillItem_0004",
+          "weight": 2,
+          "changeCost": 100
+        },
+        {
+          "skill": "DA_FamSkillItem_0005",
+          "weight": 1,
+          "changeCost": 50
+        },
+        {
+          "skill": "DA_FamSkillItem_0007",
+          "weight": 1,
+          "changeCost": 100
+        }
+      ]
+    },
+    {
+      "asset": "DA_GameLevel_02",
+      "rounds": [
+        {
+          "roundIndex": 1,
+          "famAlcoholMax": 36,
+          "famTableLevel": 0
+        },
+        {
+          "roundIndex": 2,
+          "famAlcoholMax": 42,
+          "famTableLevel": 0
+        },
+        {
+          "roundIndex": 3,
+          "famAlcoholMax": 48,
+          "famTableLevel": 0
+        }
+      ],
+      "battleBgmByAlcohol": [
+        {
+          "minAlcohol": 0,
+          "sound": "bgm030-1"
+        },
+        {
+          "minAlcohol": 14,
+          "sound": "bgm030-2"
+        },
+        {
+          "minAlcohol": 27,
+          "sound": "bgm030-4"
+        }
+      ],
+      "searchBgm": "bgm080",
+      "famSkillItems": [
+        {
+          "skill": "DA_FamSkillItem_0001",
+          "weight": 1,
+          "changeCost": 100
+        },
+        {
+          "skill": "DA_FamSkillItem_0003",
+          "weight": 0.5,
+          "changeCost": 50
+        },
+        {
+          "skill": "DA_FamSkillItem_0008",
+          "weight": 1.5,
+          "changeCost": 100
+        },
+        {
+          "skill": "DA_FamSkillItem_0019",
+          "weight": 1.5,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0009",
+          "weight": 1.5,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0005",
+          "weight": 1,
+          "changeCost": 50
+        },
+        {
+          "skill": "DA_FamSkillItem_0007",
+          "weight": 1,
+          "changeCost": 100
+        }
+      ]
+    },
+    {
+      "asset": "DA_GameLevel_03",
+      "rounds": [
+        {
+          "roundIndex": 1,
+          "famAlcoholMax": 66,
+          "famTableLevel": 0
+        },
+        {
+          "roundIndex": 2,
+          "famAlcoholMax": 72,
+          "famTableLevel": 0
+        },
+        {
+          "roundIndex": 3,
+          "famAlcoholMax": 78,
+          "famTableLevel": 0
+        }
+      ],
+      "battleBgmByAlcohol": [
+        {
+          "minAlcohol": 0,
+          "sound": "bgm040-1"
+        },
+        {
+          "minAlcohol": 21,
+          "sound": "bgm040-2"
+        },
+        {
+          "minAlcohol": 41,
+          "sound": "bgm040-4"
+        }
+      ],
+      "searchBgm": "bgm090",
+      "famSkillItems": [
+        {
+          "skill": "DA_FamSkillItem_0002",
+          "weight": 1,
+          "changeCost": 100
+        },
+        {
+          "skill": "DA_FamSkillItem_0008",
+          "weight": 1,
+          "changeCost": 100
+        },
+        {
+          "skill": "DA_FamSkillItem_0009",
+          "weight": 1,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0011",
+          "weight": 1.5,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0012",
+          "weight": 1.5,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0019",
+          "weight": 1.5,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0013",
+          "weight": 1.5,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0006",
+          "weight": 2,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0014",
+          "weight": 1,
+          "changeCost": 300
+        },
+        {
+          "skill": "DA_FamSkillItem_0005",
+          "weight": 1,
+          "changeCost": 50
+        },
+        {
+          "skill": "DA_FamSkillItem_0007",
+          "weight": 1,
+          "changeCost": 100
+        }
+      ]
+    },
+    {
+      "asset": "DA_GameLevel_04",
+      "rounds": [
+        {
+          "roundIndex": 1,
+          "famAlcoholMax": 108,
+          "famTableLevel": 0
+        },
+        {
+          "roundIndex": 2,
+          "famAlcoholMax": 138,
+          "famTableLevel": 0
+        },
+        {
+          "roundIndex": 3,
+          "famAlcoholMax": 168,
+          "famTableLevel": 0
+        }
+      ],
+      "battleBgmByAlcohol": [
+        {
+          "minAlcohol": 0,
+          "sound": "bgm050-1"
+        },
+        {
+          "minAlcohol": 27,
+          "sound": "bgm050-2"
+        },
+        {
+          "minAlcohol": 54,
+          "sound": "bgm050-4"
+        }
+      ],
+      "searchBgm": "bgm100",
+      "famSkillItems": [
+        {
+          "skill": "DA_FamSkillItem_0002",
+          "weight": 1,
+          "changeCost": 100
+        },
+        {
+          "skill": "DA_FamSkillItem_0008",
+          "weight": 1,
+          "changeCost": 100
+        },
+        {
+          "skill": "DA_FamSkillItem_0009",
+          "weight": 1,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0011",
+          "weight": 1,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0012",
+          "weight": 1,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0019",
+          "weight": 1.5,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0013",
+          "weight": 1.5,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0014",
+          "weight": 1,
+          "changeCost": 300
+        },
+        {
+          "skill": "DA_FamSkillItem_0015",
+          "weight": 1.5,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0016",
+          "weight": 1.5,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0006",
+          "weight": 2,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0017",
+          "weight": 1.5,
+          "changeCost": 300
+        },
+        {
+          "skill": "DA_FamSkillItem_0005",
+          "weight": 1,
+          "changeCost": 50
+        },
+        {
+          "skill": "DA_FamSkillItem_0007",
+          "weight": 1,
+          "changeCost": 100
+        }
+      ]
+    },
+    {
+      "asset": "DA_GameLevel_05",
+      "rounds": [
+        {
+          "roundIndex": 1,
+          "famAlcoholMax": 6,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 2,
+          "famAlcoholMax": 7,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 3,
+          "famAlcoholMax": 8,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 4,
+          "famAlcoholMax": 9,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 5,
+          "famAlcoholMax": 10,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 6,
+          "famAlcoholMax": 11,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 7,
+          "famAlcoholMax": 12,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 8,
+          "famAlcoholMax": 13,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 9,
+          "famAlcoholMax": 23,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 10,
+          "famAlcoholMax": 24,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 11,
+          "famAlcoholMax": 25,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 12,
+          "famAlcoholMax": 26,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 13,
+          "famAlcoholMax": 27,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 14,
+          "famAlcoholMax": 28,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 15,
+          "famAlcoholMax": 29,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 16,
+          "famAlcoholMax": 30,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 17,
+          "famAlcoholMax": 31,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 18,
+          "famAlcoholMax": 42,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 19,
+          "famAlcoholMax": 43,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 20,
+          "famAlcoholMax": 44,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 21,
+          "famAlcoholMax": 45,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 22,
+          "famAlcoholMax": 46,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 23,
+          "famAlcoholMax": 47,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 24,
+          "famAlcoholMax": 48,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 25,
+          "famAlcoholMax": 49,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 26,
+          "famAlcoholMax": 50,
+          "famTableLevel": 1
+        },
+        {
+          "roundIndex": 27,
+          "famAlcoholMax": 62,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 28,
+          "famAlcoholMax": 63,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 29,
+          "famAlcoholMax": 64,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 30,
+          "famAlcoholMax": 65,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 31,
+          "famAlcoholMax": 66,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 32,
+          "famAlcoholMax": 67,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 33,
+          "famAlcoholMax": 68,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 34,
+          "famAlcoholMax": 69,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 35,
+          "famAlcoholMax": 70,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 36,
+          "famAlcoholMax": 83,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 37,
+          "famAlcoholMax": 84,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 38,
+          "famAlcoholMax": 85,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 39,
+          "famAlcoholMax": 86,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 40,
+          "famAlcoholMax": 87,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 41,
+          "famAlcoholMax": 88,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 42,
+          "famAlcoholMax": 89,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 43,
+          "famAlcoholMax": 90,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 44,
+          "famAlcoholMax": 91,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 45,
+          "famAlcoholMax": 105,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 46,
+          "famAlcoholMax": 106,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 47,
+          "famAlcoholMax": 107,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 48,
+          "famAlcoholMax": 108,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 49,
+          "famAlcoholMax": 109,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 50,
+          "famAlcoholMax": 110,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 51,
+          "famAlcoholMax": 111,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 52,
+          "famAlcoholMax": 112,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 53,
+          "famAlcoholMax": 113,
+          "famTableLevel": 2
+        },
+        {
+          "roundIndex": 54,
+          "famAlcoholMax": 128,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 55,
+          "famAlcoholMax": 129,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 56,
+          "famAlcoholMax": 130,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 57,
+          "famAlcoholMax": 131,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 58,
+          "famAlcoholMax": 132,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 59,
+          "famAlcoholMax": 133,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 60,
+          "famAlcoholMax": 134,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 61,
+          "famAlcoholMax": 135,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 62,
+          "famAlcoholMax": 136,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 63,
+          "famAlcoholMax": 152,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 64,
+          "famAlcoholMax": 153,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 65,
+          "famAlcoholMax": 154,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 66,
+          "famAlcoholMax": 155,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 67,
+          "famAlcoholMax": 156,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 68,
+          "famAlcoholMax": 157,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 69,
+          "famAlcoholMax": 158,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 70,
+          "famAlcoholMax": 159,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 71,
+          "famAlcoholMax": 160,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 72,
+          "famAlcoholMax": 177,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 73,
+          "famAlcoholMax": 178,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 74,
+          "famAlcoholMax": 179,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 75,
+          "famAlcoholMax": 180,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 76,
+          "famAlcoholMax": 181,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 77,
+          "famAlcoholMax": 182,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 78,
+          "famAlcoholMax": 183,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 79,
+          "famAlcoholMax": 184,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 80,
+          "famAlcoholMax": 185,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 81,
+          "famAlcoholMax": 203,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 82,
+          "famAlcoholMax": 204,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 83,
+          "famAlcoholMax": 205,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 84,
+          "famAlcoholMax": 206,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 85,
+          "famAlcoholMax": 207,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 86,
+          "famAlcoholMax": 208,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 87,
+          "famAlcoholMax": 209,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 88,
+          "famAlcoholMax": 210,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 89,
+          "famAlcoholMax": 211,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 90,
+          "famAlcoholMax": 230,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 91,
+          "famAlcoholMax": 231,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 92,
+          "famAlcoholMax": 232,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 93,
+          "famAlcoholMax": 233,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 94,
+          "famAlcoholMax": 234,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 95,
+          "famAlcoholMax": 235,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 96,
+          "famAlcoholMax": 236,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 97,
+          "famAlcoholMax": 237,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 98,
+          "famAlcoholMax": 238,
+          "famTableLevel": 3
+        },
+        {
+          "roundIndex": 99,
+          "famAlcoholMax": 258,
+          "famTableLevel": 3
+        }
+      ],
+      "battleBgmByAlcohol": [
+        {
+          "minAlcohol": 0,
+          "sound": "bgm060_1"
+        },
+        {
+          "minAlcohol": 28,
+          "sound": "bgm060_2"
+        },
+        {
+          "minAlcohol": 55,
+          "sound": "bgm060_4"
+        }
+      ],
+      "searchBgm": "bgm140",
+      "famSkillItems": [
+        {
+          "skill": "DA_FamSkillItem_0002",
+          "weight": 1,
+          "changeCost": 100
+        },
+        {
+          "skill": "DA_FamSkillItem_0008",
+          "weight": 1,
+          "changeCost": 100
+        },
+        {
+          "skill": "DA_FamSkillItem_0009",
+          "weight": 1,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0011",
+          "weight": 1,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0012",
+          "weight": 1,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0019",
+          "weight": 1.5,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0013",
+          "weight": 1.5,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0014",
+          "weight": 1,
+          "changeCost": 300
+        },
+        {
+          "skill": "DA_FamSkillItem_0015",
+          "weight": 1.5,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0016",
+          "weight": 1.5,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0006",
+          "weight": 2,
+          "changeCost": 200
+        },
+        {
+          "skill": "DA_FamSkillItem_0017",
+          "weight": 1.5,
+          "changeCost": 300
+        },
+        {
+          "skill": "DA_FamSkillItem_0005",
+          "weight": 1,
+          "changeCost": 50
+        },
+        {
+          "skill": "DA_FamSkillItem_0007",
+          "weight": 1,
+          "changeCost": 100
+        }
+      ]
+    }
+  ],
+  "playerSkills": [
+    {
+      "asset": "DA_SkillItemV2_0001",
+      "id": 1,
+      "name": "查验",
+      "description": "点燃火焰，辨认一只酒杯里酒的种类。",
+      "icon": "T_CARD_I_00_Check_010_LEVEL1",
+      "requiredAlcohol": 1,
+      "randomDrawRate": 70,
+      "requiresUnopenedGlass": true,
+      "effects": [
+        "BP_SkillEffect_SelectGlass_CheckGlassAlcohol_C",
+        "BP_SkillEffect_SelectGlass_CheckGlassAlcohol_C",
+        "BP_SkillEffect_SelectGlass_CheckGlassAlcohol_C",
+        "BP_SkillEffect_SelectGlass_CheckGlassAlcohol_C"
+      ]
+    },
+    {
+      "asset": "DA_SkillItemV2_0002",
+      "id": 2,
+      "name": "双杯双饮",
+      "description": "选定2杯酒饮用。\n※使用后立即进入选杯环节。",
+      "icon": "T_CARD_I_00_Twohand_020_LEVEL1",
+      "requiredAlcohol": 2,
+      "randomDrawRate": 20,
+      "requiresUnopenedGlass": false,
+      "effects": [
+        "BP_SkillEffect_ReduceAlcoholResultRandom_C",
+        "BP_SkillEffect_ReduceAlcoholResultRandom_C",
+        "BP_SkillEffect_ReduceAlcoholResultRandom_C",
+        "BP_SkillEffect_SelectGlassTwice_C",
+        "BP_SkillEffect_SelectGlassTwice_C",
+        "BP_SkillEffect_SelectGlassTwice_C",
+        "BP_SkillEffect_SelectGlassTwice_C"
+      ]
+    },
+    {
+      "asset": "DA_SkillItemV2_0003",
+      "id": 3,
+      "name": "冷静",
+      "description": "用冰锥来冷静一下。\n自身醉酒度 -8，醉酒度上限 -3。",
+      "icon": "T_CARD_I_01_Cooldown_030_LEVEL1",
+      "requiredAlcohol": 2,
+      "randomDrawRate": 10,
+      "requiresUnopenedGlass": false,
+      "effects": [
+        "BP_SkillEffect_AddAlcoholMax_C",
+        "BP_SkillEffect_AddAlcoholMax_C",
+        "BP_SkillEffect_AddAlcoholMax_C",
+        "BP_SkillEffect_AddAlcoholMax_C",
+        "BP_SkillEffect_AddAlcoholToPlayer_C",
+        "BP_SkillEffect_AddAlcoholToPlayer_C",
+        "BP_SkillEffect_AddAlcoholToPlayer_C",
+        "BP_SkillEffect_AddAlcoholToPlayer_C"
+      ]
+    },
+    {
+      "asset": "DA_SkillItemV2_0004",
+      "id": 4,
+      "name": "恶魔的祝福",
+      "description": "向恶魔祈祷，\n使所选的一杯酒度数变为2倍。",
+      "icon": "T_CARD_I_01_Demonblessing_090_LEVEL1",
+      "requiredAlcohol": 10,
+      "randomDrawRate": 0,
+      "requiresUnopenedGlass": false,
+      "effects": [
+        "BP_SkillEffect_SelectGlass_MultiplyAlcohol_C",
+        "BP_SkillEffect_SelectGlass_MultiplyAlcohol_C",
+        "BP_SkillEffect_SelectGlass_MultiplyAlcohol_C",
+        "BP_SkillEffect_SelectGlass_MultiplyAlcohol_C"
+      ]
+    },
+    {
+      "asset": "DA_SkillItemV2_0005",
+      "id": 5,
+      "name": "错乱之钟",
+      "description": "使梵陷入精神错乱，令其喝下两杯酒。有50%的概率失败。\n※使用后立即进入选杯环节。",
+      "icon": "T_CARD_I_01_Madnessbell_060_LEVEL1",
+      "requiredAlcohol": 10,
+      "randomDrawRate": 0,
+      "requiresUnopenedGlass": false,
+      "effects": [
+        "BP_SkillEffect_SelectGlassTwice_Fam_C",
+        "BP_SkillEffect_SelectGlassTwice_Fam_C",
+        "BP_SkillEffect_SelectGlassTwice_Fam_C",
+        "BP_SkillEffect_SelectGlassTwice_Fam_C"
+      ]
+    },
+    {
+      "asset": "DA_SkillItemV2_0006",
+      "id": 6,
+      "name": "碎杯破局",
+      "description": "砸碎一个酒杯，跳过玩家的选杯。\n※使用后立即进入选杯环节。",
+      "icon": "T_CARD_I_01_Breakthrough_080_LEVEL1",
+      "requiredAlcohol": 2,
+      "randomDrawRate": 0,
+      "requiresUnopenedGlass": false,
+      "effects": [
+        "BP_SkillEffect_AddDrawCard_C",
+        "BP_SkillEffect_AddDrawCard_C",
+        "BP_SkillEffect_AddDrawCard_C",
+        "BP_SkillEffect_RemoveGlass_C",
+        "BP_SkillEffect_RemoveGlass_C",
+        "BP_SkillEffect_RemoveGlass_C",
+        "BP_SkillEffect_RemoveGlass_C"
+      ]
+    },
+    {
+      "asset": "DA_SkillItemV2_0007",
+      "id": 7,
+      "name": "兴奋剂",
+      "description": "根据饮用的酒杯数量，抽取等量的“恶魔之肝”。\n※“恶魔之肝”使醉酒度上升量 -1。",
+      "icon": "T_CARD_I_01_Doping_110_LEVEL1",
+      "requiredAlcohol": 1,
+      "randomDrawRate": 0,
+      "requiresUnopenedGlass": false,
+      "effects": [
+        "BP_SkillEffect_AddDrawCardByAlcoh_C",
+        "BP_SkillEffect_AddDrawCardByAlcoh_C",
+        "BP_SkillEffect_AddDrawCardByAlcoh_C",
+        "BP_SkillEffect_AddDrawCardByAlcoh_C"
+      ]
+    },
+    {
+      "asset": "DA_SkillItemV2_0008",
+      "id": 8,
+      "name": "天堂地狱",
+      "description": "抛一枚硬币，视其正反，将一杯酒变为水或地狱生命之水。",
+      "icon": "T_CARD_I_01_Heavenhell_050_LEVEL1",
+      "requiredAlcohol": 2,
+      "randomDrawRate": 0,
+      "requiresUnopenedGlass": false,
+      "effects": [
+        "BP_SkillEffect_SelectGlass_ChangeDrink_CoinFlip_C",
+        "BP_SkillEffect_SelectGlass_ChangeDrink_CoinFlip_C",
+        "BP_SkillEffect_SelectGlass_ChangeDrink_CoinFlip_C",
+        "BP_SkillEffect_SelectGlass_ChangeDrink_CoinFlip_C"
+      ]
+    },
+    {
+      "asset": "DA_SkillItemV2_0009",
+      "id": 9,
+      "name": "呕吐之吻",
+      "description": "将本回合上升的全部醉酒度转移给梵·醺儿，并立即进入选杯阶段，下次抽牌后手牌清空。",
+      "icon": "T_CARD_I_01_Pukeykiss_070_LEVEL1",
+      "requiredAlcohol": 0,
+      "randomDrawRate": 0,
+      "requiresUnopenedGlass": false,
+      "effects": [
+        "BP_SkillEffect_ClearCards_C",
+        "BP_SkillEffect_ClearCards_C",
+        "BP_SkillEffect_ClearCards_C",
+        "BP_SkillEffect_ClearCards_C",
+        "BP_SkillEffect_GiveDeltaAlcohol_C",
+        "BP_SkillEffect_GiveDeltaAlcohol_C",
+        "BP_SkillEffect_GiveDeltaAlcohol_C",
+        "BP_SkillEffect_GiveDeltaAlcohol_C"
+      ]
+    },
+    {
+      "asset": "DA_SkillItemV2_0010",
+      "id": 10,
+      "name": "重置一饮",
+      "description": "手牌中的酒诡卡变为可出现的随机卡牌。",
+      "icon": "T_CARD_I_01_Resetshot_100_LEVEL1",
+      "requiredAlcohol": 2,
+      "randomDrawRate": 0,
+      "requiresUnopenedGlass": false,
+      "effects": [
+        "BP_SkillEffect_AddDrawCard_C",
+        "BP_SkillEffect_AddDrawCard_C",
+        "BP_SkillEffect_AddDrawCard_C",
+        "BP_SkillEffect_ChangeOtherCardRandom_C",
+        "BP_SkillEffect_ChangeOtherCardRandom_C",
+        "BP_SkillEffect_ChangeOtherCardRandom_C",
+        "BP_SkillEffect_ChangeOtherCardRandom_C"
+      ]
+    },
+    {
+      "asset": "DA_SkillItemV2_0101",
+      "id": 101,
+      "name": "恶魔之肝 Lv. 1",
+      "description": "",
+      "icon": "T_CARD_I_02_Demonliver_500_LEVEL1",
+      "requiredAlcohol": 0,
+      "randomDrawRate": 0,
+      "requiresUnopenedGlass": false,
+      "effects": [
+        "BP_SkillEffect_OffsetAlcoholResult_C"
+      ]
+    },
+    {
+      "asset": "DA_SkillItemV2_0102",
+      "id": 102,
+      "name": "恶魔之肝 Lv. 2",
+      "description": "",
+      "icon": "T_CARD_I_02_Demonliver_500_LEVEL2",
+      "requiredAlcohol": 0,
+      "randomDrawRate": 0,
+      "requiresUnopenedGlass": false,
+      "effects": [
+        "BP_SkillEffect_OffsetAlcoholResult_C"
+      ]
+    },
+    {
+      "asset": "DA_SkillItemV2_0103",
+      "id": 103,
+      "name": "恶魔之肝 Lv. 3",
+      "description": "",
+      "icon": "T_CARD_I_02_Demonliver_500_LEVEL3",
+      "requiredAlcohol": 0,
+      "randomDrawRate": 0,
+      "requiresUnopenedGlass": false,
+      "effects": [
+        "BP_SkillEffect_OffsetAlcoholResult_C"
+      ]
+    },
+    {
+      "asset": "DA_SkillItemV2_0104",
+      "id": 104,
+      "name": "恶魔之肝 Lv. MAX",
+      "description": "",
+      "icon": "T_CARD_I_02_Demonliver_500_LEVEL4",
+      "requiredAlcohol": 0,
+      "randomDrawRate": 0,
+      "requiresUnopenedGlass": false,
+      "effects": [
+        "BP_SkillEffect_OffsetAlcoholResult_C"
+      ]
+    },
+    {
+      "asset": "DA_SkillItemV2_0201",
+      "id": 201,
+      "name": "烂醉 Lv. 1",
+      "description": "",
+      "icon": "T_CARD_I_02_Baddrunk_510_LEVEL1",
+      "requiredAlcohol": 0,
+      "randomDrawRate": 0,
+      "requiresUnopenedGlass": false,
+      "effects": [
+        "BP_SkillEffect_OffsetAlcoholResult_C"
+      ]
+    },
+    {
+      "asset": "DA_SkillItemV2_0202",
+      "id": 202,
+      "name": "烂醉 Lv. 2",
+      "description": "",
+      "icon": "T_CARD_I_02_Baddrunk_510_LEVEL2",
+      "requiredAlcohol": 0,
+      "randomDrawRate": 0,
+      "requiresUnopenedGlass": false,
+      "effects": [
+        "BP_SkillEffect_OffsetAlcoholResult_C"
+      ]
+    },
+    {
+      "asset": "DA_SkillItemV2_0203",
+      "id": 203,
+      "name": "烂醉 Lv. 3",
+      "description": "",
+      "icon": "T_CARD_I_02_Baddrunk_510_LEVEL3",
+      "requiredAlcohol": 0,
+      "randomDrawRate": 0,
+      "requiresUnopenedGlass": false,
+      "effects": [
+        "BP_SkillEffect_OffsetAlcoholResult_C"
+      ]
+    },
+    {
+      "asset": "DA_SkillItemV2_0204",
+      "id": 204,
+      "name": "烂醉 Lv. MAX",
+      "description": "",
+      "icon": "T_CARD_I_02_Baddrunk_510_LEVEL4",
+      "requiredAlcohol": 0,
+      "randomDrawRate": 0,
+      "requiresUnopenedGlass": false,
+      "effects": [
+        "BP_SkillEffect_OffsetAlcoholResult_C"
+      ]
+    }
+  ],
+  "famSkills": [
+    {
+      "asset": "DA_FamSkillItem_0001",
+      "id": 1,
+      "name": "双倍",
+      "description": "",
+      "icon": "RuleIcon_01"
+    },
+    {
+      "asset": "DA_FamSkillItem_0002",
+      "id": 2,
+      "name": "三倍",
+      "description": "",
+      "icon": "RuleIcon_02"
+    },
+    {
+      "asset": "DA_FamSkillItem_0003",
+      "id": 3,
+      "name": "酒后水",
+      "description": "",
+      "icon": "RuleIcon_03"
+    },
+    {
+      "asset": "DA_FamSkillItem_0004",
+      "id": 4,
+      "name": "地狱生命之水",
+      "description": "",
+      "icon": "T_Bowl01_C"
+    },
+    {
+      "asset": "DA_FamSkillItem_0005",
+      "id": 5,
+      "name": "炼狱七宗罪",
+      "description": "",
+      "icon": "RuleIcon_05"
+    },
+    {
+      "asset": "DA_FamSkillItem_0006",
+      "id": 6,
+      "name": "阿斯塔龙舌兰",
+      "description": "",
+      "icon": "RuleIcon_06"
+    },
+    {
+      "asset": "DA_FamSkillItem_0007",
+      "id": 7,
+      "name": "混沌诡计",
+      "description": "",
+      "icon": "T_Bowl01_C"
+    },
+    {
+      "asset": "DA_FamSkillItem_0008",
+      "id": 8,
+      "name": "殊死一搏",
+      "description": "",
+      "icon": "RuleIcon_08"
+    },
+    {
+      "asset": "DA_FamSkillItem_0009",
+      "id": 9,
+      "name": "脑雾",
+      "description": "",
+      "icon": "RuleIcon_09"
+    },
+    {
+      "asset": "DA_FamSkillItem_0010",
+      "id": 10,
+      "name": "SYS_01RUL_10_00",
+      "description": "",
+      "icon": "RuleIcon_10"
+    },
+    {
+      "asset": "DA_FamSkillItem_0011",
+      "id": 11,
+      "name": "末日决战",
+      "description": "",
+      "icon": "T_Bowl01_C"
+    },
+    {
+      "asset": "DA_FamSkillItem_0012",
+      "id": 12,
+      "name": "限制",
+      "description": "",
+      "icon": "T_Bowl01_C"
+    },
+    {
+      "asset": "DA_FamSkillItem_0013",
+      "id": 13,
+      "name": "恶魔谕令",
+      "description": "",
+      "icon": "T_Bowl01_C"
+    },
+    {
+      "asset": "DA_FamSkillItem_0014",
+      "id": 14,
+      "name": "终杯宣告",
+      "description": "",
+      "icon": "T_Bowl01_C"
+    },
+    {
+      "asset": "DA_FamSkillItem_0015",
+      "id": 15,
+      "name": "宿醉",
+      "description": "",
+      "icon": "T_Bowl01_C"
+    },
+    {
+      "asset": "DA_FamSkillItem_0016",
+      "id": 16,
+      "name": "障眼洗牌",
+      "description": "",
+      "icon": "T_Bowl01_C"
+    },
+    {
+      "asset": "DA_FamSkillItem_0017",
+      "id": 17,
+      "name": "梵的祝福",
+      "description": "",
+      "icon": "T_Bowl01_C"
+    },
+    {
+      "asset": "DA_FamSkillItem_0018",
+      "id": 18,
+      "name": "禁止",
+      "description": "",
+      "icon": "T_Bowl01_C"
+    },
+    {
+      "asset": "DA_FamSkillItem_0019",
+      "id": 19,
+      "name": "诡计税",
+      "description": "",
+      "icon": "T_Bowl01_C"
+    },
+    {
+      "asset": "DA_FamSkillItem_Deck",
+      "id": 0,
+      "name": "DA_FamSkillItem_Deck",
+      "description": "",
+      "icon": null
+    }
+  ],
+  "souls": [
+    {
+      "asset": "DA_Soul_Common_Blessed01",
+      "id": "SOULS_COMMON_BLESSED01",
+      "category": "Common",
+      "name": "受祝福之魂",
+      "descriptionMain": "若是想要祝福之力，\n请将您对所犯罪孽的忏悔向我告解。",
+      "descriptionSub": "仅限下一轮，“初始手牌” +1。\n此外，酒诡卡的“醉酒度要求”-3。",
+      "requiredCoin": 50,
+      "drawWeight": 0,
+      "series": "",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Common_Drunkard01",
+      "id": "SOULS_COMMON_DRUNKARD01",
+      "category": "Common",
+      "name": "醉鬼之魂",
+      "descriptionMain": "……若想要……力量，\n就承认沉溺于酒的罪孽，向我告解吧……",
+      "descriptionSub": "仅限下一轮，“醉酒度上限” +6。",
+      "requiredCoin": 50,
+      "drawWeight": 0,
+      "series": "",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Common_Envy05",
+      "id": "SOULS_COMMON_ENVY05",
+      "category": "Common",
+      "name": "嫉妒之魂Ⅴ",
+      "descriptionMain": "若是渴求我的力量，\n就把铭刻于灵魂深处的“嫉妒之罪”向我告解，好吗？",
+      "descriptionSub": "下一轮中，地狱之酒“利维坦阿夸维特”的出现概率提升。",
+      "requiredCoin": 50,
+      "drawWeight": 0,
+      "series": "",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Common_Gluttony05",
+      "id": "SOULS_COMMON_GLUTTONY05",
+      "category": "Common",
+      "name": "暴食之魂Ⅴ",
+      "descriptionMain": "若想要俺的力量，\n就把铭刻于灵魂深处的“暴食之罪”向我告解了吧。",
+      "descriptionSub": "下一轮中，地狱之酒“别西卜波本”的出现概率提升。",
+      "requiredCoin": 50,
+      "drawWeight": 0,
+      "series": "",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Common_Greed05",
+      "id": "SOULS_COMMON_GREED05",
+      "category": "Common",
+      "name": "贪婪之魂Ⅴ",
+      "descriptionMain": "若欲求本座之力，\n便将铭刻于灵魂深处的“贪婪之罪”告解便是。",
+      "descriptionSub": "下一轮中，地狱之酒“玛门君度”的出现概率提升。",
+      "requiredCoin": 50,
+      "drawWeight": 0,
+      "series": "",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Common_Lust05",
+      "id": "SOULS_COMMON_LUST05",
+      "category": "Common",
+      "name": "色欲之魂Ⅴ",
+      "descriptionMain": "若是渴求我的力量，\n就将铭刻于灵魂深处的“色欲之罪”向我告解吧。",
+      "descriptionSub": "下一轮中，地狱之酒“阿斯莫德杏仁酒”的出现概率提升。",
+      "requiredCoin": 50,
+      "drawWeight": 0,
+      "series": "",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Common_Miser01",
+      "id": "SOULS_COMMON_MISER01",
+      "category": "Common",
+      "name": "守财奴之魂",
+      "descriptionMain": "若想要老夫的力量，\n就承认对金钱的执念，向老夫告解吧。",
+      "descriptionSub": "仅限下一轮，“硬币”的获得量变为2倍。",
+      "requiredCoin": 50,
+      "drawWeight": 0,
+      "series": "",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Common_Pride05",
+      "id": "SOULS_COMMON_PRIDE05",
+      "category": "Common",
+      "name": "傲慢之魂Ⅴ",
+      "descriptionMain": "若是渴求吾之力量，\n便将铭刻于灵魂深处的“傲慢之罪”向吾告解吧。",
+      "descriptionSub": "下一轮中，地狱之酒“路西法苦艾酒”的出现概率提升。",
+      "requiredCoin": 50,
+      "drawWeight": 0,
+      "series": "",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Common_Rejection01",
+      "id": "SOULS_COMMON_REJECTION01",
+      "category": "Common",
+      "name": "拒绝之魂",
+      "descriptionMain": "若渴求吾辈之力量，\n便承认不宽容之罪，如实告解吧。",
+      "descriptionSub": "仅限下一轮，每回合可免费额外使用1次“更改”。",
+      "requiredCoin": 50,
+      "drawWeight": 0,
+      "series": "",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Common_Sloth05",
+      "id": "SOULS_COMMON_SLOTH05",
+      "category": "Common",
+      "name": "怠惰之魂Ⅴ",
+      "descriptionMain": "若是渴求吾之力量……\n便将铭刻于灵魂深处的“怠惰之罪”向吾告解吧……",
+      "descriptionSub": "下一轮中，地狱之酒“贝尔芬格蜂蜜酒”的出现概率提升。",
+      "requiredCoin": 50,
+      "drawWeight": 0,
+      "series": "",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Common_Wrath05",
+      "id": "SOULS_COMMON_WRATH05",
+      "category": "Common",
+      "name": "愤怒之魂Ⅴ",
+      "descriptionMain": "若是渴求吾之力量，\n就将铭刻于灵魂深处的“愤怒之罪”给我好好告解！",
+      "descriptionSub": "下一轮中，地狱之酒“撒旦伏特加”的出现概率提升。",
+      "requiredCoin": 50,
+      "drawWeight": 0,
+      "series": "",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Special_Gold01",
+      "id": "SOULS_SPECIAL_GOLD01",
+      "category": "Special",
+      "name": "黄金之魂",
+      "descriptionMain": "我是你的一部分。是未得赦免的罪之碎片。\n若有吞下的勇气，便赐你“钥匙”。",
+      "descriptionSub": "手牌上限 +1。\n可引出一把特别的钥匙。",
+      "requiredCoin": 0,
+      "drawWeight": 0,
+      "series": "",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Special_Silver01",
+      "id": "SOULS_SPECIAL_SILVER01",
+      "category": "Special",
+      "name": "白银之魂",
+      "descriptionMain": "我是你的一部分，是你遗忘的罪之碎片。\n若有吞下的勇气，便赐你“钥匙”。",
+      "descriptionSub": "手牌上限 +1。\n可引出一把特别的钥匙。",
+      "requiredCoin": 0,
+      "drawWeight": 0,
+      "series": "",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Charity01",
+      "id": "SOULS_UNIQUE_CHARITY01",
+      "category": "Unique",
+      "name": "慈爱之魂",
+      "descriptionMain": "若是想要慈爱之力，\n就向我告解你对所犯罪孽的忏悔吧。",
+      "descriptionSub": "“醉酒度上限” +5。",
+      "requiredCoin": 50,
+      "drawWeight": 10,
+      "series": "Virtue",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Courage01",
+      "id": "SOULS_UNIQUE_COURAGE01",
+      "category": "Unique",
+      "name": "勇气之魂",
+      "descriptionMain": "若欲求勇气之力，\n还请向我告解你对所犯罪孽的忏悔。",
+      "descriptionSub": "“醉酒度上限” +5。",
+      "requiredCoin": 50,
+      "drawWeight": 10,
+      "series": "Virtue",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Dareka01",
+      "id": "SOULS_UNIQUE_DAREKA01",
+      "category": "Unique",
+      "name": "无名之魂Ⅰ",
+      "descriptionMain": "（若渴求力量，\n便将沉睡于灵魂深处的罪孽进行告解吧。）",
+      "descriptionSub": "酒诡卡“查验”“双杯双饮”“冷静”得到强化，可根据醉酒度解锁 Lv. 2 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 10,
+      "series": "Dareka",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Dareka02",
+      "id": "SOULS_UNIQUE_DAREKA02",
+      "category": "Unique",
+      "name": "无名之魂Ⅱ",
+      "descriptionMain": "（若渴求力量，\n便将侵蚀灵魂的罪孽进行告解吧。）",
+      "descriptionSub": "酒诡卡“查验”“双杯双饮”“冷静”得到强化，可根据醉酒度解锁 Lv. 3 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 10,
+      "series": "Dareka",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Dareka03",
+      "id": "SOULS_UNIQUE_DAREKA03",
+      "category": "Unique",
+      "name": "无名之魂Ⅲ",
+      "descriptionMain": "（若渴求力量，\n便为了证明你自己，将罪孽进行告解吧。）",
+      "descriptionSub": "酒诡卡“查验”“双杯双饮”“冷静”得到强化，可根据醉酒度解锁 Lv. MAX 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 10,
+      "series": "Dareka",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Envy01",
+      "id": "SOULS_UNIQUE_ENVY01",
+      "category": "Unique",
+      "name": "嫉妒之魂Ⅰ",
+      "descriptionMain": "若是渴求我的力量，\n就承认“嫉妒之罪”，向我告解，好吗？",
+      "descriptionSub": "地狱之酒“利维坦阿夸维特”将出现在俄罗斯轮盘中。\n饮用后的下一个抽牌环节，获得酒诡“重置一饮”。",
+      "requiredCoin": 50,
+      "drawWeight": 5,
+      "series": "Envy",
+      "unlockDrinks": [
+        "DA_Drink_0100"
+      ]
+    },
+    {
+      "asset": "DA_Soul_Unique_Envy02",
+      "id": "SOULS_UNIQUE_ENVY02",
+      "category": "Unique",
+      "name": "嫉妒之魂Ⅱ",
+      "descriptionMain": "若是渴求我的力量，\n就培育“嫉妒之罪”，向我告解，好吗？",
+      "descriptionSub": "酒诡卡“重置一饮”得到强化，\n可根据醉酒度解锁 Lv. 2 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 5,
+      "series": "Envy",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Envy03",
+      "id": "SOULS_UNIQUE_ENVY03",
+      "category": "Unique",
+      "name": "嫉妒之魂Ⅲ",
+      "descriptionMain": "若是渴求我的力量，\n就自困于“嫉妒之罪”，向我告解，好吗？",
+      "descriptionSub": "酒诡卡“重置一饮”得到强化，\n可根据醉酒度解锁 Lv. 3 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 5,
+      "series": "Envy",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Envy04",
+      "id": "SOULS_UNIQUE_ENVY04",
+      "category": "Unique",
+      "name": "嫉妒之魂Ⅳ",
+      "descriptionMain": "若是渴求我的力量，\n就将再也无法赎清的“嫉妒之罪”向我告解，好吗？",
+      "descriptionSub": "酒诡卡“重置一饮”得到强化，\n可根据醉酒度解锁 Lv. MAX 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 5,
+      "series": "Envy",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Faith01",
+      "id": "SOULS_UNIQUE_FAITH01",
+      "category": "Unique",
+      "name": "信仰之魂",
+      "descriptionMain": "若欲求信仰之力，\n便向我告解你对所犯罪孽的忏悔。",
+      "descriptionSub": "“醉酒度上限” +5。",
+      "requiredCoin": 50,
+      "drawWeight": 10,
+      "series": "Virtue",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Gluttony01",
+      "id": "SOULS_UNIQUE_GLUTTONY01",
+      "category": "Unique",
+      "name": "暴食之魂Ⅰ",
+      "descriptionMain": "若想要俺的力量，\n就承认“暴食之罪”，告解去吧。",
+      "descriptionSub": "地狱之酒“别西卜波本”将出现在俄罗斯轮盘中。\n饮用后的下一个抽牌环节，获得酒诡“兴奋剂”。",
+      "requiredCoin": 50,
+      "drawWeight": 10,
+      "series": "Gluttony",
+      "unlockDrinks": [
+        "DA_Drink_0110"
+      ]
+    },
+    {
+      "asset": "DA_Soul_Unique_Gluttony02",
+      "id": "SOULS_UNIQUE_GLUTTONY02",
+      "category": "Unique",
+      "name": "暴食之魂Ⅱ",
+      "descriptionMain": "若想要俺的力量，\n就品品“暴食之罪”的滋味，告解去吧。",
+      "descriptionSub": "酒诡卡“兴奋剂”得到强化，\n可根据醉酒度解锁 Lv. 2 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 10,
+      "series": "Gluttony",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Gluttony03",
+      "id": "SOULS_UNIQUE_GLUTTONY03",
+      "category": "Unique",
+      "name": "暴食之魂Ⅲ",
+      "descriptionMain": "若想要俺的力量，\n就把“暴食之罪”吞下肚，告解去吧。",
+      "descriptionSub": "酒诡卡“兴奋剂”得到强化，\n可根据醉酒度解锁 Lv. 3 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 10,
+      "series": "Gluttony",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Gluttony04",
+      "id": "SOULS_UNIQUE_GLUTTONY04",
+      "category": "Unique",
+      "name": "暴食之魂Ⅳ",
+      "descriptionMain": "若想要俺的力量，\n就把再也无法赎清的“暴食之罪”向我告解了吧。",
+      "descriptionSub": "酒诡卡“兴奋剂”得到强化，\n可根据醉酒度解锁 Lv. MAX 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 10,
+      "series": "Gluttony",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Greed01",
+      "id": "SOULS_UNIQUE_GREED01",
+      "category": "Unique",
+      "name": "贪婪之魂Ⅰ",
+      "descriptionMain": "若欲求本座之力，\n便承认“贪婪之罪”，告解便是。",
+      "descriptionSub": "地狱之酒“玛门君度”将出现在俄罗斯轮盘中。\n饮用后的下一个抽牌环节，获得酒诡“恶魔的祝福”。",
+      "requiredCoin": 50,
+      "drawWeight": 15,
+      "series": "Greed",
+      "unlockDrinks": [
+        "DA_Drink_0090"
+      ]
+    },
+    {
+      "asset": "DA_Soul_Unique_Greed02",
+      "id": "SOULS_UNIQUE_GREED02",
+      "category": "Unique",
+      "name": "贪婪之魂Ⅱ",
+      "descriptionMain": "若欲求本座之力，\n便渴求“贪婪之罪”，告解便是。",
+      "descriptionSub": "酒诡卡“恶魔的祝福”得到强化，\n可根据醉酒度解锁 Lv. 2 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 15,
+      "series": "Greed",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Greed03",
+      "id": "SOULS_UNIQUE_GREED03",
+      "category": "Unique",
+      "name": "贪婪之魂Ⅲ",
+      "descriptionMain": "若欲求本座之力，\n便贪求“贪婪之罪”，告解便是。",
+      "descriptionSub": "酒诡卡“恶魔的祝福”得到强化，\n可根据醉酒度解锁 Lv. 3 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 15,
+      "series": "Greed",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Greed04",
+      "id": "SOULS_UNIQUE_GREED04",
+      "category": "Unique",
+      "name": "贪婪之魂Ⅳ",
+      "descriptionMain": "若欲求本座之力，\n便将再也无法赎清的“贪婪之罪”告解便是。",
+      "descriptionSub": "酒诡卡“恶魔的祝福”得到强化，\n可根据醉酒度解锁 Lv. MAX 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 15,
+      "series": "Greed",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Hope01",
+      "id": "SOULS_UNIQUE_HOPE01",
+      "category": "Unique",
+      "name": "希望之魂",
+      "descriptionMain": "若是想要希望之力，\n就向我告解你对所犯罪孽的忏悔。",
+      "descriptionSub": "“醉酒度上限” +5。",
+      "requiredCoin": 50,
+      "drawWeight": 10,
+      "series": "Virtue",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Ice01",
+      "id": "SOULS_UNIQUE_ICE01",
+      "category": "Unique",
+      "name": "受诅咒之魂Ⅰ",
+      "descriptionMain": "嘿嘿……若你哪怕否定自我也想苟活下去，\n就承认“存在之罪”，向吾告解吧……",
+      "descriptionSub": "“醉酒度上限” +5。\n每回合可免费额外使用1次“更改”。",
+      "requiredCoin": 10,
+      "drawWeight": 0,
+      "series": "",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Ice02",
+      "id": "SOULS_UNIQUE_ICE02",
+      "category": "Unique",
+      "name": "受诅咒之魂Ⅱ",
+      "descriptionMain": "嘿嘿……若你哪怕否定自我也想苟活下去，\n就承认“存在之罪”，向吾告解吧……",
+      "descriptionSub": "“醉酒度上限” +8。\n每回合可免费额外使用1次“更改”。",
+      "requiredCoin": 10,
+      "drawWeight": 0,
+      "series": "",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Ice03",
+      "id": "SOULS_UNIQUE_ICE03",
+      "category": "Unique",
+      "name": "受诅咒之魂Ⅲ",
+      "descriptionMain": "嘿嘿……若你哪怕否定自我也想苟活下去，\n就承认“存在之罪”，向吾告解吧……",
+      "descriptionSub": "“醉酒度上限” +12。\n每回合可免费额外使用1次“更改”。",
+      "requiredCoin": 10,
+      "drawWeight": 0,
+      "series": "",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Justice01",
+      "id": "SOULS_UNIQUE_JUSTICE01",
+      "category": "Unique",
+      "name": "正义之魂",
+      "descriptionMain": "若想要正义之力，\n就向我告解你对所犯罪孽的忏悔吧！",
+      "descriptionSub": "“醉酒度上限” +5。",
+      "requiredCoin": 50,
+      "drawWeight": 10,
+      "series": "Virtue",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Lust01",
+      "id": "SOULS_UNIQUE_LUST01",
+      "category": "Unique",
+      "name": "色欲之魂Ⅰ",
+      "descriptionMain": "若是渴求我的力量，\n就承认“色欲之罪”，好好告解吧。",
+      "descriptionSub": "地狱之酒“阿斯莫德杏仁酒”将出现在俄罗斯轮盘中。\n饮用后的下一个抽牌环节，获得酒诡“呕吐之吻”。",
+      "requiredCoin": 50,
+      "drawWeight": 5,
+      "series": "Lust",
+      "unlockDrinks": [
+        "DA_Drink_0070"
+      ]
+    },
+    {
+      "asset": "DA_Soul_Unique_Lust02",
+      "id": "SOULS_UNIQUE_LUST02",
+      "category": "Unique",
+      "name": "色欲之魂Ⅱ",
+      "descriptionMain": "若是渴求我的力量，\n就渴求“色欲之罪”，好好告解吧。",
+      "descriptionSub": "酒诡卡“呕吐之吻”得到强化，\n可根据醉酒度解锁 Lv. 2 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 5,
+      "series": "Lust",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Lust03",
+      "id": "SOULS_UNIQUE_LUST03",
+      "category": "Unique",
+      "name": "色欲之魂Ⅲ",
+      "descriptionMain": "若是渴求我的力量，\n就沉溺于“色欲之罪”，好好告解吧。",
+      "descriptionSub": "酒诡卡“呕吐之吻”得到强化，\n可根据醉酒度解锁 Lv. 3 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 5,
+      "series": "Lust",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Lust04",
+      "id": "SOULS_UNIQUE_LUST04",
+      "category": "Unique",
+      "name": "色欲之魂Ⅳ",
+      "descriptionMain": "若是渴求我的力量，\n就将再也无法赎清的“色欲之罪”向我告解吧。",
+      "descriptionSub": "酒诡卡“呕吐之吻”得到强化，\n可根据醉酒度解锁 Lv. MAX 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 5,
+      "series": "Lust",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Order01",
+      "id": "SOULS_UNIQUE_ORDER01",
+      "category": "Unique",
+      "name": "秩序之魂",
+      "descriptionMain": "若欲求力量之秩序，\n便向我告解你对所犯罪孽的忏悔。",
+      "descriptionSub": "“醉酒度上限” +5。",
+      "requiredCoin": 50,
+      "drawWeight": 10,
+      "series": "Virtue",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Pride01",
+      "id": "SOULS_UNIQUE_PRIDE01",
+      "category": "Unique",
+      "name": "傲慢之魂Ⅰ",
+      "descriptionMain": "若是渴求吾之力量，\n便承认“傲慢之罪”，向吾告解吧。",
+      "descriptionSub": "地狱之酒“路西法苦艾酒”将出现在俄罗斯轮盘中。\n饮用后的下一个抽牌环节，获得酒诡“天堂地狱”。",
+      "requiredCoin": 50,
+      "drawWeight": 15,
+      "series": "Pride",
+      "unlockDrinks": [
+        "DA_Drink_0050"
+      ]
+    },
+    {
+      "asset": "DA_Soul_Unique_Pride02",
+      "id": "SOULS_UNIQUE_PRIDE02",
+      "category": "Unique",
+      "name": "傲慢之魂Ⅱ",
+      "descriptionMain": "若是渴求吾之力量，\n便以“傲慢之罪”为荣，向吾告解吧。",
+      "descriptionSub": "酒诡卡“天堂地狱”得到强化，\n可根据醉酒度解锁 Lv. 2 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 15,
+      "series": "Pride",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Pride03",
+      "id": "SOULS_UNIQUE_PRIDE03",
+      "category": "Unique",
+      "name": "傲慢之魂Ⅲ",
+      "descriptionMain": "若是渴求吾之力量，\n便以“傲慢之罪”为傲，向吾告解吧。",
+      "descriptionSub": "酒诡卡“天堂地狱”得到强化，\n可根据醉酒度解锁 Lv. 3 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 15,
+      "series": "Pride",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Pride04",
+      "id": "SOULS_UNIQUE_PRIDE04",
+      "category": "Unique",
+      "name": "傲慢之魂Ⅳ",
+      "descriptionMain": "若是渴求吾之力量，\n便将已然无法赎清的“傲慢之罪”向吾告解吧。",
+      "descriptionSub": "酒诡卡“天堂地狱”得到强化，\n可根据醉酒度解锁 Lv. MAX 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 15,
+      "series": "Pride",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Prudence01",
+      "id": "SOULS_UNIQUE_PRUDENCE01",
+      "category": "Unique",
+      "name": "深思之魂",
+      "descriptionMain": "若想要深思之力，\n便向我告解你对所犯罪孽的忏悔吧。",
+      "descriptionSub": "“醉酒度上限” +5。",
+      "requiredCoin": 50,
+      "drawWeight": 10,
+      "series": "Virtue",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Sloth01",
+      "id": "SOULS_UNIQUE_SLOTH01",
+      "category": "Unique",
+      "name": "怠惰之魂Ⅰ",
+      "descriptionMain": "若是渴求吾之力量……\n便承认“怠惰之罪”，向吾告解吧……",
+      "descriptionSub": "地狱之酒“贝尔芬格蜂蜜酒”将出现在俄罗斯轮盘中。\n饮用后的下一个抽牌环节，获得酒诡“错乱之钟”。",
+      "requiredCoin": 50,
+      "drawWeight": 10,
+      "series": "Sloth",
+      "unlockDrinks": [
+        "DA_Drink_0060"
+      ]
+    },
+    {
+      "asset": "DA_Soul_Unique_Sloth02",
+      "id": "SOULS_UNIQUE_SLOTH02",
+      "category": "Unique",
+      "name": "怠惰之魂Ⅱ",
+      "descriptionMain": "若是渴求吾之力量……\n便纵容“怠惰之罪”，向吾告解吧……",
+      "descriptionSub": "酒诡卡“错乱之钟”得到强化，\n可根据醉酒度解锁 Lv. 2 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 10,
+      "series": "Sloth",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Sloth03",
+      "id": "SOULS_UNIQUE_SLOTH03",
+      "category": "Unique",
+      "name": "怠惰之魂Ⅲ",
+      "descriptionMain": "若是渴求吾之力量……\n便沉溺于怠惰之罪，向吾告解吧……",
+      "descriptionSub": "酒诡卡“错乱之钟”得到强化，\n可根据醉酒度解锁 Lv. 3 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 10,
+      "series": "Sloth",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Sloth04",
+      "id": "SOULS_UNIQUE_SLOTH04",
+      "category": "Unique",
+      "name": "怠惰之魂Ⅳ",
+      "descriptionMain": "若是渴求吾之力量……\n便将再也无法赎清的“怠惰之罪”向吾告解吧……",
+      "descriptionSub": "酒诡卡“错乱之钟”得到强化，\n可根据醉酒度解锁 Lv. MAX 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 10,
+      "series": "Sloth",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Wrath01",
+      "id": "SOULS_UNIQUE_WRATH01",
+      "category": "Unique",
+      "name": "愤怒之魂Ⅰ",
+      "descriptionMain": "若是渴求吾之力量，\n就承认“愤怒之罪”，给我好好告解。",
+      "descriptionSub": "地狱之酒“撒旦伏特加”将出现在俄罗斯轮盘中。\n饮用后的下一个抽牌环节，获得酒诡“碎杯破局”。",
+      "requiredCoin": 50,
+      "drawWeight": 20,
+      "series": "Wrath",
+      "unlockDrinks": [
+        "DA_Drink_0080"
+      ]
+    },
+    {
+      "asset": "DA_Soul_Unique_Wrath02",
+      "id": "SOULS_UNIQUE_WRATH02",
+      "category": "Unique",
+      "name": "愤怒之魂Ⅱ",
+      "descriptionMain": "若是渴求吾之力量，\n就赞颂“愤怒之罪”，给我好好告解。",
+      "descriptionSub": "酒诡卡“碎杯破局”得到强化，\n可根据醉酒度解锁 Lv. 2 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 20,
+      "series": "Wrath",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Wrath03",
+      "id": "SOULS_UNIQUE_WRATH03",
+      "category": "Unique",
+      "name": "愤怒之魂Ⅲ",
+      "descriptionMain": "若是渴求吾之力量，\n就燃起“愤怒之罪”，给我好好告解。",
+      "descriptionSub": "酒诡卡“碎杯破局”得到强化，\n可根据醉酒度解锁 Lv. 3 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 20,
+      "series": "Wrath",
+      "unlockDrinks": []
+    },
+    {
+      "asset": "DA_Soul_Unique_Wrath04",
+      "id": "SOULS_UNIQUE_WRATH04",
+      "category": "Unique",
+      "name": "愤怒之魂Ⅳ",
+      "descriptionMain": "若是渴求吾之力量，\n就将再也无法赎清的“愤怒之罪”给我好好告解。",
+      "descriptionSub": "酒诡卡“碎杯破局”得到强化，\n可根据醉酒度解锁 Lv. MAX 的效果。",
+      "requiredCoin": 50,
+      "drawWeight": 20,
+      "series": "Wrath",
+      "unlockDrinks": []
+    }
+  ]
+}

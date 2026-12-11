@@ -1,0 +1,72 @@
+# Builds the native SwiftUI rewrite (native/) as an unsigned iOS app.
+# Does NOT replace build-ios.yml — that workflow still builds the Capacitor web prototype.
+name: Build native iOS app
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'native/**'
+      - 'src/generated/gameRules.json'
+      - '.github/workflows/build-native-ios.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sync gameRules.json from web prototype
+        run: cp ../src/generated/gameRules.json Resources/gameRules.json
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned iOS app
+        run: |
+          xcodebuild -project PukeyGoddessNative.xcodeproj \
+            -scheme PukeyGoddessNative -configuration Release \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            build
+
+      - name: Run unit tests on simulator
+        continue-on-error: true
+        run: |
+          xcodebuild test \
+            -project PukeyGoddessNative.xcodeproj \
+            -scheme PukeyGoddessNative \
+            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            -derivedDataPath "$RUNNER_TEMP/TestDerivedData" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH=$(find "$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' | head -1)
+          if [ -z "$APP_PATH" ]; then
+            echo "App bundle not found" >&2
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP_PATH" "$RUNNER_TEMP/ipa/Payload/PukeyGoddess.app"
+          ditto -c -k --sequesterRsrc --keepParent "$RUNNER_TEMP/ipa/Payload" "$RUNNER_TEMP/PukeyGoddessNative-unsigned.ipa"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PukeyGoddessNative-unsigned-IPA
+          path: ${{ runner.temp }}/PukeyGoddessNative-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14

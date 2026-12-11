@@ -38,3 +38,11 @@ npm run build
 - `src/game.test.ts`：规则单元测试
 - `src/gameData.ts`：已识别资产标识及明确标为临时的演示效果
 - `.github/workflows/build-ios.yml`：macOS 云构建工作流
+
+## 原生重写（native/）
+
+`native/` 是**原生 iOS 重写的第一阶段骨架**：SwiftUI 界面 + 纯 Swift 游戏引擎，
+规则与 `src/game.ts` 保持 1:1 parity（掷硬币、加权抽牌、醉意/护盾、灵魂商店、结局解锁），
+数据直接解码 `src/generated/gameRules.json` 的同步拷贝。它与本 web 原型并存，
+由独立的 `.github/workflows/build-native-ios.yml` 在 macos-15 上构建 unsigned IPA
+并跑 XCTest（best effort）。Windows 本机无法编译 Swift，详见 `native/README.md`。

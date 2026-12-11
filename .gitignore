@@ -4,3 +4,4 @@ ios
 public/media
 *.ipa
 .DS_Store
+native/*.xcodeproj

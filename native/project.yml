@@ -1,0 +1,49 @@
+name: PukeyGoddessNative
+options:
+  bundleIdPrefix: com.pukeygoddess
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+
+targets:
+  PukeyGoddessNative:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources/GameCore
+      - path: Sources/PukeyGoddessApp
+      - path: Resources/gameRules.json
+    settings:
+      base:
+        INFOPLIST_FILE: Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.pukeygoddess.native
+        PRODUCT_NAME: PukeyGoddess
+        SWIFT_VERSION: "5.9"
+        CODE_SIGN_STYLE: Manual
+        DEVELOPMENT_TEAM: ""
+        CODE_SIGN_IDENTITY: ""
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "0.1.0"
+
+  GameCoreTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests/GameCoreTests
+      - path: Sources/GameCore
+      - path: Resources/gameRules.json
+    settings:
+      base:
+        SWIFT_VERSION: "5.9"
+
+schemes:
+  PukeyGoddessNative:
+    build:
+      targets:
+        PukeyGoddessNative: all
+        GameCoreTests:
+          - test
+    test:
+      targets:
+        - GameCoreTests
