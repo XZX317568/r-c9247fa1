@@ -1,0 +1,690 @@
+//
+//  Engine2Types.swift
+//  GameCore2 — 1:1 port of src/engine2/types.ts.
+//
+//  Type naming uses the `E2` prefix because GameCore2 is compiled into the
+//  same module as the v1 GameCore sources (see project.yml) and must not
+//  collide with v1 type names.
+//
+//  Numeric parity note: TS uses `number` everywhere. Alcohol/limit values
+//  are ported as Double (halving/flooring semantics preserved explicitly);
+//  counts, indexes, ranks and coins stay Int.
+//
+
+import Foundation
+
+public typealias E2Random = () -> Double
+
+/// Default production randomness — the TS equivalent is `Math.random`.
+public func e2SystemRandom() -> Double {
+    Double.random(in: 0..<1)
+}
+
+// MARK: - 静态数据类型（语义目录正则化后）
+
+public struct E2SkillEffect: Equatable {
+    /// 例: 'BP_SkillEffect_SelectGlass_CheckGlassAlcohol_C'
+    public var effectClass: String
+    /// camelCase 参数表（如 randomPercent / multiply / value）
+    public var params: [String: AnyCodable]
+
+    public init(effectClass: String, params: [String: AnyCodable]) {
+        self.effectClass = effectClass
+        self.params = params
+    }
+}
+
+public struct E2SkillRank: Equatable {
+    public var rank: Int
+    public var description: String
+    public var effects: [E2SkillEffect]
+
+    public init(rank: Int, description: String, effects: [E2SkillEffect]) {
+        self.rank = rank
+        self.description = description
+        self.effects = effects
+    }
+}
+
+public struct E2PlayerSkillDef: Equatable {
+    public var asset: String
+    public var id: Int
+    public var name: String
+    public var requiredAlcohol: Double
+    /// spec §4 (A9): rank 阈值表
+    public var rankRequiredAlcohol: [Double]
+    public var rankOffsetFromAlcoholMax: Bool
+    public var randomDrawRate: Double
+    /// spec §2 (A4): 手牌衰减系数，nil 不衰减
+    public var handCountDrawDecay: Double?
+    public var forceMoveToSelectGlass: Bool
+    public var requiresUnopenedGlass: Bool
+    public var skillType: String
+    public var isSpecial: Bool
+    /// 被动卡（恶魔之肝/烂醉）：打不出的 BuffDebuff
+    public var passive: Bool
+    public var ranks: [E2SkillRank]
+
+    public init(asset: String, id: Int, name: String, requiredAlcohol: Double,
+                rankRequiredAlcohol: [Double], rankOffsetFromAlcoholMax: Bool,
+                randomDrawRate: Double, handCountDrawDecay: Double?,
+                forceMoveToSelectGlass: Bool, requiresUnopenedGlass: Bool,
+                skillType: String, isSpecial: Bool, passive: Bool, ranks: [E2SkillRank]) {
+        self.asset = asset
+        self.id = id
+        self.name = name
+        self.requiredAlcohol = requiredAlcohol
+        self.rankRequiredAlcohol = rankRequiredAlcohol
+        self.rankOffsetFromAlcoholMax = rankOffsetFromAlcoholMax
+        self.randomDrawRate = randomDrawRate
+        self.handCountDrawDecay = handCountDrawDecay
+        self.forceMoveToSelectGlass = forceMoveToSelectGlass
+        self.requiresUnopenedGlass = requiresUnopenedGlass
+        self.skillType = skillType
+        self.isSpecial = isSpecial
+        self.passive = passive
+        self.ranks = ranks
+    }
+}
+
+public struct E2DrinkSkillEntry: Equatable {
+    public var skill: String
+    public var weight: Double
+
+    public init(skill: String, weight: Double) {
+        self.skill = skill
+        self.weight = weight
+    }
+}
+
+public struct E2DrinkDef: Equatable {
+    public var asset: String
+    public var id: Int
+    public var name: String
+    public var alcohol: Double
+    public var tp: Double
+    public var drawOnlyByTransform: Bool
+    public var ignorePerGlassAlcoholEffects: Bool
+    public var isSpecial: Bool
+    public var alcoholFollowsBartender: Bool
+    public var additionalSpecialSkill: String?
+    /// 喝酒后概率获得技能卡权重表
+    public var additionalSkills: [E2DrinkSkillEntry]
+
+    public init(asset: String, id: Int, name: String, alcohol: Double, tp: Double,
+                drawOnlyByTransform: Bool, ignorePerGlassAlcoholEffects: Bool,
+                isSpecial: Bool, alcoholFollowsBartender: Bool,
+                additionalSpecialSkill: String?, additionalSkills: [E2DrinkSkillEntry]) {
+        self.asset = asset
+        self.id = id
+        self.name = name
+        self.alcohol = alcohol
+        self.tp = tp
+        self.drawOnlyByTransform = drawOnlyByTransform
+        self.ignorePerGlassAlcoholEffects = ignorePerGlassAlcoholEffects
+        self.isSpecial = isSpecial
+        self.alcoholFollowsBartender = alcoholFollowsBartender
+        self.additionalSpecialSkill = additionalSpecialSkill
+        self.additionalSkills = additionalSkills
+    }
+}
+
+public struct E2FamRuleDef: Equatable {
+    public var asset: String
+    public var id: Int
+    public var name: String
+    /// spec §5: 'Rule' / 'Bottle' / 'Card' 三族（nil 归入概率/其他）
+    public var category: String?
+    public var description: String
+    /// BCS/GA 能力类名列表（数据驱动修饰器分发依据）
+    public var abilityClasses: [String]
+    /// spec §5 (A13): 倍率/强度系数
+    public var eventMagnitude: Double?
+
+    public init(asset: String, id: Int, name: String, category: String?,
+                description: String, abilityClasses: [String], eventMagnitude: Double?) {
+        self.asset = asset
+        self.id = id
+        self.name = name
+        self.category = category
+        self.description = description
+        self.abilityClasses = abilityClasses
+        self.eventMagnitude = eventMagnitude
+    }
+}
+
+public struct E2TransformRule: Equatable {
+    public var sourceDrink: String
+    public var targetDrink: String
+    public var rate: Double
+    public var requireTargetUnlocked: Bool
+
+    public init(sourceDrink: String, targetDrink: String, rate: Double, requireTargetUnlocked: Bool) {
+        self.sourceDrink = sourceDrink
+        self.targetDrink = targetDrink
+        self.rate = rate
+        self.requireTargetUnlocked = requireTargetUnlocked
+    }
+}
+
+public struct E2DeckPattern: Equatable {
+    public var strongCount: Int
+    public var weakCount: Int
+    public var weight: Double
+
+    public init(strongCount: Int, weakCount: Int, weight: Double) {
+        self.strongCount = strongCount
+        self.weakCount = weakCount
+        self.weight = weight
+    }
+}
+
+public struct E2LevelRound: Equatable {
+    public var roundIndex: Int
+    public var famAlcoholMax: Double
+    public var rerollCostBaseOverride: Double
+
+    public init(roundIndex: Int, famAlcoholMax: Double, rerollCostBaseOverride: Double) {
+        self.roundIndex = roundIndex
+        self.famAlcoholMax = famAlcoholMax
+        self.rerollCostBaseOverride = rerollCostBaseOverride
+    }
+}
+
+public struct E2FamSkillEntry: Equatable {
+    public var skill: String
+    public var weight: Double
+    public var changeCost: Double
+
+    public init(skill: String, weight: Double, changeCost: Double) {
+        self.skill = skill
+        self.weight = weight
+        self.changeCost = changeCost
+    }
+}
+
+public struct E2FamSkillCombo: Equatable {
+    public var skillA: String?
+    public var skillB: String?
+    public var weight: Double
+    public var randomPair: Bool
+
+    public init(skillA: String?, skillB: String?, weight: Double, randomPair: Bool) {
+        self.skillA = skillA
+        self.skillB = skillB
+        self.weight = weight
+        self.randomPair = randomPair
+    }
+}
+
+public struct E2LevelDef: Equatable {
+    public var asset: String
+    public var rounds: [E2LevelRound]
+    public var rerollCostBase: Double?
+    public var advanceKeyItems: [String]
+    public var requireScriptApproval: Bool
+    public var requiredLevelWinCount: Int?
+    public var famSkillItems: [E2FamSkillEntry]
+    public var famSkillComboBaseChance: Double?
+    public var famSkillCombos: [E2FamSkillCombo]
+
+    public init(asset: String, rounds: [E2LevelRound], rerollCostBase: Double?,
+                advanceKeyItems: [String], requireScriptApproval: Bool,
+                requiredLevelWinCount: Int?, famSkillItems: [E2FamSkillEntry],
+                famSkillComboBaseChance: Double?, famSkillCombos: [E2FamSkillCombo]) {
+        self.asset = asset
+        self.rounds = rounds
+        self.rerollCostBase = rerollCostBase
+        self.advanceKeyItems = advanceKeyItems
+        self.requireScriptApproval = requireScriptApproval
+        self.requiredLevelWinCount = requiredLevelWinCount
+        self.famSkillItems = famSkillItems
+        self.famSkillComboBaseChance = famSkillComboBaseChance
+        self.famSkillCombos = famSkillCombos
+    }
+}
+
+// MARK: - 灵魂定义（spec §6 三层结构）
+
+public struct E2SoulAppearCondition: Equatable {
+    public var requiredSoulIDs: [String]?
+    public var minGameLevel: Int?
+    public var allowedGameLevels: [Int]?
+    public var requiredLevelWinCount: Int?
+    public var requiredUnlockedSpecialDrinkCount: Int?
+
+    public init(requiredSoulIDs: [String]? = nil, minGameLevel: Int? = nil,
+                allowedGameLevels: [Int]? = nil, requiredLevelWinCount: Int? = nil,
+                requiredUnlockedSpecialDrinkCount: Int? = nil) {
+        self.requiredSoulIDs = requiredSoulIDs
+        self.minGameLevel = minGameLevel
+        self.allowedGameLevels = allowedGameLevels
+        self.requiredLevelWinCount = requiredLevelWinCount
+        self.requiredUnlockedSpecialDrinkCount = requiredUnlockedSpecialDrinkCount
+    }
+}
+
+public struct E2SoulAcquireEffect: Equatable {
+    public var grantKeyItems: [String]
+    public var rankUpSkillItems: [String]
+    public var rankUpTo: Int?
+    public var unlockDrinks: [String]
+
+    public init(grantKeyItems: [String] = [], rankUpSkillItems: [String] = [],
+                rankUpTo: Int? = nil, unlockDrinks: [String] = []) {
+        self.grantKeyItems = grantKeyItems
+        self.rankUpSkillItems = rankUpSkillItems
+        self.rankUpTo = rankUpTo
+        self.unlockDrinks = unlockDrinks
+    }
+}
+
+public struct E2SoulPassiveEffect: Equatable {
+    public var handLimitBonus: Int?
+    public var alcoholMaxBonus: Double?
+    public var freeChangeCountBonus: Int?
+
+    public init(handLimitBonus: Int? = nil, alcoholMaxBonus: Double? = nil, freeChangeCountBonus: Int? = nil) {
+        self.handLimitBonus = handLimitBonus
+        self.alcoholMaxBonus = alcoholMaxBonus
+        self.freeChangeCountBonus = freeChangeCountBonus
+    }
+}
+
+public struct E2SkillWeight: Equatable {
+    public var skill: String
+    public var weight: Double
+
+    public init(skill: String, weight: Double) {
+        self.skill = skill
+        self.weight = weight
+    }
+}
+
+public struct E2DrinkRateBoost: Equatable {
+    public var drink: String
+    public var boost: Double
+
+    public init(drink: String, boost: Double) {
+        self.drink = drink
+        self.boost = boost
+    }
+}
+
+public struct E2SoulNextRoundEffect: Equatable {
+    public var requiredAlcoholOffset: Double?
+    public var drawSkillItemCount: Int?
+    public var drawSkillItemCandidates: [E2SkillWeight]
+    public var alcoholMaxBonus: Double?
+    public var coinGainedMultiplier: Double?
+    public var freeChangeCountBonus: Int?
+    public var specialDrinkRateBoosts: [E2DrinkRateBoost]
+
+    public init(requiredAlcoholOffset: Double? = nil, drawSkillItemCount: Int? = nil,
+                drawSkillItemCandidates: [E2SkillWeight] = [], alcoholMaxBonus: Double? = nil,
+                coinGainedMultiplier: Double? = nil, freeChangeCountBonus: Int? = nil,
+                specialDrinkRateBoosts: [E2DrinkRateBoost] = []) {
+        self.requiredAlcoholOffset = requiredAlcoholOffset
+        self.drawSkillItemCount = drawSkillItemCount
+        self.drawSkillItemCandidates = drawSkillItemCandidates
+        self.alcoholMaxBonus = alcoholMaxBonus
+        self.coinGainedMultiplier = coinGainedMultiplier
+        self.freeChangeCountBonus = freeChangeCountBonus
+        self.specialDrinkRateBoosts = specialDrinkRateBoosts
+    }
+}
+
+public struct E2SoulDef: Equatable {
+    public var asset: String
+    public var id: String
+    public var name: String
+    public var requiredCoin: Int
+    public var drawWeight: Double?
+    public var appearOn: String? // 'Win' | 'Lose' | nil
+    public var guaranteedWhenAvailable: Bool
+    public var appearCondition: E2SoulAppearCondition
+    public var acquireEffect: E2SoulAcquireEffect
+    public var passiveEffect: E2SoulPassiveEffect
+    public var nextRoundEffect: E2SoulNextRoundEffect
+
+    public init(asset: String, id: String, name: String, requiredCoin: Int,
+                drawWeight: Double?, appearOn: String?, guaranteedWhenAvailable: Bool,
+                appearCondition: E2SoulAppearCondition, acquireEffect: E2SoulAcquireEffect,
+                passiveEffect: E2SoulPassiveEffect, nextRoundEffect: E2SoulNextRoundEffect) {
+        self.asset = asset
+        self.id = id
+        self.name = name
+        self.requiredCoin = requiredCoin
+        self.drawWeight = drawWeight
+        self.appearOn = appearOn
+        self.guaranteedWhenAvailable = guaranteedWhenAvailable
+        self.appearCondition = appearCondition
+        self.acquireEffect = acquireEffect
+        self.passiveEffect = passiveEffect
+        self.nextRoundEffect = nextRoundEffect
+    }
+}
+
+// MARK: - 运行时状态
+
+public struct E2Glass: Equatable {
+    public var id: Int
+    public var drinkAsset: String
+    /// 当前结算度数（恶魔的祝福、双倍规则等修改后的动态值）
+    public var alcohol: Double
+    /// 原始度数
+    public var baseAlcohol: Double
+    public var revealed: Bool
+    public var consumed: Bool
+    /// 喝酒后概率获得的技能卡（上桌时按权重表预抽，nil 无）
+    public var attachedSkill: String?
+    /// 特殊附带技能（路西法苦艾酒等特殊酒）
+    public var specialSkill: String?
+
+    public init(id: Int, drinkAsset: String, alcohol: Double, baseAlcohol: Double,
+                revealed: Bool, consumed: Bool, attachedSkill: String?, specialSkill: String?) {
+        self.id = id
+        self.drinkAsset = drinkAsset
+        self.alcohol = alcohol
+        self.baseAlcohol = baseAlcohol
+        self.revealed = revealed
+        self.consumed = consumed
+        self.attachedSkill = attachedSkill
+        self.specialSkill = specialSkill
+    }
+}
+
+/// spec §5: 规则修饰系统 —— 当轮叠加的数据驱动修饰器
+public struct E2RoundModifiers: Equatable {
+    /// 双倍/三倍：硬币与度数倍率
+    public var magnitude: Double
+    /// 恶魔谕令：梵喝酒降醉意
+    public var famDrinkReducesAlcohol: Bool
+    /// 终杯宣告：需超醉（上限+10）才能打倒梵
+    public var overkillOnlyFinish: Bool
+    /// 梵的祝福：不喝比梵更高度数的酒则上限-10
+    public var playerMaxDownUnlessStronger: Bool
+    /// 诡计税：用卡耗硬币
+    public var trickTax: Bool
+    /// 脑雾：用卡醉意需求+20
+    public var brainFog: Bool
+    /// 限制：只能用这一种卡（nil 不限制）
+    public var lockedTrickType: String?
+    /// 障眼洗牌：手牌背面朝上随机排列
+    public var blindShuffle: Bool
+    /// 禁止：被禁用的手牌 index 列表
+    public var sealedHandIndexes: [Int]
+    /// 炼狱七宗罪：特殊酒概率 ×2
+    public var specialDrinkRateMultiplier: Double
+    /// Bottle 混入候选池的额外酒
+    public var extraPoolDrinks: [String]
+    /// 殊死一搏：候选池只留 ≥5 度
+    public var suddenDeath: Bool
+    /// 末日决战：候选池只剩水/地狱生命之水
+    public var armageddon: Bool
+    /// 本轮回生效的规则资产（展示/调试）
+    public var activeRules: [String]
+
+    public init(magnitude: Double, famDrinkReducesAlcohol: Bool, overkillOnlyFinish: Bool,
+                playerMaxDownUnlessStronger: Bool, trickTax: Bool, brainFog: Bool,
+                lockedTrickType: String?, blindShuffle: Bool, sealedHandIndexes: [Int],
+                specialDrinkRateMultiplier: Double, extraPoolDrinks: [String],
+                suddenDeath: Bool, armageddon: Bool, activeRules: [String]) {
+        self.magnitude = magnitude
+        self.famDrinkReducesAlcohol = famDrinkReducesAlcohol
+        self.overkillOnlyFinish = overkillOnlyFinish
+        self.playerMaxDownUnlessStronger = playerMaxDownUnlessStronger
+        self.trickTax = trickTax
+        self.brainFog = brainFog
+        self.lockedTrickType = lockedTrickType
+        self.blindShuffle = blindShuffle
+        self.sealedHandIndexes = sealedHandIndexes
+        self.specialDrinkRateMultiplier = specialDrinkRateMultiplier
+        self.extraPoolDrinks = extraPoolDrinks
+        self.suddenDeath = suddenDeath
+        self.armageddon = armageddon
+        self.activeRules = activeRules
+    }
+
+    /// TS `emptyModifiers()`
+    public static func empty() -> E2RoundModifiers {
+        E2RoundModifiers(
+            magnitude: 1,
+            famDrinkReducesAlcohol: false,
+            overkillOnlyFinish: false,
+            playerMaxDownUnlessStronger: false,
+            trickTax: false,
+            brainFog: false,
+            lockedTrickType: nil,
+            blindShuffle: false,
+            sealedHandIndexes: [],
+            specialDrinkRateMultiplier: 1,
+            extraPoolDrinks: [],
+            suddenDeath: false,
+            armageddon: false,
+            activeRules: []
+        )
+    }
+}
+
+public struct E2HandCard: Equatable {
+    public var asset: String
+    /// 被动卡剩余回合数（AutoRemoveRemainTurn=2，数据已证实）
+    public var remainingTurns: Int?
+    /// 障眼洗牌时为 true（背面朝上）
+    public var faceDown: Bool
+
+    public init(asset: String, remainingTurns: Int?, faceDown: Bool) {
+        self.asset = asset
+        self.remainingTurns = remainingTurns
+        self.faceDown = faceDown
+    }
+}
+
+public struct E2DrawBonus: Equatable {
+    public var asset: String
+    public var count: Int
+    public var chance: Double
+
+    public init(asset: String, count: Int, chance: Double) {
+        self.asset = asset
+        self.count = count
+        self.chance = chance
+    }
+}
+
+public struct E2PendingTrick: Equatable {
+    /// 双杯双饮：玩家需选两杯
+    public var doubleDrink: Bool
+    /// 双杯双饮减半概率（0-100，0 无）
+    public var doubleDrinkHalveChance: Double
+    /// 错乱之钟：梵喝两杯
+    public var madnessBell: Bool
+    /// 碎杯破局：跳过玩家选杯
+    public var skipPlayerSelect: Bool
+    /// 呕吐之吻：本回合醉意增量转移给梵
+    public var pukeyKiss: Bool
+    /// 呕吐之吻：下次抽牌后手牌替换为查验列表（空数组=清空）
+    public var pukeyKissReplacements: [String]?
+    /// 碎杯破局/重置一饮：抽牌时额外查验卡及其触发概率
+    public var pendingDrawBonuses: [E2DrawBonus]
+
+    public init(doubleDrink: Bool, doubleDrinkHalveChance: Double, madnessBell: Bool,
+                skipPlayerSelect: Bool, pukeyKiss: Bool, pukeyKissReplacements: [String]?,
+                pendingDrawBonuses: [E2DrawBonus]) {
+        self.doubleDrink = doubleDrink
+        self.doubleDrinkHalveChance = doubleDrinkHalveChance
+        self.madnessBell = madnessBell
+        self.skipPlayerSelect = skipPlayerSelect
+        self.pukeyKiss = pukeyKiss
+        self.pukeyKissReplacements = pukeyKissReplacements
+        self.pendingDrawBonuses = pendingDrawBonuses
+    }
+
+    public static func empty() -> E2PendingTrick {
+        E2PendingTrick(
+            doubleDrink: false,
+            doubleDrinkHalveChance: 0,
+            madnessBell: false,
+            skipPlayerSelect: false,
+            pukeyKiss: false,
+            pukeyKissReplacements: nil,
+            pendingDrawBonuses: []
+        )
+    }
+}
+
+public enum E2Phase: String, Equatable {
+    case playDrinkToBoard   // spec §2.1 上酒（可重掷）
+    case shuffleDrinks      // spec §2.2 洗牌（演出，无决策）
+    case selectTrickCard    // spec §2.3 出卡
+    case selectGlassPlayer  // spec §2.4 玩家选杯
+    case selectedGlassBoth  // spec §2.6 锁定
+    case cheer              // spec §2.7 Cheer 结算
+    case drawCard           // spec §2.8 抽卡阶段
+    case ruleProposal       // spec §2.9 女神规则提案
+    case soulBar            // spec §6 灵魂酒吧（胜利后）
+    case continueOrLeave    // spec §8 继续/离开选择
+    case gameOver
+    case victory
+}
+
+public enum E2Winner: String, Equatable {
+    case player, goddess, draw
+}
+
+public enum E2Difficulty: String, Equatable {
+    case normal, hard
+}
+
+public enum E2RoundStarter: String, Equatable {
+    case player, bartender
+}
+
+public struct E2DrawCandidate: Equatable {
+    public var skill: String
+    public var weight: Double
+    public var count: Int
+
+    public init(skill: String, weight: Double, count: Int) {
+        self.skill = skill
+        self.weight = weight
+        self.count = count
+    }
+}
+
+/// 灵魂 NextRoundEffect 激活状态（仅限下一轮）
+public struct E2NextRoundBuffs: Equatable {
+    public var requiredAlcoholOffset: Double
+    public var alcoholMaxBonus: Double
+    public var freeChangeCountBonus: Int
+    public var coinGainedMultiplier: Double
+    public var drawSkillItemCandidates: [E2DrawCandidate]
+    public var specialDrinkRateBoosts: [E2DrinkRateBoost]
+
+    public init(requiredAlcoholOffset: Double, alcoholMaxBonus: Double,
+                freeChangeCountBonus: Int, coinGainedMultiplier: Double,
+                drawSkillItemCandidates: [E2DrawCandidate],
+                specialDrinkRateBoosts: [E2DrinkRateBoost]) {
+        self.requiredAlcoholOffset = requiredAlcoholOffset
+        self.alcoholMaxBonus = alcoholMaxBonus
+        self.freeChangeCountBonus = freeChangeCountBonus
+        self.coinGainedMultiplier = coinGainedMultiplier
+        self.drawSkillItemCandidates = drawSkillItemCandidates
+        self.specialDrinkRateBoosts = specialDrinkRateBoosts
+    }
+
+    /// TS `emptyNextRoundBuffs()`
+    public static func empty() -> E2NextRoundBuffs {
+        E2NextRoundBuffs(
+            requiredAlcoholOffset: 0,
+            alcoholMaxBonus: 0,
+            freeChangeCountBonus: 0,
+            coinGainedMultiplier: 1,
+            drawSkillItemCandidates: [],
+            specialDrinkRateBoosts: []
+        )
+    }
+}
+
+public struct E2EngineState: Equatable {
+    public var phase: E2Phase
+    public var difficulty: E2Difficulty
+    public var levelIndex: Int
+    public var roundIndex: Int // 0-based 关卡内轮次
+    public var turnCount: Int
+    public var playerAlcohol: Double
+    public var bartenderAlcohol: Double
+    public var playerLimitBase: Double
+    public var bartenderLimit: Double
+    public var coins: Int
+    public var glasses: [E2Glass]
+    public var playerGlassIds: [Int]   // 玩家本轮选定的杯（双杯双饮为 2 个，跳过为空）
+    public var bartenderGlassIds: [Int] // 梵本轮选定的杯（错乱之钟为 2 个）
+    public var unlockedDrinks: [String]
+    public var hand: [E2HandCard]
+    /// 卡等 rank 覆写（灵魂 RankUpTo），key=skill asset
+    public var skillRankUps: [String: Int]
+    public var ownedSouls: [String]
+    public var keyItems: [String]
+    public var levelWinCount: Int
+    /// spec §3 (A8): TP 轨道，仅记录
+    public var tpTrack: Double
+    public var modifiers: E2RoundModifiers
+    /// 待提案的规则（ruleProposal 阶段展示）
+    public var proposedRules: [String]
+    /// 提案的 changeCost
+    public var proposedChangeCost: Double
+    public var pendingTrick: E2PendingTrick
+    public var nextRoundBuffs: E2NextRoundBuffs
+    public var soulOffers: [String]
+    /// 强制梵先手标志（A6 掷硬币结果）
+    public var roundStarter: E2RoundStarter
+    public var winner: E2Winner?
+    public var unlockedEndings: [String]
+    public var messages: [String]
+    public var log: [String]
+
+    public init(phase: E2Phase, difficulty: E2Difficulty, levelIndex: Int, roundIndex: Int,
+                turnCount: Int, playerAlcohol: Double, bartenderAlcohol: Double,
+                playerLimitBase: Double, bartenderLimit: Double, coins: Int,
+                glasses: [E2Glass], playerGlassIds: [Int], bartenderGlassIds: [Int],
+                unlockedDrinks: [String], hand: [E2HandCard], skillRankUps: [String: Int],
+                ownedSouls: [String], keyItems: [String], levelWinCount: Int, tpTrack: Double,
+                modifiers: E2RoundModifiers, proposedRules: [String], proposedChangeCost: Double,
+                pendingTrick: E2PendingTrick, nextRoundBuffs: E2NextRoundBuffs, soulOffers: [String],
+                roundStarter: E2RoundStarter, winner: E2Winner?, unlockedEndings: [String],
+                messages: [String], log: [String]) {
+        self.phase = phase
+        self.difficulty = difficulty
+        self.levelIndex = levelIndex
+        self.roundIndex = roundIndex
+        self.turnCount = turnCount
+        self.playerAlcohol = playerAlcohol
+        self.bartenderAlcohol = bartenderAlcohol
+        self.playerLimitBase = playerLimitBase
+        self.bartenderLimit = bartenderLimit
+        self.coins = coins
+        self.glasses = glasses
+        self.playerGlassIds = playerGlassIds
+        self.bartenderGlassIds = bartenderGlassIds
+        self.unlockedDrinks = unlockedDrinks
+        self.hand = hand
+        self.skillRankUps = skillRankUps
+        self.ownedSouls = ownedSouls
+        self.keyItems = keyItems
+        self.levelWinCount = levelWinCount
+        self.tpTrack = tpTrack
+        self.modifiers = modifiers
+        self.proposedRules = proposedRules
+        self.proposedChangeCost = proposedChangeCost
+        self.pendingTrick = pendingTrick
+        self.nextRoundBuffs = nextRoundBuffs
+        self.soulOffers = soulOffers
+        self.roundStarter = roundStarter
+        self.winner = winner
+        self.unlockedEndings = unlockedEndings
+        self.messages = messages
+        self.log = log
+    }
+}

@@ -11,8 +11,10 @@ targets:
     platform: iOS
     sources:
       - path: Sources/GameCore
+      - path: Sources/GameCore2
       - path: Sources/PukeyGoddessApp
       - path: Resources/gameRules.json
+      - path: Resources/semanticsCatalog.json
     settings:
       base:
         INFOPLIST_FILE: Info.plist
@@ -32,7 +34,9 @@ targets:
     sources:
       - path: Tests/GameCoreTests
       - path: Sources/GameCore
+      - path: Sources/GameCore2
       - path: Resources/gameRules.json
+      - path: Resources/semanticsCatalog.json
     settings:
       base:
         SWIFT_VERSION: "5.9"
