@@ -25,37 +25,34 @@ struct E2RootView: View {
 
     /// 醉意条/牌桌主内容限宽（iPad 不顶天留底的关键约束之一）
     private let meterMaxWidth: CGFloat = 560
-    private let contentMaxWidth: CGFloat = 980
+    private let contentMaxWidth: CGFloat = 900
 
     var body: some View {
         ZStack {
             E2Theme.background
 
             if hSize == .regular {
-                // iPad / regular width：上下弹性分布，内容垂直居中
+                // iPad / regular width：桌面牌局构图 ——
+                // 顶部 HUD，中央「左牌桌（毛毡盘+3杯大卡） / 右操作区+手牌+日志」，
+                // Spacer 上下弹性配重，视觉重心居中饱满。
                 VStack(spacing: 0) {
                     hud
                         .frame(maxWidth: contentMaxWidth)
-                        .padding(.top, 12)
-                    Spacer(minLength: 12)
-                    HStack(alignment: .center, spacing: 20) {
-                        VStack(spacing: 14) {
-                            diceBanner
-                            glassesGrid(columns: 3)
-                            actionPanel
-                        }
-                        .frame(maxWidth: .infinity)
+                        .padding(.top, 10)
+                    Spacer(minLength: 8)
+                    HStack(alignment: .stretch, spacing: 22) {
+                        tableSection
+                            .frame(maxWidth: .infinity)
                         sidePanel
-                            .frame(width: 330)
+                            .frame(width: 340)
                     }
                     .frame(maxWidth: contentMaxWidth)
-                    Spacer(minLength: 12)
-                    logPanel
-                        .frame(maxWidth: contentMaxWidth)
-                        .padding(.bottom, 10)
+                    .frame(maxHeight: .infinity)
+                    Spacer(minLength: 8)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 12)
             } else {
                 // iPhone：上下堆叠；竖屏内容沿主轴分布，避免顶部挤压底部空白
                 ScrollView {
@@ -168,11 +165,12 @@ struct E2RootView: View {
 
     // MARK: - 牌桌（3 杯制，spec §2.2/§2.5）
 
-    private func glassesGrid(columns: Int) -> some View {
-        let cols = Array(repeating: GridItem(.flexible(), spacing: 10), count: columns)
+    private func glassesGrid(columns: Int, large: Bool = false) -> some View {
+        let spacing: CGFloat = large ? 14 : 10
+        let cols = Array(repeating: GridItem(.flexible(), spacing: spacing), count: columns)
         let targeting = vm.pendingTrickIndex != nil
         let selecting = vm.isPlayerPickTurn
-        return LazyVGrid(columns: cols, spacing: 10) {
+        return LazyVGrid(columns: cols, spacing: spacing) {
             ForEach(vm.state.glasses, id: \.id) { glass in
                 let tappable = (selecting && !glass.consumed && !vm.state.bartenderGlassIds.contains(glass.id))
                     || (targeting && !glass.consumed)
@@ -191,7 +189,8 @@ struct E2RootView: View {
                         isBartenderPicked: vm.state.bartenderGlassIds.contains(glass.id),
                         isStaged: vm.stagedGlassIds.contains(glass.id),
                         isTargetable: targeting && !glass.consumed,
-                        magnified: glass.alcohol != glass.baseAlcohol
+                        magnified: glass.alcohol != glass.baseAlcohol,
+                        large: large
                     )
                 }
                 .buttonStyle(.plain)
@@ -793,12 +792,42 @@ struct E2RootView: View {
         E2MessageLog(messages: vm.recentLog(3))
     }
 
-    // MARK: - iPad 右栏
+    // MARK: - iPad 牌桌区（毛毡盘容器：骰子横幅 + 3 杯大卡，垂直居中）
+
+    private var tableSection: some View {
+        VStack(spacing: 16) {
+            Spacer(minLength: 4)
+            diceBanner
+            glassesGrid(columns: 3, large: true)
+            Spacer(minLength: 4)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(
+            RoundedRectangle(cornerRadius: 24)
+                .fill(
+                    LinearGradient(
+                        colors: [Color(red: 0.14, green: 0.05, blue: 0.10),
+                                 Color(red: 0.08, green: 0.03, blue: 0.06)],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 24)
+                        .stroke(.purple.opacity(0.35), lineWidth: 1.5)
+                )
+        )
+    }
+
+    // MARK: - iPad 右栏（操作区 + 手牌 + 日志，上下弹性分布填满列高）
 
     private var sidePanel: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
+            actionPanel
             handPanel
             Spacer(minLength: 0)
+            logPanel
         }
         .frame(maxHeight: .infinity, alignment: .top)
     }

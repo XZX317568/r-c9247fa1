@@ -84,6 +84,8 @@ struct E2GlassCard: View {
     var isStaged: Bool = false
     var isTargetable: Bool = false
     var magnified: Bool = false
+    /// iPad 等宽屏用大杯：emoji/行高放大一档，compact 布局保持默认 nil
+    var large: Bool = false
 
     private var alcoholRatio: Double {
         min(1.0, (glass.alcohol) / 10.0)
@@ -97,7 +99,7 @@ struct E2GlassCard: View {
         VStack(spacing: 3) {
             ZStack {
                 Text(glass.revealed || faceUp ? "🍷" : "🥃")
-                    .font(.system(size: 34))
+                    .font(.system(size: large ? 52 : 34))
                 if faceUp, let drink {
                     // 酒液色晕：度数越高越红
                     Circle()
@@ -152,8 +154,8 @@ struct E2GlassCard: View {
             .frame(height: 14)
         }
         .frame(maxWidth: .infinity)
-        .frame(minHeight: 96)
-        .padding(.vertical, 8)
+        .frame(minHeight: large ? 136 : 96)
+        .padding(.vertical, large ? 12 : 8)
         .padding(.horizontal, 2)
         .background(
             RoundedRectangle(cornerRadius: 12)

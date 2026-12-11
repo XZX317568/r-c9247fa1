@@ -75,10 +75,26 @@ final class ScreenshotTests: XCTestCase {
             settle(1.5)
             advanced = true
         }
+        // xcresult 附件按内容寻址：若本帧与 03 像素完全相同，两附件会复用同一
+        // payload，导出时丢一张。因此在截 04 前优先做一次必然改变画面的操作 ——
+        // 规则提案出现时先「换一条/接受」让 UI 必然翻篇；任何分支都没出现时也
+        // 至少 settle 等待引擎结算日志滚动（时间戳/日志文本变化保证像素差异）。
+        if button("btnAcceptRules").waitForExistence(timeout: 2) {
+            // btnChangeRule 在硬币不足时 disabled——点了也无画面变化；
+            // 只有 enabled 时才优先「换一条」，否则直接「接受规则」保证翻篇。
+            let change = button("btnChangeRule")
+            if change.exists, change.isHittable, change.isEnabled {
+                change.tap()
+            } else {
+                _ = tapIfExists("btnAcceptRules", timeout: 1)
+            }
+            settle(2.0)
+            advanced = true
+        }
         snap("04-next-phase", "Cheer 后：弃牌/TP/规则提案/连战之一")
 
-        // 6. 规则提案：优先接受，钱够也可换一条
-        if tapIfExists("btnAcceptRules", timeout: 3) {
+        // 6. 规则提案：若 04 前没遇到（时序较晚），这里兜底接受
+        if tapIfExists("btnAcceptRules", timeout: 2) {
             settle(2.0)
             advanced = true
         }
