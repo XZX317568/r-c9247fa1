@@ -726,9 +726,9 @@ struct E2RootView: View {
         }
     }
 
-    // MARK: - 手牌面板（compact 布局在底部；iPad 在右栏；弃牌模式可点选）
+    // MARK: - 手牌面板（compact 布局在底部横滑；iPad 在右栏纵排大卡；弃牌模式可点选）
 
-    private var handPanel: some View {
+    private func handPanel(vertical: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("酒诡手牌（\(vm.state.hand.count)/\(vm.handLimit)）")
@@ -749,41 +749,52 @@ struct E2RootView: View {
                 Text("（空手牌 —— 喝带卡的酒可被动收集）")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+            } else if vertical {
+                // iPad 右栏：纵排大卡，横向填满列宽，一次可全览手牌
+                VStack(spacing: 8) {
+                    ForEach(Array(vm.state.hand.enumerated()), id: \.offset) { pair in
+                        handCardButton(index: pair.offset, card: pair.element, fullWidth: true)
+                    }
+                }
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(Array(vm.state.hand.enumerated()), id: \.offset) { pair in
-                            let index = pair.offset
-                            let card = pair.element
-                            let inTrickPhase = vm.state.phase == .selectTrickCard
-                            let inDiscardMode = vm.state.phase == .discardMode
-                            let error = inTrickPhase ? vm.trickUseError(handIndex: index) : nil
-                            Button {
-                                if inDiscardMode {
-                                    vm.toggleDiscardSelection(index)
-                                } else if inTrickPhase {
-                                    vm.playTrick(handIndex: index)
-                                }
-                            } label: {
-                                E2HandCardView(
-                                    card: card,
-                                    skill: vm.skill(card.asset),
-                                    rank: vm.skillRank(for: card.asset),
-                                    error: error,
-                                    taxCost: vm.trickTaxPerCard,
-                                    isLockedType: vm.state.modifiers.lockedTrickType == card.asset,
-                                    isDiscardSelected: vm.discardSelection.contains(index)
-                                )
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(inDiscardMode ? false : (!inTrickPhase || error != nil))
-                            .frame(minHeight: 44)
+                            handCardButton(index: pair.offset, card: pair.element, fullWidth: false)
                         }
                     }
                     .padding(.vertical, 2)
                 }
             }
         }
+    }
+
+    /// 单张手牌的可点按钮（出卡/弃牌两种交互，横排竖排共用）
+    private func handCardButton(index: Int, card: E2HandCard, fullWidth: Bool) -> some View {
+        let inTrickPhase = vm.state.phase == .selectTrickCard
+        let inDiscardMode = vm.state.phase == .discardMode
+        let error = inTrickPhase ? vm.trickUseError(handIndex: index) : nil
+        return Button {
+            if inDiscardMode {
+                vm.toggleDiscardSelection(index)
+            } else if inTrickPhase {
+                vm.playTrick(handIndex: index)
+            }
+        } label: {
+            E2HandCardView(
+                card: card,
+                skill: vm.skill(card.asset),
+                rank: vm.skillRank(for: card.asset),
+                error: error,
+                taxCost: vm.trickTaxPerCard,
+                isLockedType: vm.state.modifiers.lockedTrickType == card.asset,
+                isDiscardSelected: vm.discardSelection.contains(index),
+                fullWidth: fullWidth
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(inDiscardMode ? false : (!inTrickPhase || error != nil))
+        .frame(minHeight: 44)
     }
 
     // MARK: - 日志面板（Cheer 先梵后玩家的顺序结算在日志中按序呈现）
@@ -795,14 +806,16 @@ struct E2RootView: View {
     // MARK: - iPad 牌桌区（毛毡盘容器：骰子横幅 + 3 杯大卡，垂直居中）
 
     private var tableSection: some View {
-        VStack(spacing: 16) {
-            Spacer(minLength: 4)
+        VStack(spacing: 0) {
             diceBanner
+                .padding(.top, 14)
+            Spacer(minLength: 8)
             glassesGrid(columns: 3, large: true)
-            Spacer(minLength: 4)
+                .padding(.horizontal, 30)
+            Spacer(minLength: 8)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             RoundedRectangle(cornerRadius: 24)
@@ -825,7 +838,7 @@ struct E2RootView: View {
     private var sidePanel: some View {
         VStack(alignment: .leading, spacing: 14) {
             actionPanel
-            handPanel
+            handPanel(vertical: true)
             Spacer(minLength: 0)
             logPanel
         }

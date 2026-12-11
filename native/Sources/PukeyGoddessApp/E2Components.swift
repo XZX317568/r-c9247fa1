@@ -99,7 +99,7 @@ struct E2GlassCard: View {
         VStack(spacing: 3) {
             ZStack {
                 Text(glass.revealed || faceUp ? "🍷" : "🥃")
-                    .font(.system(size: large ? 52 : 34))
+                    .font(.system(size: large ? 58 : 34))
                 if faceUp, let drink {
                     // 酒液色晕：度数越高越红
                     Circle()
@@ -154,7 +154,7 @@ struct E2GlassCard: View {
             .frame(height: 14)
         }
         .frame(maxWidth: .infinity)
-        .frame(minHeight: large ? 136 : 96)
+        .frame(minHeight: large ? 150 : 96)
         .padding(.vertical, large ? 12 : 8)
         .padding(.horizontal, 2)
         .background(
@@ -186,6 +186,8 @@ struct E2HandCardView: View {
     var isLockedType: Bool = false
     /// spec §2.6 弃牌模式：玩家已点选待弃
     var isDiscardSelected: Bool = false
+    /// iPad 侧栏纵排模式：卡片横向填满列宽、不限定高宽比
+    var fullWidth: Bool = false
 
     private var isPassive: Bool { skill?.passive == true }
 
@@ -259,7 +261,8 @@ struct E2HandCardView: View {
             }
         }
         .padding(9)
-        .frame(width: 148, height: 128, alignment: .topLeading)
+        .frame(width: fullWidth ? nil : 148, height: fullWidth ? nil : 128, alignment: .topLeading)
+        .frame(maxWidth: fullWidth ? .infinity : nil)
         .background(
             RoundedRectangle(cornerRadius: 11)
                 .fill(cardFillColor)
