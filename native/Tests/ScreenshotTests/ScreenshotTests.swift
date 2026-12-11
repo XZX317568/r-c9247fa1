@@ -110,6 +110,10 @@ final class ScreenshotTests: XCTestCase {
         } else if !advanced {
             settle(1.0)
         }
+        // 注意：xcresult 按像素内容寻址附件——若本帧与 04 完全相同
+        // （宽松序列一个收尾按钮都没点到、游戏停在同一画面），两附件共享同一
+        // payload，导出端只能得到其中一张。这是 xcresult 的固有行为而非丢帧：
+        // 5 张全部导出只在每帧画面互异时成立。
         snap("05-final", "收尾状态")
     }
 
