@@ -476,7 +476,8 @@ public enum E2SearchEngine {
                 if asm.lpSavesFromTripDeath && state.lp > 0 {
                     var saved = state
                     saved.lp = state.lp - 1
-                    saved.search?.actionsLeft = max(0, (saved.search?.actionsLeft ?? 0) - 1)
+                    let remainingActions = saved.search?.actionsLeft ?? 0
+                    saved.search?.actionsLeft = max(0, remainingActions - 1)
                     saved.log.append("楼梯上一脚踏空——残机发动！（-1 LP，剩 \(state.lp - 1)）勉强稳住了身体")
                     return saved
                 }
