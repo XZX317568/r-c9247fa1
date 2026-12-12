@@ -5,3 +5,10 @@ public/media
 *.ipa
 .DS_Store
 native/*.xcodeproj
+# 原作素材产物（版权边界）绝不入 git：转换管线输出目录
+extracted/
+**/extracted/
+media/
+**/media/audio/
+.alma/
+tsconfig.tsbuildinfo

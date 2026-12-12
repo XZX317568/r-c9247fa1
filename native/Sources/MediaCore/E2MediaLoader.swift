@@ -1,0 +1,212 @@
+//
+//  E2MediaLoader.swift
+//  原作素材加载器（版权边界：素材文件不进 git，不进 app bundle）。
+//
+//  素材来源：用户按 docs/素材接入指南.md 把本地转换产物放进 app 容器
+//  Documents/media/ 目录。加载器在运行时探测该目录：
+//   - 存在则按 flipbooks/textures/audio 结构加载并渲染
+//   - 不存在（或单个文件缺失）则返回 nil，UI 走 emoji/占位静默降级
+//
+//  关键设计：探测结果与解码图像按路径缓存；所有 API 幂等无副作用，
+//  目录缺失时零开销（一次目录扫描即可确定 isAvailable=false）。
+//
+
+import Foundation
+import UIKit
+import ImageIO
+
+struct E2Flipbook {
+    let name: String
+    let fps: Double
+    /// 每帧引用的文件名（去重后多个帧可共享同一文件）
+    let frameFiles: [String]
+    let directory: URL
+}
+
+final class E2MediaLoader {
+
+    static let shared = E2MediaLoader()
+
+    /// media 根目录（默认 Documents/media；测试可注入临时目录）
+    private let rootOverride: URL?
+
+    /// 探测缓存：nil=未探测，true/false=media 根目录是否存在
+    private var availabilityCache: Bool?
+    /// flipbook 元数据缓存（key 为 flipbook 名）
+    private var flipbookCache: [String: E2Flipbook?] = [:]
+    /// 图像缓存（key 为文件绝对路径）
+    private var imageCache = NSCache<NSString, UIImage>()
+
+    init(rootOverride: URL? = nil) {
+        self.rootOverride = rootOverride
+    }
+
+    /// media 根目录 URL：Documents/media
+    var mediaRoot: URL {
+        if let rootOverride { return rootOverride }
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        return docs.appendingPathComponent("media", isDirectory: true)
+    }
+
+    /// media 目录是否已侧载。探测一次后缓存（用户在文件 App 里投放素材后重启 app 生效）。
+    var isAvailable: Bool {
+        if let availabilityCache { return availabilityCache }
+        var isDir: ObjCBool = false
+        let exists = FileManager.default.fileExists(atPath: mediaRoot.path, isDirectory: &isDir)
+        let available = exists && isDir.boolValue
+        availabilityCache = available
+        return available
+    }
+
+    /// 供「重扫」场景（设置页可加）；单元测试也用它重置探测缓存
+    func invalidateCaches() {
+        availabilityCache = nil
+        flipbookCache.removeAll()
+        imageCache.removeAllObjects()
+    }
+
+    // MARK: - flipbook
+
+    /// 加载 flipbook 元数据（frames.json）。文件缺失或损坏返回 nil。
+    func flipbook(named name: String) -> E2Flipbook? {
+        guard isAvailable else { return nil }
+        if let cached = flipbookCache[name] { return cached }
+        let loaded = loadFlipbookMeta(name: name)
+        flipbookCache[name] = loaded
+        return loaded
+    }
+
+    private func loadFlipbookMeta(name: String) -> E2Flipbook? {
+        let dir = mediaRoot.appendingPathComponent("flipbooks", isDirectory: true)
+            .appendingPathComponent(name, isDirectory: true)
+        let metaURL = dir.appendingPathComponent("frames.json")
+        guard let data = try? Data(contentsOf: metaURL),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let frames = obj["frames"] as? [[String: Any]] else {
+            return nil
+        }
+        let fps = (obj["fps"] as? Double) ?? 8.0
+        // frames.json 记录每帧文件引用（去重后多帧可指向同一文件）
+        var files: [String] = []
+        for frame in frames {
+            guard let png = frame["png"] as? String else {
+                files.append("")
+                continue
+            }
+            // 批量管线统一转 WebP；文件名以 webp 落盘（frames.json 里保留原名 png 字段但扩展已替换为 .webp，
+            // 这里两种扩展都探测，优先 webp 回退 png）
+            let webpName = (png as NSString).deletingPathExtension + ".webp"
+            if FileManager.default.fileExists(atPath: dir.appendingPathComponent(webpName).path) {
+                files.append(webpName)
+            } else if FileManager.default.fileExists(atPath: dir.appendingPathComponent(png).path) {
+                files.append(png)
+            } else {
+                files.append("")
+            }
+        }
+        return E2Flipbook(name: name, fps: fps, frameFiles: files, directory: dir)
+    }
+
+    /// 解码 flipbook 时间线为图像数组。frames.json 帧索引逐帧保留（frameRun 去重只省磁盘，
+    /// 不省时间线——同一 sprite 重复出现的帧仍按顺序播放，图像本身走路径缓存只解码一次）。
+    /// 缺失文件对应的帧跳过；解码在调用方线程执行，调用方应放后台线程。
+    func flipbookImages(_ flipbook: E2Flipbook) -> [UIImage] {
+        var images: [UIImage] = []
+        for file in flipbook.frameFiles {
+            guard !file.isEmpty else { continue }
+            let url = flipbook.directory.appendingPathComponent(file)
+            if let img = image(at: url) {
+                images.append(img)
+            }
+        }
+        return images
+    }
+
+    // MARK: - 纹理
+
+    /// 加载 textures/fam 下单张纹理（去重纹理命名，即 T_FAM_*）
+    func famTexture(named baseName: String) -> UIImage? {
+        guard isAvailable else { return nil }
+        let dir = mediaRoot.appendingPathComponent("textures/fam", isDirectory: true)
+        return imageInDirectory(dir, baseName: baseName)
+    }
+
+    /// 加载 ghost/ 下某个 flipbook 的首帧作为静态灵魂图标
+    func ghostIcon(flipbookName: String) -> UIImage? {
+        guard let fb = ghostFlipbook(flipbookName) else { return nil }
+        guard let firstFile = fb.frameFiles.first(where: { !$0.isEmpty }) else { return nil }
+        return image(at: fb.directory.appendingPathComponent(firstFile))
+    }
+
+    /// ghost flipbook 完整元数据（未来可做动画图标）
+    func ghostFlipbook(_ name: String) -> E2Flipbook? {
+        guard isAvailable else { return nil }
+        let dir = mediaRoot.appendingPathComponent("ghost", isDirectory: true)
+        let fbDir = dir.appendingPathComponent(name, isDirectory: true)
+        let metaURL = fbDir.appendingPathComponent("frames.json")
+        guard FileManager.default.fileExists(atPath: metaURL.path) else { return nil }
+        // 复用 flipbook 解析：frames.json 位于 ghost/<name>/ 下，临时构造相对 flipbooks 目录的等价结构
+        guard let data = try? Data(contentsOf: metaURL),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let frames = obj["frames"] as? [[String: Any]] else {
+            return nil
+        }
+        let fps = (obj["fps"] as? Double) ?? 8.0
+        var files: [String] = []
+        for frame in frames {
+            guard let png = frame["png"] as? String else {
+                files.append("")
+                continue
+            }
+            let webpName = (png as NSString).deletingPathExtension + ".webp"
+            if FileManager.default.fileExists(atPath: fbDir.appendingPathComponent(webpName).path) {
+                files.append(webpName)
+            } else {
+                files.append(png)
+            }
+        }
+        return E2Flipbook(name: name, fps: fps, frameFiles: files, directory: fbDir)
+    }
+
+    // MARK: - 音频
+
+    /// 音频文件 URL：分类目录 bgm/battle/bartalk 下找 <name>.m4a；缺失返回 nil（调用方静默降级）
+    func audioURL(name: String, category: String) -> URL? {
+        guard isAvailable else { return nil }
+        let url = mediaRoot.appendingPathComponent("audio", isDirectory: true)
+            .appendingPathComponent(category, isDirectory: true)
+            .appendingPathComponent(name + ".m4a")
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    // MARK: - 内部
+
+    private func imageInDirectory(_ dir: URL, baseName: String) -> UIImage? {
+        for ext in ["webp", "png"] {
+            let url = dir.appendingPathComponent(baseName + "." + ext)
+            if let img = image(at: url) { return img }
+        }
+        return nil
+    }
+
+    /// 按路径缓存解码图像。iOS 17 的 ImageIO/UIImage 原生支持 WebP（iOS 14+ 系统级解码）。
+    private func image(at url: URL) -> UIImage? {
+        let key = url.path as NSString
+        if let cached = imageCache.object(forKey: key) { return cached }
+        guard FileManager.default.fileExists(atPath: url.path),
+              let data = try? Data(contentsOf: url) else { return nil }
+        var image = UIImage(data: data)
+        // UIImage(data:) 对 webp 的支持依赖 ImageIO；极端情况下失败则尝试 CGImageSource 显式解码
+        if image == nil, url.pathExtension.lowercased() == "webp" {
+            if let source = CGImageSourceCreateWithData(data as CFData, nil),
+               let cg = CGImageSourceCreateImageAtIndex(source, 0, nil) {
+                image = UIImage(cgImage: cg)
+            }
+        }
+        if let image {
+            imageCache.setObject(image, forKey: key)
+        }
+        return image
+    }
+}

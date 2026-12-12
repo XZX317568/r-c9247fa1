@@ -66,6 +66,68 @@ final class E2GameViewModel: ObservableObject {
         state = newState
         saveStore.save(newState)
         saveStore.saveEndings(newState.unlockedEndings)
+        syncMediaPresentation(from: newState)
+    }
+
+    // MARK: - 素材呈现（立绘状态 + BGM/事件音；素材缺失全部静默降级）
+
+    /// 梵当前立绘演出状态（UI 绑定）
+    @Published private(set) var goddessMood: E2GoddessMood = .standby
+
+    /// 派生演出状态与音频。规则：
+    ///  - 结算画面优先：胜利 WIN / 败北 PUKE
+    ///  - 日志新增事件关键词驱动短暂演出（Cheer/干杯、梵诡/出牌 TRICK）
+    ///  - 其余时间 STANDBY 循环
+    ///  - BGM 按关卡分档与阶段切换（灵魂酒吧 searchBgm / 战斗 battleBgmByAlcohol）
+    private func syncMediaPresentation(from newState: E2EngineState) {
+        let level = data.levels.indices.contains(newState.levelIndex) ? data.levels[newState.levelIndex] : nil
+        let audio = E2AudioManager.shared
+
+        // --- 立绘状态 ---
+        if newState.phase == .victory {
+            goddessMood = .win
+        } else if newState.phase == .gameOver {
+            goddessMood = .puke
+        } else if let lastLog = newState.log.last {
+            if lastLog.contains("Cheer") {
+                goddessMood = .cheers
+            } else if lastLog.contains("梵诡") || lastLog.contains("女神提案") {
+                goddessMood = .trick
+            } else {
+                goddessMood = .standby
+            }
+        } else {
+            goddessMood = .standby
+        }
+
+        // --- 音频 ---
+        if newState.phase == .soulBar {
+            audio.updateSoulBarBgm(level: level)
+        } else if newState.phase != .gameOver && newState.phase != .victory {
+            audio.updateBattleBgm(level: level, bartenderAlcohol: newState.bartenderAlcohol)
+        }
+        if let lastLog = newState.log.last {
+            if lastLog.contains("Cheer：梵先饮") {
+                audio.playCheers(bartenderAlcohol: newState.bartenderAlcohol, bartenderLimit: newState.bartenderLimit)
+            }
+            if lastLog.contains("梵醉倒！胜利") {
+                audio.playWinSound(bartenderAlcohol: newState.bartenderAlcohol, bartenderLimit: newState.bartenderLimit)
+            }
+        }
+        if newState.phase == .gameOver || newState.phase == .victory {
+            // 结算后停战歌；事件音一次性自然衰减
+            audio.stopBgm()
+        }
+    }
+
+    /// 玩家出牌时同步触发音效（在 playTrick / tapGlassForTrickTarget 的 apply 路径外显式调用）
+    func playTrickSoundEffect() {
+        E2AudioManager.shared.playTrickSound()
+    }
+
+    /// 启动/进入界面时同步一次媒体呈现（BGM 不会自动起播——引擎状态恢复没有经过 apply）
+    func syncMediaPresentationOnce() {
+        syncMediaPresentation(from: state)
     }
 
     // MARK: - 开局 / 重开
@@ -135,6 +197,7 @@ final class E2GameViewModel: ObservableObject {
             pendingTrickIndex = handIndex
         } else {
             apply(Engine2.playTrick(data: data, state: state, handIndex: handIndex))
+            playTrickSoundEffect()
         }
     }
 
@@ -153,6 +216,7 @@ final class E2GameViewModel: ObservableObject {
         guard targetableGlasses().contains(glassId) else { return }
         pendingTrickIndex = nil
         apply(Engine2.playTrick(data: data, state: state, handIndex: index, targetGlassId: glassId))
+        playTrickSoundEffect()
     }
 
     func passTrick() {

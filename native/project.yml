@@ -13,6 +13,7 @@ targets:
       - path: Sources/GameCore
       - path: Sources/GameCore2
       - path: Sources/PukeyGoddessApp
+      - path: Sources/MediaCore
       - path: Resources/gameRules.json
       - path: Resources/semanticsCatalog.json
     settings:
@@ -35,6 +36,7 @@ targets:
       - path: Tests/GameCoreTests
       - path: Sources/GameCore
       - path: Sources/GameCore2
+      - path: Sources/MediaCore
       - path: Resources/gameRules.json
       - path: Resources/semanticsCatalog.json
     settings:

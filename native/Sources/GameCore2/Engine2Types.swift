@@ -217,6 +217,17 @@ public struct E2FamSkillCombo: Equatable {
     }
 }
 
+/// 关卡 BGM 分档条目（battleBgmByAlcohol）
+public struct E2BgmRule: Equatable {
+    public var minAlcohol: Double
+    public var sound: String
+
+    public init(minAlcohol: Double, sound: String) {
+        self.minAlcohol = minAlcohol
+        self.sound = sound
+    }
+}
+
 public struct E2LevelDef: Equatable {
     public var asset: String
     public var rounds: [E2LevelRound]
@@ -227,11 +238,16 @@ public struct E2LevelDef: Equatable {
     public var famSkillItems: [E2FamSkillEntry]
     public var famSkillComboBaseChance: Double?
     public var famSkillCombos: [E2FamSkillCombo]
+    /// 按梵醉意分档的牌局 BGM（minAlcohol 升序，取最后一个不超过当前醉意的条目）
+    public var battleBgmByAlcohol: [E2BgmRule]
+    /// 灵魂酒吧（探索）BGM
+    public var searchBgm: String?
 
     public init(asset: String, rounds: [E2LevelRound], rerollCostBase: Double?,
                 advanceKeyItems: [String], requireScriptApproval: Bool,
                 requiredLevelWinCount: Int?, famSkillItems: [E2FamSkillEntry],
-                famSkillComboBaseChance: Double?, famSkillCombos: [E2FamSkillCombo]) {
+                famSkillComboBaseChance: Double?, famSkillCombos: [E2FamSkillCombo],
+                battleBgmByAlcohol: [E2BgmRule] = [], searchBgm: String? = nil) {
         self.asset = asset
         self.rounds = rounds
         self.rerollCostBase = rerollCostBase
@@ -241,6 +257,8 @@ public struct E2LevelDef: Equatable {
         self.famSkillItems = famSkillItems
         self.famSkillComboBaseChance = famSkillComboBaseChance
         self.famSkillCombos = famSkillCombos
+        self.battleBgmByAlcohol = battleBgmByAlcohol
+        self.searchBgm = searchBgm
     }
 }
 
@@ -346,11 +364,16 @@ public struct E2SoulDef: Equatable {
     public var acquireEffect: E2SoulAcquireEffect
     public var passiveEffect: E2SoulPassiveEffect
     public var nextRoundEffect: E2SoulNextRoundEffect
+    /// 灵魂卡绘 flipbook 资产名（PF_GHOST_*，源自 DA_Soul.IconFlipbook）
+    public var iconFlipbook: String?
+    /// 酒吧菜单头像 flipbook 资产名（源自 DA_Soul.MenuIconFlipbook）
+    public var menuIconFlipbook: String?
 
     public init(asset: String, id: String, name: String, requiredCoin: Int,
                 drawWeight: Double?, appearOn: String?, guaranteedWhenAvailable: Bool,
                 appearCondition: E2SoulAppearCondition, acquireEffect: E2SoulAcquireEffect,
-                passiveEffect: E2SoulPassiveEffect, nextRoundEffect: E2SoulNextRoundEffect) {
+                passiveEffect: E2SoulPassiveEffect, nextRoundEffect: E2SoulNextRoundEffect,
+                iconFlipbook: String? = nil, menuIconFlipbook: String? = nil) {
         self.asset = asset
         self.id = id
         self.name = name
@@ -362,6 +385,8 @@ public struct E2SoulDef: Equatable {
         self.acquireEffect = acquireEffect
         self.passiveEffect = passiveEffect
         self.nextRoundEffect = nextRoundEffect
+        self.iconFlipbook = iconFlipbook
+        self.menuIconFlipbook = menuIconFlipbook
     }
 }
 

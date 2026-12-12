@@ -20,6 +20,7 @@ import SwiftUI
 
 struct E2RootView: View {
     @EnvironmentObject private var vm: E2GameViewModel
+    @ObservedObject private var audio = E2AudioManager.shared
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.verticalSizeClass) private var vSize
 
@@ -59,6 +60,7 @@ struct E2RootView: View {
                 ScrollView {
                     VStack(spacing: 12) {
                         hud
+                        goddessBanner
                         diceBanner
                         glassesGrid(columns: 3)
                         actionPanel
@@ -73,6 +75,7 @@ struct E2RootView: View {
                 .scrollBounceBehavior(.basedOnSize)
             }
         }
+        .onAppear { vm.syncMediaPresentationOnce() }
     }
 
     // MARK: - 顶部 HUD
@@ -103,6 +106,7 @@ struct E2RootView: View {
                         .font(.caption.monospacedDigit().bold())
                         .foregroundStyle(.teal)
                 }
+                muteButton
             }
 
             // 醉意条限宽居中（iPad 不铺满整行的关键约束）
@@ -119,6 +123,22 @@ struct E2RootView: View {
                 vm.rule(asset)?.name ?? asset
             }
         }
+    }
+
+    /// 静音开关（原作音频接入；素材缺失时静音与否无差别，按钮仍然可用）
+    private var muteButton: some View {
+        Button {
+            audio.muted.toggle()
+        } label: {
+            Image(systemName: audio.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(width: 30, height: 30)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(audio.muted ? "取消静音" : "静音")
+        .accessibilityIdentifier("btnMute")
     }
 
     private var levelLabel: String {
@@ -595,7 +615,8 @@ struct E2RootView: View {
     private func soulCard(_ soul: E2SoulDef) -> some View {
         let affordable = vm.state.coins >= soul.requiredCoin
         return VStack(alignment: .leading, spacing: 5) {
-            HStack {
+            HStack(spacing: 8) {
+                soulIcon(soul)
                 Text(soul.name)
                     .font(.subheadline.bold())
                     .foregroundStyle(.pink)
@@ -625,6 +646,32 @@ struct E2RootView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.pink.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(.pink.opacity(0.3), lineWidth: 1))
+    }
+
+    /// 灵魂卡绘：menuIconFlipbook（酒吧菜单头像）首帧；素材缺失降级 emoji
+    private func soulIcon(_ soul: E2SoulDef) -> some View {
+        let loader = E2MediaLoader.shared
+        var uiImage: UIImage?
+        if let menuName = soul.menuIconFlipbook {
+            uiImage = loader.ghostIcon(flipbookName: menuName)
+        }
+        if uiImage == nil, let iconName = soul.iconFlipbook {
+            uiImage = loader.ghostIcon(flipbookName: iconName)
+        }
+        return Group {
+            if let image = uiImage {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 34, height: 34)
+                    .clipShape(RoundedRectangle(cornerRadius: 7))
+            } else {
+                Text("👻")
+                    .font(.system(size: 22))
+                    .frame(width: 34, height: 34)
+            }
+        }
+        .accessibilityHidden(true)
     }
 
     private func soulSummary(_ soul: E2SoulDef) -> String {
@@ -853,6 +900,9 @@ struct E2RootView: View {
 
     private var sidePanel: some View {
         VStack(alignment: .leading, spacing: 14) {
+            E2GoddessView(mood: vm.goddessMood, height: 170)
+                .background(E2Theme.cardFill, in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityIdentifier("goddessPanel")
             actionPanel
             Spacer(minLength: 4)
             handPanel(vertical: true)
@@ -860,5 +910,12 @@ struct E2RootView: View {
             logPanel
         }
         .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    /// iPhone 顶部横幅立绘区（素材缺失时降级为矮 emoji 行，不占太多纵向空间）
+    private var goddessBanner: some View {
+        E2GoddessView(mood: vm.goddessMood, height: 110)
+            .background(E2Theme.cardFill, in: RoundedRectangle(cornerRadius: 12))
+            .accessibilityIdentifier("goddessBanner")
     }
 }

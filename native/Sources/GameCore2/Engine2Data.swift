@@ -141,6 +141,13 @@ private struct RawLevel: Decodable {
     let famSkillItems: [RawFamSkillEntry]?
     let famSkillComboBaseChance: Double?
     let famSkillCombos: [RawCombo]?
+    let battleBgmByAlcohol: [RawBgmRule]?
+    let searchBgm: String?
+
+    struct RawBgmRule: Decodable {
+        let minAlcohol: Double?
+        let sound: String?
+    }
 
     struct RawRound: Decodable {
         let roundIndex: Int
@@ -174,6 +181,8 @@ private struct RawSoul: Decodable {
     let AcquireEffect: [String: AnyCodable]?
     let PassiveEffect: [String: AnyCodable]?
     let NextRoundEffect: [String: AnyCodable]?
+    let iconFlipbook: String?
+    let menuIconFlipbook: String?
 }
 
 // MARK: - Normalized dataset (mirror of data.ts exports)
@@ -338,7 +347,12 @@ public final class E2GameData {
                         weight: c.Weight ?? 1,
                         randomPair: c.bRandomPair == true
                     )
-                }
+                },
+                battleBgmByAlcohol: (l.battleBgmByAlcohol ?? []).compactMap { b in
+                    guard let sound = b.sound else { return nil }
+                    return E2BgmRule(minAlcohol: b.minAlcohol ?? 0, sound: sound)
+                },
+                searchBgm: l.searchBgm
             )
         }
 
@@ -403,7 +417,9 @@ public final class E2GameData {
                 appearCondition: appearCondition,
                 acquireEffect: acquireEffect,
                 passiveEffect: passiveEffect,
-                nextRoundEffect: nextRoundEffect
+                nextRoundEffect: nextRoundEffect,
+                iconFlipbook: s.iconFlipbook,
+                menuIconFlipbook: s.menuIconFlipbook
             )
         }
         self.soulByAsset = Dictionary(uniqueKeysWithValues: souls.map { ($0.asset, $0) })
