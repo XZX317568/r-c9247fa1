@@ -110,6 +110,11 @@ export type SoulDef = {
   drawWeight: number | null;
   appearOn: 'Win' | 'Lose' | null;
   guaranteedWhenAvailable: boolean;
+  /** spec §6 探索模式：固定出现点候选（数据已证实，如 WallMirror/ToiletMirror）。
+   *  空数组 = 随机点。白银/黄金钥匙魂固定 WallMirror（数据已证实）。 */
+  fixedSpotCandidates: string[];
+  /** 契约时播放的获取台本（数据已证实：白银/黄金钥匙魂为 CS_Search_GetKey_*，其余为默认 AcquireSoul） */
+  acquireScript: string | null;
   appearCondition: {
     requiredSoulIDs?: string[];
     minGameLevel?: number;
@@ -219,12 +224,75 @@ export type Phase =
   | 'discardMode'        // spec §2.6 手牌超限强制弃牌
   | 'ruleProposal'       // spec §2.7 女神规则提案（Accept/付费 Change 两键）
   | 'tpCardChoice'       // spec §2.8 TP 满 3 免费 3 选 1 技能卡
-  | 'soulBar'            // spec §6 灵魂酒吧（胜利后）
+  | 'soulBar'            // spec §6 灵魂酒吧（胜利后；探索模式关闭时的降级路径）
+  | 'exploring'          // spec §6.5 探索模式（战斗胜利/败北后的酒吧探索）
   | 'continueOrLeave'    // spec §2.10/§8 BustBartender 继续/离开选择
   | 'gameOver'
   | 'victory';
 
 export type Winner = 'player' | 'goddess' | 'draw' | null;
+
+// ---------- spec §6.5 探索模式（2D 适配） ----------
+
+/** 场景页：吧台区 / 厕所走廊 / 梵房间（2D 适配，原作为 3D 第一人称自由行走） */
+export type SearchScene = 'bar' | 'toilet' | 'famRoom';
+
+/** 本次探索由胜利还是败北触发（CS_Search_StartFromWin/Lose 对应；
+ *  败北探索出生在厕所侧、赢探索出生在吧台——CS 注释与 WarpPlayer Point=Lose 可证实） */
+export type SearchOutcome = 'Win' | 'Lose';
+
+/** 灵魂在探索场景中的落点（FixedSpotCandidates 固定点或随机氛围点） */
+export type SoulSpot = {
+  soulAsset: string;
+  /** 交互点 id（原枚举 EBCS_SearchModeInteractPointID，如 WallMirror）或 2D 适配氛围点 id */
+  spotId: string;
+  scene: SearchScene;
+  fixed: boolean;
+};
+
+/** 凳子选择的待决选项（CS_Serach_ConfirmFinishSearch → CS_Search_FamTalk_Normal 适配） */
+export type StoolChoice = {
+  /** 是否已入座（点开凳子后进入选择态） */
+  seated: boolean;
+  /** 「一杯つきあってよ」本次探索是否已用（探索 1 回に 1 度，数据可证实） */
+  barDrinkUsed: boolean;
+};
+
+export type SearchState = {
+  scene: SearchScene;
+  outcome: SearchOutcome;
+  /** 剩余探索次数（DA_MainGameRule MaxSearchAvailableCount=4 数据已证实） */
+  actionsLeft: number;
+  /** 灵魂落点（进入探索时生成；契约后移除） */
+  soulSpots: SoulSpot[];
+  /** 本次探索已查看的画（收集要素跨周目持久在 unlockedEndings 之外的存档层，见 paintingsSeen） */
+  sessionViewedPoints: string[];
+  /** 兔子彩蛋：本次探索已触发（每只兔子一周目一次——本次探索内防重） */
+  rabbitFound: boolean;
+  stool: StoolChoice;
+};
+
+/** 探索模式跨探索段持久层（存档可续玩：ResumeSearchMode 语义） */
+export type SearchMeta = {
+  /** 三联画已看（FamRoomPainting/ToiletPainting/BarPainting —— 数据可证实顺序解锁链） */
+  paintingsSeen: string[];
+  /** 兔子已累计发现次数（收藏要素） */
+  rabbitTotalFound: number;
+  /** 超醉（overkill）败北次数 —— TripDeath 楼梯摔死抽选资格（END05，CS_Search_DoorToBar 注释可证实） */
+  overkillDefeats: number;
+  /** 残机（LP）——仅记录不消耗（DecreaseLP 属 meta 层未实现，spec 任务约束） */
+  lifePoints: number;
+  /** 已累计探索段数（统计，SEARCH_COUNT 对应） */
+  searchSessions: number;
+};
+
+export const emptySearchMeta = (): SearchMeta => ({
+  paintingsSeen: [],
+  rabbitTotalFound: 0,
+  overkillDefeats: 0,
+  lifePoints: 3,
+  searchSessions: 0,
+});
 
 /** 灵魂 NextRoundEffect 激活状态（仅限下一轮） */
 export type NextRoundBuffs = {
@@ -293,6 +361,12 @@ export type EngineState = {
   unlockedEndings: string[];
   messages: string[];
   log: string[];
+  /** spec §6.5 探索模式状态（null = 不在探索中；存档可续玩 ResumeSearchMode） */
+  search: SearchState | null;
+  /** spec §6.5 探索模式跨段持久层 */
+  searchMeta: SearchMeta;
+  /** spec §2.9 + END05：上一场败北是否为超醉（玩家醉意 ≥ 上限+10，楼梯摔死抽选资格） */
+  lastDefeatWasOverkill: boolean;
 };
 
 export const emptyModifiers = (): RoundModifiers => ({

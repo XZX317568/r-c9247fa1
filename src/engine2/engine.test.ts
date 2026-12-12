@@ -618,10 +618,11 @@ describe('spec §2.9 · 醉意跨场规则', () => {
     expect(cont.glasses.length).toBe(3);
   });
 
-  it('失败再战：梵保留 trunc(×0.1) 醉意', () => {
+  it('失败再战：梵保留 trunc(×0.1) 醉意（降级路径 searchModeEnabled=false）', () => {
     let s = battleAtTrick();
     s = { ...s, phase: 'gameOver', winner: 'goddess', bartenderAlcohol: 25 };
-    const retry = retryAfterDefeat(s, rng(0.5));
+    // spec §6.5：默认路径下败北进入探索（见 search.test.ts）；此处验证旧版降级路径语义
+    const retry = retryAfterDefeat(s, rng(0.5), { ...ASSUMPTIONS, searchModeEnabled: false });
     expect(retry.bartenderAlcohol).toBe(2); // trunc(25×0.1)=2
     expect(retry.playerAlcohol).toBe(0);
     expect(retry.phase).toBe('playDrinkToBoard');
@@ -1004,12 +1005,13 @@ describe('spec §6 · 灵魂系统', () => {
     expect(after.phase).toBe('playDrinkToBoard');
   });
 
-  it('离开酒吧：进入灵魂酒吧出现 3 候选（A15）', () => {
+  it('离开酒吧：进入灵魂酒吧出现 3 候选（A15，降级路径 searchModeEnabled=false）', () => {
     let s = battleAtSelect();
     const glasses = [glassWith(0, 'DA_Drink_0010'), glassWith(1, 'DA_Drink_0020'), glassWith(2, 'DA_Drink_0010')];
     s = atPlayerPick({ ...s, glasses, playerAlcohol: 0, bartenderAlcohol: 2, bartenderLimit: 6, coins: 200, tpTrack: 0, bartenderGlassIds: [1] });
     const won = selectGlass(s, 0, rng(0.99));
-    const left = chooseLeave(won, rng(0.5));
+    // spec §6.5：默认路径下离开酒吧进入探索（见 search.test.ts）；此处验证灵魂酒吧降级路径
+    const left = chooseLeave(won, rng(0.5), { ...ASSUMPTIONS, searchModeEnabled: false });
     expect(left.phase).toBe('soulBar');
     expect(left.soulOffers.length).toBe(3);
   });

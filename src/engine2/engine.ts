@@ -30,7 +30,8 @@ import type {
   RandomFn,
   RoundModifiers,
 } from './types';
-import { emptyModifiers, emptyNextRoundBuffs } from './types';
+import { emptyModifiers, emptyNextRoundBuffs, emptySearchMeta } from './types';
+import { enterSearch } from './search';
 
 // ---------- 随机辅助（与 game.ts 同风格） ----------
 
@@ -432,6 +433,9 @@ export function newBattle(
     winner: null,
     unlockedEndings: [],
     messages: [],
+    search: null,
+    searchMeta: emptySearchMeta(),
+    lastDefeatWasOverkill: false,
     log: [`ダイスの目：${diceRoll}（${roundStarter === 'player' ? '玩家' : '梵'}先手）`],
   };
 }
@@ -1083,12 +1087,14 @@ export function resolveCheer(state: EngineState, random: RandomFn = Math.random,
 
   // ---- spec §2.4 第 8 步：Busted 检查分派 —— 玩家爆优先判、双倒最内层（严格按字节码嵌套方向） ----
   if (playerBust) {
+    // spec §6.5 END05：超醉（≥上限+10，推断·低置信阈值）败北 —— 楼梯摔死抽选资格标记
+    const overkill = playerAlcohol >= playerLimitFinal + asm.overkillThreshold;
     if (bartenderBust) {
       // BustBoth：双倒平手
-      return finishGame(base, 'draw', asm);
+      return finishGame(base, 'draw', asm, overkill);
     }
     // BustPlayer：失败
-    return finishGame(base, 'goddess', asm);
+    return finishGame(base, 'goddess', asm, overkill);
   }
   if (bartenderBust) {
     // spec §2.10 BustBartender：胜利 + CalcVictoryCoinReward（§11-2 native 黑盒占位）+ 继续/离开选择
@@ -1218,7 +1224,7 @@ export function discardCards(state: EngineState, indexes: number[], asm: Assumpt
   return next;
 }
 
-function finishGame(state: EngineState, winner: 'goddess' | 'draw', asm: Assumptions): EngineState {
+function finishGame(state: EngineState, winner: 'goddess' | 'draw', asm: Assumptions, overkill = false): EngineState {
   // spec §8 + (A18): 结局解锁点沿用原型
   const ending = winner === 'draw' ? asm.a18_endingDraw : asm.a18_endingLose;
   const endings = state.unlockedEndings.includes(ending) ? state.unlockedEndings : [...state.unlockedEndings, ending];
@@ -1228,8 +1234,13 @@ function finishGame(state: EngineState, winner: 'goddess' | 'draw', asm: Assumpt
     winner,
     // spec §2.9：玩家失败 —— 标记以在再战时为梵保留 trunc(×0.1) 醉意
     lastBattleLost: winner === 'goddess' ? true : state.lastBattleLost,
+    // spec §6.5 END05：超醉败北资格（overkill 时累计，仅败北计数——平手不计入超醉败北，推断）
+    lastDefeatWasOverkill: winner === 'goddess' && overkill,
+    searchMeta: winner === 'goddess' && overkill
+      ? { ...state.searchMeta, overkillDefeats: state.searchMeta.overkillDefeats + 1 }
+      : state.searchMeta,
     unlockedEndings: endings,
-    log: [...state.log, winner === 'draw' ? '双双醉倒，平手' : '玩家醉倒，失败'],
+    log: [...state.log, winner === 'draw' ? '双双醉倒，平手' : `玩家醉倒，失败${winner === 'goddess' && overkill ? '（超醉 overkill）' : ''}`],
   };
 }
 
@@ -1489,9 +1500,14 @@ export function chooseContinue(state: EngineState, random: RandomFn = Math.rando
     `选择继续喝：梵醉意清零，以新上限 ${computeBartenderLimit(state.levelIndex, nextRoundIndex, state.difficulty)} 重新入局`);
 }
 
-/** spec §2.10 BustBartender：离开酒吧（OnSelectGoOutBar，Ending ID 5）—— 进入灵魂酒吧（spec §6） */
+/** spec §2.10 BustBartender：离开酒吧（OnSelectGoOutBar，Ending ID 5）——
+ *  探索模式开启（默认）时进入探索（spec §6.5，原作结构：战斗→探索→契约在探索中进行）；
+ *  关闭时走旧版灵魂酒吧（降级/调试路径，保持向后兼容）。 */
 export function chooseLeave(state: EngineState, random: RandomFn = Math.random, asm: Assumptions = ASSUMPTIONS): EngineState {
   if (state.phase !== 'continueOrLeave') return state;
+  if (asm.searchModeEnabled) {
+    return enterSearch(state, 'Win', random, asm);
+  }
   const offers = drawSoulOffers(state, 'Win', random, asm);
   return {
     ...state,
@@ -1505,9 +1521,16 @@ export function chooseLeave(state: EngineState, random: RandomFn = Math.random, 
  * spec §2.9（字节码裁决）：失败后再战 —— DecreseFamAlcohol()：
  * 梵保留 trunc(AlcoholCurrent × 0.1) 醉意（玩家失败后梵大幅醒酒），玩家醉意清零。
  * DecreaseLP 扣命属 meta 层，未实现。
+ *
+ * spec §6.5：探索模式开启（默认）时，败北后不直接再战 —— 进入败北探索
+ * （CS_Search_StartFromLose，厕所侧出生），再战从探索内吧台门/凳子发起；
+ * 旧版立即再战保留为降级路径（asm.searchModeEnabled = false）。
  */
 export function retryAfterDefeat(state: EngineState, random: RandomFn = Math.random, asm: Assumptions = ASSUMPTIONS): EngineState {
   if (state.phase !== 'gameOver' || state.winner !== 'goddess') return state;
+  if (asm.searchModeEnabled) {
+    return enterSearch(state, 'Lose', random, asm);
+  }
   const carried = Math.trunc(state.bartenderAlcohol * 0.1);
   const next = openBattle(state, state.levelIndex, state.roundIndex, carried, random, asm,
     `失败再战：梵保留 ${carried} 醉意（trunc ×0.1）`);
@@ -1553,17 +1576,17 @@ export function drawSoulOffers(state: EngineState, appearOn: 'Win' | 'Lose', ran
   return offers.slice(0, asm.a15_soulOfferCount);
 }
 
-/** spec §6: 契约灵魂 —— AcquireEffect 即得 + PassiveEffect 常驻 + NextRoundEffect 下一轮 */
-export function contractSoul(state: EngineState, soulAsset: string): EngineState {
-  if (state.phase !== 'soulBar' || !state.soulOffers.includes(soulAsset)) return state;
+/** spec §6: 契约效果应用（阶段无关的纯效果层 —— 灵魂酒吧与探索模式共用）。
+ *  AcquireEffect 即得 + PassiveEffect 常驻 + NextRoundEffect 下一轮。
+ *  调用方负责前置校验（候选/硬币）。 */
+export function applySoulContract(state: EngineState, soulAsset: string): EngineState {
   const soul = soulByAsset.get(soulAsset);
-  if (!soul || state.coins < soul.requiredCoin) return state;
+  if (!soul) return state;
 
   let next: EngineState = {
     ...state,
     coins: state.coins - soul.requiredCoin,
     ownedSouls: [...state.ownedSouls, soulAsset],
-    soulOffers: state.soulOffers.filter((a) => a !== soulAsset),
     log: [...state.log, `契约灵魂「${soul.name}」`],
   };
 
@@ -1601,9 +1624,18 @@ export function contractSoul(state: EngineState, soulAsset: string): EngineState
   return next;
 }
 
-/** 灵魂酒吧离开：推进关卡（spec §1 晋级条件检查，数据已证实） */
-export function leaveSoulBar(state: EngineState, random: RandomFn = Math.random, asm: Assumptions = ASSUMPTIONS): EngineState {
-  if (state.phase !== 'soulBar') return state;
+/** spec §6: 灵魂酒吧契约入口 —— 校验候选与硬币后走共用效果层 */
+export function contractSoul(state: EngineState, soulAsset: string): EngineState {
+  if (state.phase !== 'soulBar' || !state.soulOffers.includes(soulAsset)) return state;
+  const soul = soulByAsset.get(soulAsset);
+  if (!soul || state.coins < soul.requiredCoin) return state;
+  const contracted = applySoulContract(state, soulAsset);
+  return { ...contracted, soulOffers: state.soulOffers.filter((a) => a !== soulAsset) };
+}
+
+/** spec §1/§2.10: 战斗后推进到下一局（探索模式与灵魂酒吧共用的关卡推进逻辑）。
+ *  已是最后关卡则直接返回 victory 状态（spec §8/A18）。 */
+export function advanceToNextBattle(state: EngineState, random: RandomFn = Math.random, asm: Assumptions = ASSUMPTIONS): EngineState {
   const level = levels[state.levelIndex] ?? levels[0];
   const isFinalRoundOfLevel = state.roundIndex >= level.rounds.length - 1;
 
@@ -1632,4 +1664,10 @@ export function leaveSoulBar(state: EngineState, random: RandomFn = Math.random,
 
   return openBattle(state, nextLevelIndex, nextRoundIndex, 0, random, asm,
     `进入关卡 ${nextLevelIndex + 1} 第 ${nextRoundIndex + 1} 轮`);
+}
+
+/** 灵魂酒吧离开：推进关卡（spec §1 晋级条件检查，数据已证实） */
+export function leaveSoulBar(state: EngineState, random: RandomFn = Math.random, asm: Assumptions = ASSUMPTIONS): EngineState {
+  if (state.phase !== 'soulBar') return state;
+  return advanceToNextBattle(state, random, asm);
 }
