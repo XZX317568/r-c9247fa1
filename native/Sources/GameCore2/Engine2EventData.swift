@@ -77,6 +77,15 @@ public struct E2EventTriggerContext {
     public var selfDestructJustNow: Bool = false
     public var unlockedEndings: [String] = []
     public var levelAdvanced: Bool = false
+    // —— 2026-12-12 一夜情线（EVE_090/100 纵贯线）新增快照（对照 TS EventTriggerContext）——
+    /// 入房当夜（famRoomDoorChoice(.enterRoom) 落定瞬间）—— EVE_090_NIGHT 当夜演出输入
+    public var oneNightJustNow: Bool = false
+    /// 当夜首次解放色欲之魂 —— EVE_090_LUST（035 句）输入
+    public var lustSoulJustLiberated: Bool = false
+    /// END_010 LUSSURIA 达成瞬间 —— EVE_100 结局演出输入（优先级高于通用败北映射）
+    public var lussuriaJustReached: Bool = false
+    /// 翌晨晨谈待决（CS_EVENT_090_01 IF FamRoomMorningTalk 实证）—— EVE_090_MORNING 输入
+    public var morningTalkPending: Bool = false
 
     public init(firstLaunch: Bool, levelIndex: Int, levelWinCount: Int, prevPhase: String,
                 nextPhase: String, winner: String?, played: @escaping (String) -> Bool, endingId: String?) {
@@ -133,6 +142,20 @@ public enum E2EventTriggers {
         if ctx.hellgateChoicePending { ids.append("EVE_120") } // 门分支可重复（原作实证「話しかけるたびにここへ来る」）
         if ctx.hellRecallPending { ids.append("EVE_200") } // 回想链可重复
 
+        // ---- 一夜情线（CS_EVENT_090_00/01 + CS_EVENT_100_00 + CS_Search_FamRoomMemo/Exit/Door 实证链） ----
+        // 非一次性：每次入房/每个翌晨都播（原作 @RunScript 无 once 语义 —— 与 EVE_120 同口径）。
+        // 顺序（CS_EVENT_090_00 实证脚本顺序）：当夜 000~020 →（首次）035 色欲解放 → 翌晨 memo（UI 层）
+        // → 内扉出房 → 晨谈 040~060。第 3 次入房由 lussuriaJustReached 接 EVE_100 结局演出。
+        if ctx.oneNightJustNow {
+            ids.append("EVE_090_NIGHT")
+            if ctx.lustSoulJustLiberated { ids.append("EVE_090_LUST") }
+        }
+        if ctx.morningTalkPending {
+            ids.append("EVE_090_MORNING") // CS_EVENT_090_01 实证（EVE_090_040~060）
+        }
+        // LUSSURIA 结局演出（原作实证：漫画未闭即入 CS_EVENT_100_00）——排在结局 id 映射之前
+        if ctx.lussuriaJustReached && !ids.contains("EVE_100") { ids.append("EVE_100") }
+
         // ---- 结局事件按 endingId 精确分流（CS 实证 —— 取代旧统一低置信映射） ----
         if let endingId = ctx.endingId {
             let endingEvent: [String: String] = [
@@ -148,7 +171,13 @@ public enum E2EventTriggers {
                 "T_ENDING_090": "EVE_END10",     // END_090 PARADISE LOST（实证；StaffRoll+EPILOGUE 链接续）
                 "T_ENDING_100": "EVE_CHALLENGE_100", // END_100 A TOAST TO HELL（实证）
             ]
-            if let ev = endingEvent[endingId], !ctx.played(ev) { ids.append(ev) }
+            // END_010 LUSSURIA 特判（2026-12-12 一夜情线接通）：lussuriaJustReached 时
+            // EVE_100 已在一夜情分支排队（原作实证演出链），跳过通用 T_ENDING_010 → EVE_020 败北映射。
+            // 占位冲突如实标注：移植原型 a18_endingLose 同为 T_ENDING_010（普通败北），
+            // 而原作 T_ENDING_010 即 LUSSURIA（CS_EVENT_100_00 @ShowEnding 实证）——
+            // 本特判只修正演出分流，不改结局 id 归属。
+            let isLussuriaPresentation = endingId == "T_ENDING_010" && ctx.lussuriaJustReached
+            if let ev = endingEvent[endingId], !ctx.played(ev), !isLussuriaPresentation { ids.append(ev) }
             // END10 实证顺序（CS_EVENT_END10_00）：EVE_END10 → StaffRoll → EPILOGUE
             if endingId == "T_ENDING_090" {
                 if !ctx.played("EVE_STAFFROLL") { ids.append("EVE_STAFFROLL") }

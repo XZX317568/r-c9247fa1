@@ -134,6 +134,33 @@ for (const spec of TABLES) {
   }
 }
 
+// ---- 一夜情线 memo/UI 键补录（2026-12-12 EVE_090/100 纵贯线接通） ----
+// CS_EVENT_090_00 / CS_Search_FamRoomMemo / CS_Search_FamRoomDoor 实证引用键：
+//  - SYS_MEMO_130_TITLE/_TEXT：梵的书き置き（翌晨自动播 —— PAF-546 实证）
+//  - SYS_MEMO_150_TITLE/_TEXT：色欲之魂解放提示（初夜 IF !TipAcquired(LustSoul) 实证）
+//  - SYS_BAR_FAMROOM_DOOR：「门锁上了。」（非闭门期调查房门的黑带 —— 原作注释记为仮キー，
+//    但实测已登记在 UI 表中且含官方中文，直接采用）
+// 来源表：SYS_MEMO_* 在 DA_LocalizeTextData_Item、SYS_BAR_* 在 DA_LocalizeTextData_UI。
+// 只收本链用到的白名单键（Item/UI 表庞大，不整表导入 —— 与 system(EPILOGUE 限定) 表同口径）。
+const ONE_NIGHT_KEYS = [
+  { key: 'SYS_MEMO_130_TITLE', file: 'DA_LocalizeTextData_Item.json', table: 'item' },
+  { key: 'SYS_MEMO_130_TEXT', file: 'DA_LocalizeTextData_Item.json', table: 'item' },
+  { key: 'SYS_MEMO_150_TITLE', file: 'DA_LocalizeTextData_Item.json', table: 'item' },
+  { key: 'SYS_MEMO_150_TEXT', file: 'DA_LocalizeTextData_Item.json', table: 'item' },
+  { key: 'SYS_BAR_FAMROOM_DOOR', file: 'DA_LocalizeTextData_UI.json', table: 'ui' },
+];
+const oneNightLocCache = new Map();
+for (const spec of ONE_NIGHT_KEYS) {
+  if (entries.some((e) => e.key === spec.key)) continue;
+  if (!oneNightLocCache.has(spec.file)) oneNightLocCache.set(spec.file, loadLocEntries(spec.file));
+  const hit = oneNightLocCache.get(spec.file).find((x) => x.key === spec.key);
+  if (!hit) { console.warn(`one-night key missing in source table: ${spec.key}`); continue; }
+  entries.push({
+    key: hit.key, zh: hit.zh, group: hit.key, phase: null, sentence: null,
+    table: spec.table, hasAudio: false,
+  });
+}
+
 // 组内句子按 key 排序（_000 在 _010 前，逐字字典序即正确顺序）
 for (const list of bartalkGroups.values()) list.sort();
 

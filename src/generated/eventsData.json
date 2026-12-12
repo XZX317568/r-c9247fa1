@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2026-12-12T06:59:16.142Z",
+ "generated": "2026-12-12T10:27:36.981Z",
  "notes": "由 tools/build_events_data.mjs 生成。lines 按原作 ChobiScript SourceText 线性提取；anim/flipbook 为最近的 @PlayFamAnim 映射，缺失或视频演出降级到待机/语义近似 flipbook；无任何素材时 UI 降级 emoji。",
  "events": {
   "EVE_000": {
@@ -1351,6 +1351,70 @@
     {
      "key": "STAFFROLL_NAME_011",
      "text": "©Alliance Arts Inc.",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    }
+   ]
+  },
+  "EVE_090_NIGHT": {
+   "id": "EVE_090_NIGHT",
+   "lines": [
+    {
+     "key": "EVE_090_000",
+     "text": "咦……？亲爱的在我房间里……？",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_090_010",
+     "text": "咦，难道说……我在做梦？",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_090_020",
+     "text": "不过，如果是梦的话……\n做什么都行吧？",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    }
+   ]
+  },
+  "EVE_090_LUST": {
+   "id": "EVE_090_LUST",
+   "lines": [
+    {
+     "key": "EVE_090_035",
+     "text": "嘿嘿嘿。\n你犯下了“色欲之罪”呢……",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    }
+   ]
+  },
+  "EVE_090_MORNING": {
+   "id": "EVE_090_MORNING",
+   "lines": [
+    {
+     "key": "EVE_090_040",
+     "text": "亲爱的，做了个好梦吗？",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_090_050",
+     "text": "……不过，可不能太沉醉于梦境哦。\n说不定会再也醒不过来的……",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_090_060",
+     "text": "为了不沉溺在美梦里，可要多加小心哦。",
      "anim": null,
      "flipbook": null,
      "loop": true

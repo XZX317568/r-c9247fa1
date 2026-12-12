@@ -326,6 +326,12 @@ export type SearchState = {
    *  原作注释「その探索の間だけ」即会话旗标。最终设计中该旗标不再门控 END_060
    *  （#864 移到吧台画确认），仅作阅读记录保留） */
   famRoomDocumentsRead: boolean;
+  /** 一夜情翌晨态（CS_EVENT_090_00 实证：「翌朝: プレイヤーは部屋の中で目覚め、中を歩いて調べられる」
+   *  —— 部屋の中を歩けるのはこの翌朝だけ）。true 时玩家在梵房间，
+   *  导航锁定（只能经 FamRoomExit 内扉离开）；内扉「バーに戻る」触发晨谈链。 */
+  morningAfterOneNight: boolean;
+  /** 翌晨书き置き已自动播过（CS_Search_FamRoomMemo 实证：「読めるのは目覚めたときの 1 回だけ」） */
+  famRoomMemoShown: boolean;
   stool: StoolChoice;
 };
 
@@ -345,6 +351,15 @@ export type SearchMeta = {
    *  「ピューキーキスでとどめ…オーバーキル勝利したとき（LEVEL3 以降）」；
    *  原作的「とどめのトリック」条件在 2026-12-07 后改为不问トリック，见 CS 注释，此处按注释现行口径） */
   overkillWins: number;
+  /** 一夜情累计次数（CS_EVENT_090_00/100_00 实证：@RecordOneNight 计数，
+   *  第 3 次入房 → END_010 LUSSURIA「ゲームルールの回数（3 回）」。
+   *  跨探索段持久、不随新游戏重置（原作「ニューゲームでも解放は消えない」针对色欲之魂，
+   *  次数本身的周目语义以 RecordOneNight 存档计数实现 —— 推断·中置信）。 */
+  oneNightCount: number;
+  /** 色欲之魂已解放（CS_EVENT_090_00 实证：@MarkTipAcquired ID=LustSoul，
+   *  「解放すると、セーブデータを初期化するまで探索に色欲の魂が出る」—— DA_Soul_*_Lust01〜05
+   *  出现条件「前提となる解放 ID」在解析数据中为空字段（未登记），按 CS 注释实现此门）。 */
+  lustSoulLiberated: boolean;
 };
 
 export const emptySearchMeta = (): SearchMeta => ({
@@ -354,6 +369,8 @@ export const emptySearchMeta = (): SearchMeta => ({
   lifePoints: 3,
   searchSessions: 0,
   overkillWins: 0,
+  oneNightCount: 0,
+  lustSoulLiberated: false,
 });
 
 /** 灵魂 NextRoundEffect 激活状态（仅限下一轮） */
@@ -488,6 +505,25 @@ export type EngineState = {
    *  CS_Battle_Start の @ApplyBattleStartBonus で入れる —— 次の試合は双方醉意 1、提案ゲージ 1 開始）。
    *  探索中使用后写入，开新战斗时消费清零。null = 无预约。 */
   barDrinkReserved: { playerAlcohol: number; bartenderAlcohol: number; ruleProposalGauge: number } | null;
+  /** 梵闭门不出（CS_EVENT_080_00 实证：LEVEL3+ 超醉胜利 → @SetFamInRoom true；
+   *  期间吧台凳不可坐、房门交互点出现（CS_Search_FamRoomDoor 实证：
+   *  「扉が開くのはファムが部屋にこもっている間だけ」）。
+   *  消除途径（CS 实证）：房门「出来た」/ 入房一夜情翌晨谈（CS_EVENT_090_01 @SetFamInRoom false）。 */
+  famInRoom: boolean;
+  /** 一夜情翌晨谈待播（CS_Search_FamRoomExit 实证：IF FamRoomMorningTalk →
+   *  @RunScript CS_EVENT_090_01；@ClearFamRoomMorningTalk 在台本末尾）。
+   *  内扉「バーに戻る」时置位，EVE_090_MORNING 播完后由 UI 调 acknowledgeMorningTalk 清除。 */
+  morningTalkPending: boolean;
+  /** 入房当夜标记（事件触发器输入：EVE_090_NIGHT/EVE_090_LUST 演出排队）。
+   *  一夜情流程入场即真、开新战斗/重开清零 —— 与 fragmentJustSpat 同族的 transient 演出标志。 */
+  oneNightJustNow: boolean;
+  /** 入房当夜是否首次解放色欲之魂（EVE_090_035 + SYS_MEMO_150 演出的触发输入） */
+  lustSoulJustLiberated: boolean;
+  /** END_010 LUSSURIA 达成瞬间标记（CS_EVENT_100_00 实证：第 3 次入房、鎖でつながれた結末）。
+   *  结局 id 为 T_ENDING_010 —— 与移植原型 a18_endingLose 占位冲突如实标注
+   *  （原作 END_010 = LUSSURIA，普通败北结局在原作为 END01 残机尽台本系，
+   *  移植 a18 占位编号无原作对应；此处按原作资产名 @ShowEnding ASSET(T_ENDING_010) 对齐，EVE_100 演出优先）。 */
+  lussuriaJustReached: boolean;
 };
 
 export const emptyModifiers = (): RoundModifiers => ({

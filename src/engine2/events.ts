@@ -66,6 +66,15 @@ export type EventTriggerContext = {
   unlockedEndings?: string[];
   /** 阶段转移进入战斗时的关卡是否发生了变化（LevelAdvanced 对应） */
   levelAdvanced?: boolean;
+  /** —— 2026-12-12 一夜情线（EVE_090/100 纵贯线）新增快照 —— */
+  /** 入房当夜（famRoomDoorChoice('enterRoom') 落定瞬间）—— EVE_090_NIGHT 当夜演出输入 */
+  oneNightJustNow?: boolean;
+  /** 当夜首次解放色欲之魂 —— EVE_090_LUST（035 句）+ SYS_MEMO_150 提示输入 */
+  lustSoulJustLiberated?: boolean;
+  /** END_010 LUSSURIA 达成瞬间 —— EVE_100 结局演出输入（优先级高于通用败北映射） */
+  lussuriaJustReached?: boolean;
+  /** 翌晨晨谈待决（CS_EVENT_090_01 IF FamRoomMorningTalk 实证）—— EVE_090_MORNING 输入 */
+  morningTalkPending?: boolean;
 };
 
 /** 一次性剧情事件触发判定。返回应入队的事件 id 列表（可能空）。
@@ -130,6 +139,21 @@ export function eventsForTransition(ctx: EventTriggerContext): string[] {
     ids.push('EVE_200'); // 回想链可重复（同地狱之门 —— 选择支驱动，非一次性演出）
   }
 
+  // ---- 一夜情线（CS_EVENT_090_00/01 + CS_EVENT_100_00 + CS_Search_FamRoomMemo/Exit/Door 实证链） ----
+  // 非一次性：每次入房/每个翌晨都播（原作 @RunScript 无 once 语义 —— 与 EVE_120 同口径，实证）。
+  // 顺序（CS_EVENT_090_00 实证脚本顺序）：当夜 000~020 三句 →（首次）035 色欲解放 → 翌晨自动 memo（UI 层）
+  // → 内扉出房 → 晨谈 040~060。第 3 次入房由 lussuriaJustReached 接 EVE_100 结局演出（鎖絵四连）。
+  if (ctx.oneNightJustNow) {
+    ids.push('EVE_090_NIGHT');
+    if (ctx.lustSoulJustLiberated) ids.push('EVE_090_LUST');
+  }
+  if (ctx.morningTalkPending) {
+    ids.push('EVE_090_MORNING'); // CS_EVENT_090_01 实证（EVE_090_040~060）
+  }
+  // LUSSURIA 结局演出：T_ENDING_010 映射在下方 endingId 分支被特判（见下）——
+  // 此处只负责把 EVE_100 排在结局 id 映射之前（原作实证：漫画未闭即入 CS_EVENT_100_00）。
+  if (ctx.lussuriaJustReached && !ids.includes('EVE_100')) ids.push('EVE_100');
+
   // ---- 结局事件（按结局 id 精确分流 —— 取代旧版统一 EVE_END02 低置信映射） ----
   if (ctx.endingId) {
     const endingEvent: Record<string, string> = {
@@ -146,7 +170,13 @@ export function eventsForTransition(ctx: EventTriggerContext): string[] {
       T_ENDING_100: 'EVE_CHALLENGE_100', // END_100 A TOAST TO HELL（实证）
     };
     const ev = endingEvent[ctx.endingId];
-    if (ev && !ctx.played(ev)) ids.push(ev);
+    // END_010 LUSSURIA 特判（2026-12-12 一夜情线接通）：lussuriaJustReached 时
+    // EVE_100 已在一夜情分支排队（原作实证演出链），跳过此处通用 T_ENDING_010 → EVE_020 败北映射。
+    // 占位冲突如实标注：移植原型 a18_endingLose 同为 T_ENDING_010（普通败北），
+    // 而原作 T_ENDING_010 即 LUSSURIA（CS_EVENT_100_00 @ShowEnding ASSET(T_ENDING_010) 实证）——
+    // 普通败北解锁该 id 为 a18 占位口径的既有行为，本特判只修正演出分流，不改结局 id 归属。
+    const isLussuriaPresentation = ctx.endingId === 'T_ENDING_010' && ctx.lussuriaJustReached;
+    if (ev && !ctx.played(ev) && !isLussuriaPresentation) ids.push(ev);
     // END10 实证顺序（CS_EVENT_END10_00）：EVE_END10 → StaffRoll → EPILOGUE。
     // EPILOGUE 为独立事件（管道拆分 —— 线性合并会破坏实证顺序），职员表为合成事件。
     if (ctx.endingId === 'T_ENDING_090') {

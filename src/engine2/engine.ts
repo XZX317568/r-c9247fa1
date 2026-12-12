@@ -638,6 +638,11 @@ export function newBattle(
     hellRecallPending: false,
     hellgateChoicePending: false,
     barDrinkReserved: null,
+    famInRoom: false,
+    morningTalkPending: false,
+    oneNightJustNow: false,
+    lustSoulJustLiberated: false,
+    lussuriaJustReached: false,
     negaPulse: emptyNegaPulse(asm),
     log: [`ダイスの目：${diceRoll}（${roundStarter === 'player' ? '玩家' : '梵'}先手）`],
   };
@@ -1528,10 +1533,15 @@ export function resolveCheer(state: EngineState, random: RandomFn = Math.random,
       winner: 'player',
       levelWinCount: state.levelWinCount + 1,
       lastBattleLost: false,
+      // CS_EVENT_080_00 实证 @SetFamInRoom true：超醉胜利后梵闭门不出
+      // —— 探索中吧台凳不可坐、房门交互点出现（CS_Search_FamRoomDoor）。
+      // 消除途径：房门「出来た」/ 一夜情翌晨谈（CS_EVENT_090_01 @SetFamInRoom false）。
+      famInRoom: overkillWin ? true : state.famInRoom,
       searchMeta: overkillWin
         ? { ...state.searchMeta, overkillWins: state.searchMeta.overkillWins + 1 }
         : state.searchMeta,
-      log: [...base2.log, `梵醉倒！胜利奖励 +${reward} 硬币（CalcVictoryCoinReward 占位）`],
+      log: [...base2.log, `梵醉倒！胜利奖励 +${reward} 硬币（CalcVictoryCoinReward 占位）`,
+        ...(overkillWin ? ['梵摇摇晃晃地躲进了自己的房间——房门从里面锁上了（@SetFamInRoom true，CS_EVENT_080_00 实证）'] : [])],
     };
     // 女神碎片吐出（CS_EVENT_GoddessFragment_00 实证链：呕吐 → 欠片落下 → 拾取 → 台座）。
     // 引擎层直接入 keyItems（拾取演出属 UI 层）；EVE_GoddessFragment 事件经触发器排队。
@@ -1987,8 +1997,13 @@ function openBattle(
     },
     winner: null,
     // 每场重置：自灭计数/碎片吐出瞬时标记（跨场保留的 hellgate/fate/recall 待决不清 —— 它们是探索态标志）
+    // 一夜情瞬时演出标志同属每场清零（oneNightJustNow/lustSoulJustLiberated/lussuriaJustReached
+    // 是事件触发器输入的一次性快照；morningTalkPending 为探索态待决，跨场保留与 hellgate 同口径）
     cooldownUseCount: 0,
     fragmentJustSpat: false,
+    oneNightJustNow: false,
+    lustSoulJustLiberated: false,
+    lussuriaJustReached: false,
     log: [...state.log, logMsg, ...confiscateLogs, ...(reservationLog ? [reservationLog] : []), `ダイスの目：${diceRoll}（${roundStarter === 'player' ? '玩家' : '梵'}先手）`],
   };
 }
@@ -2062,6 +2077,11 @@ export function soulAvailable(soulAsset: string, state: EngineState): boolean {
     const specialCount = state.unlockedDrinks.filter((a) => drinkByAsset.get(a)?.isSpecial).length;
     if (specialCount < c.requiredUnlockedSpecialDrinkCount) return false;
   }
+  // 色欲之魂解放门（CS_EVENT_090_00 实证：「解放すると、セーブデータを初期化するまで
+  // 探索に色欲の魂が出る（DA_Soul_*_Lust01〜05 の出現条件「前提となる解放 ID」= LustSoul）」）。
+  // 数据侧 Lust 灵魂的「解放 ID 前置」字段在解析管道中为空（未登记/未提取 —— 缺失标注），
+  // 按 CS 一手注释在引擎层实现此门：asset 含 _Lust 的灵魂在 lustSoulLiberated 之前不出现。
+  if (soulAsset.includes('_Lust') && !state.searchMeta.lustSoulLiberated) return false;
   return true;
 }
 

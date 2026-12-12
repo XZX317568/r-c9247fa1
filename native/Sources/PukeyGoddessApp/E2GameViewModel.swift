@@ -71,15 +71,24 @@ final class E2GameViewModel: ObservableObject {
         // 事件播完：落存档标记 + 出队下一个 + 选择支待决浮层检查（2026-12-12 结局分流）
         eventController.onFinished = { [weak self] in
             guard let self else { return }
-            if let id = self.eventQueue.activeId {
+            let finishedId = self.eventQueue.activeId
+            if let id = finishedId {
                 self.saveStore.markEventPlayed(id)
             }
             self.eventQueue.finishActive()
+            // 一夜情晨谈落定（CS_EVENT_090_01 末尾 @ClearFamRoomMorningTalk 实证）
+            if finishedId == "EVE_090_MORNING" {
+                self.apply(E2SearchEngine.acknowledgeMorningTalk(self.state))
+            }
             self.startNextEventIfIdle()
             // 事件队列全部播完后，若分支点仍待决则弹出选择浮层（实证顺序：
             // EVE_120 播完 → 地狱之门四键；EVE_200 播完 → 回想二择；EVE_230 播完 → 命运两键）
             if self.eventQueue.idle && self.pendingBranchOverlay == nil {
                 self.updateBranchOverlay()
+            }
+            // 一夜情线 memo 链（2026-12-12）：当夜演出全部播完 → 首次色欲解放提示 → 翌晨书き置き
+            if self.eventQueue.idle {
+                self.checkOneNightMemos()
             }
         }
     }
@@ -252,6 +261,11 @@ final class E2GameViewModel: ObservableObject {
         ctx.hellRecallPending = newState.hellRecallPending
         ctx.unlockedEndings = newState.unlockedEndings
         ctx.levelAdvanced = newState.phase == .playDrinkToBoard && newState.levelIndex != prevLevelIndex
+        // 一夜情线快照（2026-12-12 EVE_090/100 纵贯线 —— CS_EVENT_090/100 实证链）
+        ctx.oneNightJustNow = newState.oneNightJustNow
+        ctx.lustSoulJustLiberated = newState.lustSoulJustLiberated
+        ctx.lussuriaJustReached = newState.lussuriaJustReached
+        ctx.morningTalkPending = newState.morningTalkPending
         for id in E2EventTriggers.eventsForTransition(ctx) {
             eventQueue.enqueue(id)
         }
@@ -897,14 +911,17 @@ extension E2GameViewModel {
             searchPresentationPublished = .documentsChoice
         case .famRoomExitChoice:
             searchPresentationPublished = .famRoomExitChoice
+        case .famRoomDoorChoice:
+            searchPresentationPublished = .famRoomDoorChoice
         case .rabbit(let coins, let memoKey):
             searchPresentationPublished = .rabbit(coins: coins, memoKey: memoKey)
         case .flavor(let text):
             searchPresentationPublished = .flavor(text: text)
         case .soulOffer(let soulAsset):
             searchPresentationPublished = .soulOffer(soulAsset: soulAsset)
-        case .none, .stoolChoice, .barDrink:
-            // barDrink 不经过通用 inspect（useBarDrink 专用入口 —— searchBarDrink）
+        case .none, .stoolChoice, .barDrink, .famRoomMemo, .lustSoulMemo:
+            // barDrink 不经过通用 inspect（useBarDrink 专用入口 —— searchBarDrink）；
+            // memo 系载荷由 checkOneNightMemos/checkFamRoomMemo 专用通道出示，不经通用 inspect
             break
         }
     }
@@ -972,7 +989,13 @@ extension E2GameViewModel {
             searchPresentationPublished = .paintingConfirm(confirmEventId: confirmEventId, triggersPandora: triggersPandora)
             return
         }
+        // 一夜情 memo 链（CS_EVENT_090_00 实证时序）：色欲解放提示关闭 → 续翌晨书き置き
+        let wasOneNightMemo: Bool
+        if case .lustSoulMemo = searchPresentationPublished { wasOneNightMemo = true }
+        else if case .famRoomMemo = searchPresentationPublished { wasOneNightMemo = true }
+        else { wasOneNightMemo = false }
         searchPresentationPublished = .none
+        if wasOneNightMemo { checkOneNightMemos() }
     }
 
     /// FEMMEART 确认对话 OK 落定（CS_Search_Painting_Bar：OK → CS_EVENT_END07_01 实证）。
@@ -1003,6 +1026,43 @@ extension E2GameViewModel {
         guard state.phase == .exploring else { return }
         searchPresentationPublished = .none
         apply(E2SearchEngine.famRoomExitChoice(state, backToBar: backToBar))
+    }
+
+    // MARK: - 一夜情线（2026-12-12 EVE_090/100 纵贯线 —— CS_EVENT_090/100 + CS_Search_FamRoomDoor/Memo/Exit 实证链）
+
+    /// 梵房间门三择落定（CS_Search_FamRoomDoor SWITCH 实证）。
+    /// enterRoom 后事件触发器排队 EVE_090_NIGHT（首次 + EVE_090_LUST）—— 当夜演出播完
+    /// 由 onFinished 钩子接 memo 链（checkOneNightMemos）。
+    func searchFamRoomDoorChoice(_ choice: E2FamRoomDoorChoice) {
+        guard state.phase == .exploring else { return }
+        searchPresentationPublished = .none
+        apply(E2SearchEngine.famRoomDoorChoice(state, choice: choice))
+    }
+
+    /// 一夜情 memo 链检查（CS_EVENT_090_00/PAF-546 实证时序）：
+    ///  1. 首次色欲解放提示（SYS_MEMO_150 —— 当夜 035 句演出后、翌晨醒来前）；
+    ///  2. 翌晨书き置き自动播（SYS_MEMO_130 ——「読めるのは目覚めたときの 1 回だけ」）。
+    /// 事件队列空闲才出示（不遮挡当夜演出）；幂等——lustSoulJustLiberated 消费即清，
+    /// famRoomMemoShown 引擎侧幂等。存档恢复落在翌晨态时同样经此钩子弹出（探索画面 onAppear 调用）。
+    func checkOneNightMemos() {
+        guard state.phase == .exploring, state.search?.morningAfterOneNight == true else { return }
+        guard eventQueue.idle, !eventController.isPresenting, searchPresentationPublished == .none else { return }
+        // 1. 色欲解放提示（SYS_MEMO_150 实证 —— 初めてのワンナイトだけ）
+        if state.lustSoulJustLiberated {
+            var consumed = state
+            consumed.lustSoulJustLiberated = false // transient 演出输入消费即清（防存档恢复重播）
+            apply(consumed)
+            searchPresentationPublished = .lustSoulMemo(
+                titleKey: E2SearchEngine.lustSoulMemoKeys.titleKey,
+                textKey: E2SearchEngine.lustSoulMemoKeys.textKey)
+            return
+        }
+        // 2. 书き置き自动播（幂等在引擎层 —— famRoomMemoShown）
+        let result = E2SearchEngine.checkFamRoomMemo(state)
+        if case .famRoomMemo(let titleKey, let textKey) = result.presentation {
+            apply(result.state)
+            searchPresentationPublished = .famRoomMemo(titleKey: titleKey, textKey: textKey)
+        }
     }
 
     /// 凳子胜负：发起战斗（胜推进/败再战，引擎内分派）

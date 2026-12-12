@@ -19,8 +19,10 @@ final class E2DialogueTests: XCTestCase {
     // MARK: - 数据管道结构（对照 TS：六个表全部进管道）
 
     func testSixTablesInPipeline() {
+        // 2026-12-12 一夜情线接通：item/ui 表白名单键补录（SYS_MEMO_130_TITLE/150_TITLE/_TEXT + SYS_BAR_FAMROOM_DOOR
+        // —— CS_EVENT_090_00 / CS_Search_FamRoomMemo/Door 实证引用，对照 TS dialogue.test.ts）
         let tables = Set(data.entries.map { $0.table })
-        XCTAssertEqual(tables, ["bartalk", "battle", "event", "past", "endingcall", "bar_femme", "system"])
+        XCTAssertEqual(tables, ["bartalk", "battle", "event", "past", "endingcall", "bar_femme", "system", "item", "ui"])
         XCTAssertGreaterThan(data.entries.count, 700)
     }
 

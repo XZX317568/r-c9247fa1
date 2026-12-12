@@ -213,6 +213,27 @@ for (const [id, lines] of [...events.entries()].sort()) {
   totalLines += uniq.length;
 }
 
+// ---- 一夜情线事件拆分（2026-12-12 EVE_090/100 纵贯线接通） ----
+// CS_EVENT_090_00/01 实证脚本结构：EVE_090 是跨「当夜 → 翌晨」两段台本的合并产物
+// （_00 当夜 + _01 翌晨谈）。线性播放层按 CS 实证边界拆为三个独立事件：
+//  - EVE_090_NIGHT：000/010/020（当夜漫画 —— CS_EVENT_090_00 前半；
+//    030 在原作是注释掉的占位 //@Dialogue，管道本就不含）
+//  - EVE_090_LUST：035（色欲之魂解放 —— CS_EVENT_090_00 实证 IF !TipAcquired(LustSoul)，
+//    仅首次一夜情播；字幕在色欲之魂 flipbook 上出示，演出层 2D 近似）
+//  - EVE_090_MORNING：040/050/060（翌晨回吧台后的晨谈 —— CS_EVENT_090_01，另一个台本资产）
+// 033/036 是内扉两键文案不进剧情线（原作即非 @Dialogue）。合并体 EVE_090 保留不删（向后兼容）。
+// EVE_100 不拆（CS_EVENT_100_00 单台本，000~030 鎖絵四连，线性即正统）。
+if (outEvents.EVE_090) {
+  const lines = outEvents.EVE_090.lines;
+  const pick = (keys) => lines.filter((l) => keys.includes(l.key));
+  const night = pick(['EVE_090_000', 'EVE_090_010', 'EVE_090_020']);
+  const lust = pick(['EVE_090_035']);
+  const morning = pick(['EVE_090_040', 'EVE_090_050', 'EVE_090_060']);
+  if (night.length) { outEvents.EVE_090_NIGHT = { id: 'EVE_090_NIGHT', lines: night }; totalLines += night.length; }
+  if (lust.length) { outEvents.EVE_090_LUST = { id: 'EVE_090_LUST', lines: lust }; totalLines += lust.length; }
+  if (morning.length) { outEvents.EVE_090_MORNING = { id: 'EVE_090_MORNING', lines: morning }; totalLines += morning.length; }
+}
+
 const payload = {
   schema: 1,
   generated: new Date().toISOString(),

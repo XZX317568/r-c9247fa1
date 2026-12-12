@@ -67,6 +67,12 @@ enum E2SearchPresentationUI: Equatable {
     case documentsRecall(memoryEventId: String)
     /// 梵房间内扉「バーに戻る / まだここにいる」两键（CS_Search_FamRoomExit WaitChoice 实证）
     case famRoomExitChoice
+    /// 梵房间门三择「出来た / まだ / 部屋に入る」（CS_Search_FamRoomDoor WaitChoice 实证）
+    case famRoomDoorChoice
+    /// 翌晨书き置き（CS_EVENT_090_00 实证：SYS_MEMO_130 目覚め自动播 —— 1 回だけ）
+    case famRoomMemo(titleKey: String, textKey: String)
+    /// 色欲之魂解放提示（CS_EVENT_090_00 实证：SYS_MEMO_150 @ShowTutorial —— 初夜のみ）
+    case lustSoulMemo(titleKey: String, textKey: String)
     case rabbit(coins: Int, memoKey: String)
     case flavor(text: String)
     case soulOffer(soulAsset: String)
@@ -93,6 +99,9 @@ struct E2SearchView: View {
             hotspotPanel
         }
         .frame(maxWidth: .infinity)
+        // 一夜情线 memo 链（2026-12-12）：存档恢复落在翌晨态时，探索画面出现即补播书き置き
+        // （CS_EVENT_090_00 实证「目覚めたら自動で出す」—— 幂等在引擎/VM 层，重复调用无副作用）
+        .onAppear { vm.checkOneNightMemos() }
     }
 
     // MARK: 顶栏：导航 + 次数
@@ -385,6 +394,12 @@ struct E2SearchPresentationOverlay: View {
             }
         case .famRoomExitChoice:
             famRoomExitChoiceOverlay
+        case .famRoomDoorChoice:
+            famRoomDoorChoiceOverlay
+        case .famRoomMemo(let titleKey, let textKey):
+            memoOverlay(icon: "💌", tint: .pink, titleKey: titleKey, textKey: textKey, caption: "梵的书き置き —— SYS_MEMO_130（CS_EVENT_090_00 实证自动播）")
+        case .lustSoulMemo(let titleKey, let textKey):
+            memoOverlay(icon: "🔥", tint: .purple, titleKey: titleKey, textKey: textKey, caption: "色欲之魂解放 —— SYS_MEMO_150（CS_EVENT_090_00 实证初夜のみ）")
         case .rabbit(let coins, _):
             rabbitOverlay(coins: coins)
         case .flavor(let text):
@@ -684,6 +699,98 @@ struct E2SearchPresentationOverlay: View {
                     .buttonStyle(.bordered)
                     .tint(.teal)
                     .accessibilityIdentifier("btnFamRoomBackToBar")
+                }
+            }
+        }
+    }
+
+    /// 梵房间门三择「出来た / まだ / 部屋に入る」（CS_Search_FamRoomDoor WaitChoice 实证：
+    /// 扉越しのセリフ BAR_F_NEXTBATTLE_PHASE000_110 + 選択肢 115/125/135。
+    /// 出来た = 梵出房间不开战（PAF-654）；まだ = 无事；部屋に入る = 一夜情（3 回目 END_010）。
+    /// 「135 の文言は現状『出来た』のまま。企画が『部屋に入る』へ直す予定」—— CS 注释实证的
+    /// 原文错字按企画意图呈现「部屋に入る」（标注：采用注释预告的修正文案而非现行错字）。）
+    private var famRoomDoorChoiceOverlay: some View {
+        baseOverlay {
+            VStack(spacing: 12) {
+                Text("🚪 梵房间的门")
+                    .font(.headline.bold())
+                    .foregroundStyle(.pink)
+                Text(doorVoiceText)
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.85))
+                    .multilineTextAlignment(.center)
+                VStack(spacing: 8) {
+                    Button {
+                        vm.searchFamRoomDoorChoice(.comeOut)
+                    } label: {
+                        Text(doorChoiceText("BAR_F_NEXTBATTLE_PHASE000_115", fallback: "好了"))
+                            .font(.caption.bold())
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: 40)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.teal)
+                    .accessibilityIdentifier("btnFamRoomDoorComeOut")
+
+                    Button {
+                        vm.searchFamRoomDoorChoice(.notYet)
+                    } label: {
+                        Text(doorChoiceText("BAR_F_NEXTBATTLE_PHASE000_125", fallback: "还没"))
+                            .font(.caption.bold())
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: 40)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.gray.opacity(0.7))
+                    .accessibilityIdentifier("btnFamRoomDoorNotYet")
+
+                    Button {
+                        vm.searchFamRoomDoorChoice(.enterRoom)
+                    } label: {
+                        Text(doorChoiceText("BAR_F_NEXTBATTLE_PHASE000_135", fallback: "进入房间"))
+                            .font(.caption.bold())
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: 40)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.pink)
+                    .accessibilityIdentifier("btnFamRoomDoorEnter")
+                }
+            }
+        }
+    }
+
+    /// 扉越しの声（BAR_F_NEXTBATTLE_PHASE000_110 —— CS_Search_FamRoomDoor 实证引用）
+    private var doorVoiceText: String {
+        E2DialogueData.shared.entry("BAR_F_NEXTBATTLE_PHASE000_110")?.zh
+            ?? "门后传来含糊的声音……（台词键缺失降级）"
+    }
+
+    /// 三择文案（CS 实证引用键；键缺失时回退中文近似并标注）
+    private func doorChoiceText(_ key: String, fallback: String) -> String {
+        E2DialogueData.shared.entry(key)?.zh ?? fallback
+    }
+
+    /// memo 浮层（书き置き/解放提示共用 —— 官方中文表键直读，缺失降级键名标注）
+    private func memoOverlay(icon: String, tint: Color, titleKey: String, textKey: String, caption: String) -> some View {
+        let title = E2DialogueData.shared.entry(titleKey)?.zh ?? titleKey
+        let body = E2DialogueData.shared.entry(textKey)?.zh ?? textKey
+        return baseOverlay {
+            VStack(spacing: 12) {
+                Text(icon)
+                    .font(.system(size: 56))
+                Text(title)
+                    .font(.headline.bold())
+                    .foregroundStyle(tint)
+                Text(body)
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.9))
+                    .multilineTextAlignment(.center)
+                Text(caption)
+                    .font(.caption2)
+                    .foregroundStyle(.white.opacity(0.3))
+                E2PrimaryButton(title: "OK", accessibilityId: "btnSearchMemoOk") {
+                    vm.searchDismissPresentation()
                 }
             }
         }

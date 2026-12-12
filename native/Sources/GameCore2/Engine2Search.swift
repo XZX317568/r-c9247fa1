@@ -25,6 +25,7 @@ public enum E2InteractPointKind: String, Equatable, Codable {
     case stool      // 凳子：坐下面谈（胜负选择）
     case famroomDocuments // 梵房间资料：「読む / やめる」→ END07_00 回想（CS_Search_FamRoomDocuments 实证）
     case famroomExit      // 梵房间内扉：「バーに戻る / まだここにいる」（CS_Search_FamRoomExit 实证）
+    case famroomDoor      // 梵房间门（吧台侧）：闭门时三择「出来た / まだ / 部屋に入る」（CS_Search_FamRoomDoor 实证）
     case flavor     // 氛围调查点
 }
 
@@ -63,6 +64,12 @@ public enum E2InteractPresentation: Equatable {
     case soulOffer(soulAsset: String)
     case documentsChoice   // CS_Search_FamRoomDocuments WaitChoice「読む / やめる」
     case famRoomExitChoice // CS_Search_FamRoomExit WaitChoice（EVE_090_033/036）
+    /// 梵房间门三择（CS_Search_FamRoomDoor 实证：BAR_F_NEXTBATTLE_PHASE000_115/125/135「出来た / まだ / 部屋に入る」）
+    case famRoomDoorChoice
+    /// 翌晨书き置き（CS_EVENT_090_00 实证：目覚めたら自動で SYS_MEMO_130 ——「読めるのは目覚めたときの 1 回だけ」）
+    case famRoomMemo(titleKey: String, textKey: String)
+    /// 色欲之魂解放提示（CS_EVENT_090_00 实证：SYS_MEMO_150 ダイアログ + @MarkTipAcquired LustSoul）
+    case lustSoulMemo(titleKey: String, textKey: String)
     case stoolChoice
     /// 「一杯つきあってよ」演出载荷（CS_Search_BarDrink 实证链；UI 按 CS 时序播放）
     case barDrink(cheersKeys: [String], drinkKeys: [String], talkKeys: [String], talkGroup: String)
@@ -76,6 +83,13 @@ public struct E2InteractResult: Equatable {
         self.state = state
         self.presentation = presentation
     }
+}
+
+/// 梵房间门三择枚举（CS_Search_FamRoomDoor SWITCH 实证：ResultIndex 1/2/3）
+public enum E2FamRoomDoorChoice: Equatable {
+    case comeOut   // 出来た —— 梵出房间回吧台（PAF-654：不开战）
+    case notYet    // まだ —— 无事继续探索
+    case enterRoom // 部屋に入る —— 一夜情（CS_EVENT_090_00；3 回目 END_010）
 }
 
 public enum E2SearchEngine {
@@ -93,6 +107,9 @@ public enum E2SearchEngine {
         .init(id: "BackDoor", scene: .bar, kind: .flavor, label: "后门", cost: 1),
         .init(id: "BarCounterDoor", scene: .bar, kind: .flavor, label: "吧台内侧的门", cost: 1),
         .init(id: "DoorToToilet", scene: .bar, kind: .door, label: "去厕所", cost: 0),
+        // 梵房间门（吧台侧 —— CS_Search_FamRoomDoor 实证：探索点 ID BackRoomDoor）。
+        // 仅 famInRoom（闭门）期间可见可用；开门即三择「出来た / まだ / 部屋に入る」。
+        .init(id: "FamRoomDoor", scene: .bar, kind: .famroomDoor, label: "梵房间的门", cost: 0),
         // --- 厕所走廊 ---
         .init(id: "PaintingToilet", scene: .toilet, kind: .painting, label: "厕所的挂画", cost: 0, paintingId: "ToiletPainting"),
         .init(id: "ToiletMirror", scene: .toilet, kind: .soulMirror, label: "厕所的镜子", cost: 1),
@@ -133,6 +150,10 @@ public enum E2SearchEngine {
         guard let search = state.search, point.scene == search.scene else { return false }
         if point.kind == .keyDisplay { return keyDisplayVisible(point, state: state) }
         if point.kind == .painting { return paintingVisible(point, state: state) }
+        // CS_EVENT_080_00 实证：梵闭门期间「次の探索ではスツールで話せない」——吧台凳隐藏
+        if point.kind == .stool && state.famInRoom { return false }
+        // CS_Search_FamRoomDoor 实证：「扉が開くのはファムが部屋にこもっている間だけ」——仅闭门期间出现
+        if point.kind == .famroomDoor { return state.famInRoom }
         return true
     }
 
@@ -224,9 +245,27 @@ public enum E2SearchEngine {
     }
 
     // MARK: - 场景导航（自由移动，门不消耗次数 —— 推断）
+    //
+    // 梵房间门禁（2026-12-12 一夜情线接通裁决 —— CS_EVENT_090_00 实证：
+    // 「部屋の中を歩けるのはこの翌朝だけ（2026-11-06 ユーザー決定）」）：
+    //  - 只有一夜情翌晨才身处梵房间 —— 自由导航不可进入（入房走 famRoomDoorChoice('enterRoom') 专属通道）；
+    //  - 翌晨态下不能自由导航出房间 —— 内扉 FamRoomExit 是唯一出口（CS_Search_FamRoomExit 实证）。
+    //  ⚠️ 行为变更如实标注：END07 回想链此前可自由进出梵房间，本裁决后回到原作正统路径
+    //  （须经超醉胜利 → 闭门 → 入房一夜情 → 翌晨）—— 非功能回退：结局可达性由一夜情线补足。
 
     public static func moveToScene(_ state: E2EngineState, scene: E2SearchScene) -> E2EngineState {
         guard state.phase == .exploring, var search = state.search else { return state }
+        let morning = search.morningAfterOneNight
+        if scene == .famRoom && !morning {
+            var denied = state
+            denied.log.append("梵房间的门锁着——现在进不去（原作实证：只有一夜情的翌晨能在房间里走动）")
+            return denied
+        }
+        if search.scene == .famRoom && morning && scene != .famRoom {
+            var denied = state
+            denied.log.append("要离开梵房间，得从内侧的门走（FamRoomExit —— CS_Search_FamRoomExit 实证）")
+            return denied
+        }
         var next = state
         search.scene = scene
         search.stool.seated = false
@@ -283,7 +322,10 @@ public enum E2SearchEngine {
 
     /// 梵房间内扉选择落定（CS_Search_FamRoomExit IF ResultIndex == 1）。
     /// backToBar=true → 开门关门音 + 回到吧台侧；false → 无事留在房间。
-    /// 原作 CS_EVENT_090_01 晨谈分岐依赖一夜情线（纵贯线外）—— 2D 近似：直接切吧台场景（标注）。
+    /// 一夜情翌晨链接通（2026-12-12，CS_Search_FamRoomExit / CS_EVENT_090_01 实证）：
+    /// 翌晨态下「バーに戻る」→ IF FamRoomMorningTalk 实证分支：置 morningTalkPending
+    /// （EVE_090_040~060 晨谈三句经事件触发器排队）、清 famInRoom（@SetFamInRoom false 实证）、
+    /// 解除翌晨态；非翌晨（防御路径）→ 直接切吧台场景。
     public static func famRoomExitChoice(_ state: E2EngineState, backToBar: Bool) -> E2EngineState {
         guard state.phase == .exploring, state.search != nil else { return state }
         var next = state
@@ -291,9 +333,112 @@ public enum E2SearchEngine {
             next.log.append("还是留在这里。（まだここにいる）")
             return next
         }
+        if state.search?.morningAfterOneNight == true {
+            next.famInRoom = false // CS_EVENT_090_01 @SetFamInRoom false 实证（晨谈台本开头）
+            next.morningTalkPending = true // IF FamRoomMorningTalk → @RunScript CS_EVENT_090_01 实证
+            next.search?.scene = .bar
+            next.search?.morningAfterOneNight = false
+            next.search?.famRoomMemoShown = false
+            next.search?.stool.seated = false
+            next.log.append("推开内扉回到吧台侧——梵已经站在吧台里了。她有话要说。（EVE_090_040〜060 晨谈，CS_EVENT_090_01 实证）")
+            return next
+        }
         next.search?.scene = .bar
         next.search?.stool.seated = false
         next.log.append("推开内扉回到吧台侧（バーに戻る）")
+        return next
+    }
+
+    /// 晨谈演出落定（CS_EVENT_090_01 末尾 @ClearFamRoomMorningTalk 实证）。
+    /// UI 播完 EVE_090_MORNING 后调用，清除待决标志。
+    public static func acknowledgeMorningTalk(_ state: E2EngineState) -> E2EngineState {
+        guard state.morningTalkPending else { return state }
+        var next = state
+        next.morningTalkPending = false
+        next.log.append("晨谈落幕——梵回到了日常的模样。（@ClearFamRoomMorningTalk 实证）")
+        return next
+    }
+
+    /// 翌晨书き置键（CS_EVENT_090_00 / CS_Search_FamRoomMemo 实证：SYS_MEMO_130_TITLE/_TEXT）
+    public static let famRoomMemoKeys = (titleKey: "SYS_MEMO_130_TITLE", textKey: "SYS_MEMO_130_TEXT")
+    /// 色欲之魂解放提示键（CS_EVENT_090_00 实证：SYS_MEMO_150_TITLE/_TEXT @ShowTutorial）
+    public static let lustSoulMemoKeys = (titleKey: "SYS_MEMO_150_TITLE", textKey: "SYS_MEMO_150_TEXT")
+
+    /// 翌晨书き置き自动播检查（CS_EVENT_090_00 实证：「目覚めたら、ファムの書き置き（SYS_MEMO_130）を
+    /// 自動で出す（PAF-546）…読めるのは目覚めたときの 1 回だけ」）。
+    /// 幂等：翌晨态且未播过 → 置 famRoomMemoShown 并返回 memo 载荷；否则 none。
+    public static func checkFamRoomMemo(_ state: E2EngineState) -> E2InteractResult {
+        guard state.phase == .exploring, let search = state.search,
+              search.morningAfterOneNight, !search.famRoomMemoShown else {
+            return E2InteractResult(state: state, presentation: .none)
+        }
+        var next = state
+        next.search?.famRoomMemoShown = true
+        next.log.append("枕边放着梵留下的字条——「早上好，亲爱的。做了个好梦呢。」（SYS_MEMO_130 实证）")
+        return E2InteractResult(state: next, presentation: .famRoomMemo(titleKey: famRoomMemoKeys.titleKey, textKey: famRoomMemoKeys.textKey))
+    }
+
+    /// 梵房间门三择落定（CS_Search_FamRoomDoor SWITCH 实证）—— 与 TS famRoomDoorChoice 逐项对齐。
+    /// - comeOut「出来た」：梵出房间回吧台（@SetFamInRoom false）。PAF-654：不开战，探索继续。
+    /// - notYet「まだ」：无事继续探索。
+    /// - enterRoom「部屋に入る」：一夜情（@RunScript CS_EVENT_090_00）——
+    ///   计数 +1（@RecordOneNight 实证）；第 3 次 → END_010 LUSSURIA（CS_EVENT_100_00 实证：
+    ///   「ゲームルールの回数（3 回）」，@AchieveEnding 2 → T_ENDING_010；
+    ///   @RetryFromSearchOnRetry 的 BAD END 探索续玩按移植统一 gameOver 重开口径处理，标注）；
+    ///   1・2 次 → 翌晨在房间醒来（morningAfterOneNight 实证）；首次解放色欲之魂
+    ///   （IF !TipAcquired(LustSoul) + SYS_MEMO_150 实证 —— 初めてのワンナイトだけ）。
+    public static func famRoomDoorChoice(_ state: E2EngineState, choice: E2FamRoomDoorChoice) -> E2EngineState {
+        guard state.phase == .exploring, state.search != nil, state.famInRoom else { return state }
+        var next = state
+
+        switch choice {
+        case .notYet:
+            // CASE 2 实证：BAR_F_NEXTBATTLE_PHASE000_130「まだ」→ 探索続ける
+            next.log.append("「还没……」门后传来含糊的声音。继续探索。（まだ —— CS_Search_FamRoomDoor CASE 2 实证）")
+            return next
+        case .comeOut:
+            // CASE 1 实证（Redmine #858 / PAF-654）：梵出房间回吧台，不开战，探索继续
+            next.famInRoom = false // @SetFamInRoom false 实证
+            next.log.append("梵揉着眼睛从房间里出来了，回到了吧台内侧。（出来た —— CS_Search_FamRoomDoor CASE 1 实证）")
+            return next
+        case .enterRoom:
+            break // 下方主链
+        }
+
+        // CASE 3 实证：部屋に入る → CS_EVENT_090_00 一夜情
+        let count = state.searchMeta.oneNightCount + 1 // @RecordOneNight 实证
+        let isLussuria = count >= 3 // CS_EVENT_100_00 实证：「初回到達はゲームルールの…回数（3 回）」
+        if isLussuria {
+            // END_010 LUSSURIA（CS_EVENT_100_00 实证链：鎖でつながれた結末 → @AchieveEnding 2
+            // → @ShowEnding T_ENDING_010 → BAD END「続きから」探索续玩 —— 移植统一 gameOver 重开，标注）
+            next.phase = .gameOver
+            next.winner = .goddess
+            next.search = nil
+            next.lussuriaJustReached = true
+            next.oneNightJustNow = true // 当夜演出先播（EVE_090_NIGHT 鎖絵前段），随后 EVE_100
+            next.searchMeta.oneNightCount = count
+            if !next.unlockedEndings.contains("T_ENDING_010") {
+                next.unlockedEndings.append("T_ENDING_010")
+            }
+            next.log.append("醒来时，你已被锁链缚在梵的身边——第 \(count) 次入梦，再也醒不过来了。END_010 LUSSURIA（CS_EVENT_100_00 实证）")
+            return next
+        }
+
+        // 1・2 次：翌晨在房间醒来（CS_EVENT_090_00 末尾实证）
+        let firstTime = !state.searchMeta.lustSoulLiberated // IF !TipAcquired(LustSoul) 实证 = 首次
+        next.oneNightJustNow = true
+        next.lustSoulJustLiberated = firstTime
+        next.search?.scene = .famRoom
+        next.search?.morningAfterOneNight = true
+        next.search?.famRoomMemoShown = false
+        next.search?.stool.seated = false
+        next.searchMeta.oneNightCount = count
+        if firstTime { next.searchMeta.lustSoulLiberated = true }
+        next.log.append("门在身后关上。灯暗了下去——（第 \(count) 次一夜情，CS_EVENT_090_00 实证）")
+        next.log.append("翌晨，你在梵的房间里醒来。房间里只剩你一个人。")
+        if firstTime {
+            next.log.append("有什么东西被解放了——色欲之魂从此会在探索中出现（@MarkTipAcquired LustSoul 实证）")
+        }
         return next
     }
 
@@ -420,6 +565,12 @@ public enum E2SearchEngine {
             var next = consumeActions(state, count: cost)
             next.log.append("调查：梵房间内扉（バーに戻る / まだここにいる 选择）")
             return E2InteractResult(state: next, presentation: .famRoomExitChoice)
+
+        case .famroomDoor:
+            // CS_Search_FamRoomDoor 实证：闭门期间扉越しに声をかける → 三择「出来た / まだ / 部屋に入る」
+            var next = consumeActions(state, count: cost)
+            next.log.append("对着梵房间的门敲了敲（三择：出来た / まだ / 部屋に入る —— CS_Search_FamRoomDoor 实证）")
+            return E2InteractResult(state: next, presentation: .famRoomDoorChoice)
 
         default:
             return noop

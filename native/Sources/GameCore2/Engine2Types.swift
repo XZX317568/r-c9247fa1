@@ -829,6 +829,18 @@ public struct E2EngineState: Equatable, Codable {
     /// 「一杯つきあってよ」预约（CS_Search_BarDrink 注释实证：@UseBarDrink で予約し
     /// CS_Battle_Start の @ApplyBattleStartBonus で入れる —— 次の試合双方醉意 1・提案ゲージ 1）
     public var barDrinkReserved: E2BarDrinkReservation?
+    /// 梵闭门不出（CS_EVENT_080_00 实证：LEVEL3+ 超醉胜利 → @SetFamInRoom true）。
+    /// 消除途径：房门「出来た」/ 一夜情翌晨谈（CS_EVENT_090_01 @SetFamInRoom false）。
+    public var famInRoom: Bool
+    /// 一夜情翌晨谈待决（CS_Search_FamRoomExit 实证：IF FamRoomMorningTalk → CS_EVENT_090_01）
+    public var morningTalkPending: Bool
+    /// 入房当夜标记（事件触发器输入：EVE_090_NIGHT/EVE_090_LUST —— transient 演出标志，每场清零）
+    public var oneNightJustNow: Bool
+    /// 入房当夜是否首次解放色欲之魂（EVE_090_035 + SYS_MEMO_150 演出输入）
+    public var lustSoulJustLiberated: Bool
+    /// END_010 LUSSURIA 达成瞬间标记（CS_EVENT_100_00 实证：第 3 次入房）。
+    /// 结局 id T_ENDING_010 与移植原型 a18_endingLose 占位冲突如实标注（EVE_100 演出优先）。
+    public var lussuriaJustReached: Bool
     /// reverse §28（✅ 触发门+演出全破解）：NegaPulse 负脉冲演出状态 —— 纯视觉系统，
     /// 无任何玩法数值产出（TP 加倍机制不存在，§28 裁决证伪）。
     /// 触发门（0x4df8d60 ✅ 直读）：enabled && alcoholSum >= minAlcohol（DA MinAlcohol=5）；
@@ -859,6 +871,9 @@ public struct E2EngineState: Equatable, Codable {
                 trickUseCounts: [String: Int] = [:], selfDestructPending: Bool = false,
                 growthReport: E2LevelUpParamDiff? = nil, growthReportPending: Bool = false,
                 barDrinkReserved: E2BarDrinkReservation? = nil,
+                famInRoom: Bool = false, morningTalkPending: Bool = false,
+                oneNightJustNow: Bool = false, lustSoulJustLiberated: Bool = false,
+                lussuriaJustReached: Bool = false,
                 negaPulse: E2NegaPulseState = E2NegaPulseState()) {
         self.phase = phase
         self.difficulty = difficulty
@@ -919,6 +934,11 @@ public struct E2EngineState: Equatable, Codable {
         self.growthReport = growthReport
         self.growthReportPending = growthReportPending
         self.barDrinkReserved = barDrinkReserved
+        self.famInRoom = famInRoom
+        self.morningTalkPending = morningTalkPending
+        self.oneNightJustNow = oneNightJustNow
+        self.lustSoulJustLiberated = lustSoulJustLiberated
+        self.lussuriaJustReached = lussuriaJustReached
         self.negaPulse = negaPulse
     }
 
@@ -980,6 +1000,12 @@ public struct E2EngineState: Equatable, Codable {
         hellRecallPending = try c.decodeIfPresent(Bool.self, forKey: .hellRecallPending) ?? false
         hellgateChoicePending = try c.decodeIfPresent(Bool.self, forKey: .hellgateChoicePending) ?? false
         barDrinkReserved = try c.decodeIfPresent(E2BarDrinkReservation.self, forKey: .barDrinkReserved)
+        // 存档向后兼容：一夜情线字段（2026-12-12 EVE_090/100 纵贯线后加），旧档缺失按默认值解码
+        famInRoom = try c.decodeIfPresent(Bool.self, forKey: .famInRoom) ?? false
+        morningTalkPending = try c.decodeIfPresent(Bool.self, forKey: .morningTalkPending) ?? false
+        oneNightJustNow = try c.decodeIfPresent(Bool.self, forKey: .oneNightJustNow) ?? false
+        lustSoulJustLiberated = try c.decodeIfPresent(Bool.self, forKey: .lustSoulJustLiberated) ?? false
+        lussuriaJustReached = try c.decodeIfPresent(Bool.self, forKey: .lussuriaJustReached) ?? false
         // 存档向后兼容：成长系统字段（2026-12-13 后加），旧档缺失按默认值解码
         totalXP = try c.decodeIfPresent(Int.self, forKey: .totalXP) ?? 0
         battleAlcoholConsumed = try c.decodeIfPresent(Int.self, forKey: .battleAlcoholConsumed) ?? 0
@@ -1072,11 +1098,18 @@ public struct E2SearchState: Equatable, Codable {
     /// 本次探索已读梵的资料（CS_EVENT_END07_00 @SetFamRoomDocumentsRead —— 会话旗标「その探索の間だけ」。
     /// 最终设计中该旗标不再门控 END_060（#864 移到吧台画确认），仅作阅读记录保留）
     public var famRoomDocumentsRead: Bool
+    /// 一夜情翌晨态（CS_EVENT_090_00 实证：「翌朝: プレイヤーは部屋の中で目覚め」——
+    /// 部屋の中を歩けるのはこの翌朝だけ）。true 时导航锁定，内扉 FamRoomExit 是唯一出口。
+    public var morningAfterOneNight: Bool
+    /// 翌晨书き置き已自动播过（CS_Search_FamRoomMemo 实证「読めるのは目覚めたときの 1 回だけ」）
+    public var famRoomMemoShown: Bool
     public var stool: E2StoolChoice
 
     public init(scene: E2SearchScene, outcome: E2SearchOutcome, actionsLeft: Int,
                 soulSpots: [E2SoulSpot], sessionViewedPoints: [String] = [],
-                rabbitFound: Bool = false, famRoomDocumentsRead: Bool = false, stool: E2StoolChoice = E2StoolChoice()) {
+                rabbitFound: Bool = false, famRoomDocumentsRead: Bool = false,
+                morningAfterOneNight: Bool = false, famRoomMemoShown: Bool = false,
+                stool: E2StoolChoice = E2StoolChoice()) {
         self.scene = scene
         self.outcome = outcome
         self.actionsLeft = actionsLeft
@@ -1084,12 +1117,15 @@ public struct E2SearchState: Equatable, Codable {
         self.sessionViewedPoints = sessionViewedPoints
         self.rabbitFound = rabbitFound
         self.famRoomDocumentsRead = famRoomDocumentsRead
+        self.morningAfterOneNight = morningAfterOneNight
+        self.famRoomMemoShown = famRoomMemoShown
         self.stool = stool
     }
 
-    // 存档向后兼容：famRoomDocumentsRead 为 END07 回想链（2026-12-12）后加字段，旧档缺失解码为 false
+    // 存档向后兼容：famRoomDocumentsRead/morningAfterOneNight/famRoomMemoShown 为后加字段，旧档缺失解码为 false
     private enum CodingKeys: String, CodingKey {
-        case scene, outcome, actionsLeft, soulSpots, sessionViewedPoints, rabbitFound, famRoomDocumentsRead, stool
+        case scene, outcome, actionsLeft, soulSpots, sessionViewedPoints, rabbitFound, famRoomDocumentsRead
+        case morningAfterOneNight, famRoomMemoShown, stool
     }
 
     public init(from decoder: Decoder) throws {
@@ -1101,6 +1137,8 @@ public struct E2SearchState: Equatable, Codable {
         sessionViewedPoints = try c.decodeIfPresent([String].self, forKey: .sessionViewedPoints) ?? []
         rabbitFound = try c.decodeIfPresent(Bool.self, forKey: .rabbitFound) ?? false
         famRoomDocumentsRead = try c.decodeIfPresent(Bool.self, forKey: .famRoomDocumentsRead) ?? false
+        morningAfterOneNight = try c.decodeIfPresent(Bool.self, forKey: .morningAfterOneNight) ?? false
+        famRoomMemoShown = try c.decodeIfPresent(Bool.self, forKey: .famRoomMemoShown) ?? false
         stool = try c.decodeIfPresent(E2StoolChoice.self, forKey: .stool) ?? E2StoolChoice()
     }
 }
@@ -1119,21 +1157,31 @@ public struct E2SearchMeta: Equatable, Codable {
     public var searchSessions: Int
     /// LEVEL3+ 超醉胜利累计次数（EVE_080 触发依据 —— CS_EVENT_080_00 实证）
     public var overkillWins: Int
+    /// 一夜情累计次数（CS_EVENT_090_00/100_00 实证：@RecordOneNight 计数，
+    /// 第 3 次入房 → END_010 LUSSURIA「ゲームルールの回数（3 回）」）
+    public var oneNightCount: Int
+    /// 色欲之魂已解放（CS_EVENT_090_00 实证：@MarkTipAcquired ID=LustSoul ——
+    /// 「解放すると…探索に色欲の魂が出る」。Lust 灵魂的「解放 ID 前置」在解析数据中
+    /// 为空字段（未登记 —— 缺失标注），按 CS 一手注释实现此门）
+    public var lustSoulLiberated: Bool
 
     public init(paintingsSeen: [String] = [], rabbitTotalFound: Int = 0,
                 overkillDefeats: Int = 0, lifePoints: Int = 3, searchSessions: Int = 0,
-                overkillWins: Int = 0) {
+                overkillWins: Int = 0, oneNightCount: Int = 0, lustSoulLiberated: Bool = false) {
         self.paintingsSeen = paintingsSeen
         self.rabbitTotalFound = rabbitTotalFound
         self.overkillDefeats = overkillDefeats
         self.lifePoints = lifePoints
         self.searchSessions = searchSessions
         self.overkillWins = overkillWins
+        self.oneNightCount = oneNightCount
+        self.lustSoulLiberated = lustSoulLiberated
     }
 
-    // 存档向后兼容：overkillWins 为 2026-12-12 后加字段，旧档缺失解码为 0
+    // 存档向后兼容：overkillWins/oneNightCount/lustSoulLiberated 为后加字段，旧档缺失解码为默认值
     private enum CodingKeys: String, CodingKey {
         case paintingsSeen, rabbitTotalFound, overkillDefeats, lifePoints, searchSessions, overkillWins
+        case oneNightCount, lustSoulLiberated
     }
 
     public init(from decoder: Decoder) throws {
@@ -1144,5 +1192,7 @@ public struct E2SearchMeta: Equatable, Codable {
         lifePoints = try c.decodeIfPresent(Int.self, forKey: .lifePoints) ?? 3
         searchSessions = try c.decodeIfPresent(Int.self, forKey: .searchSessions) ?? 0
         overkillWins = try c.decodeIfPresent(Int.self, forKey: .overkillWins) ?? 0
+        oneNightCount = try c.decodeIfPresent(Int.self, forKey: .oneNightCount) ?? 0
+        lustSoulLiberated = try c.decodeIfPresent(Bool.self, forKey: .lustSoulLiberated) ?? false
     }
 }

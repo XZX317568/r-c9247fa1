@@ -21,10 +21,20 @@ const seqRandom = (values: number[]) => {
 };
 
 describe('dialogueData 生成结构', () => {
-  it('六个表+system(EPILOGUE 限定)全部进管道', () => {
+  it('六个表+system(EPILOGUE 限定)+item/ui(一夜情 memo 白名单)全部进管道', () => {
     const tables = new Set(data.entries.map((e) => e.table));
-    expect(tables).toEqual(new Set(['bartalk', 'battle', 'event', 'past', 'endingcall', 'bar_femme', 'system']));
+    expect(tables).toEqual(new Set(['bartalk', 'battle', 'event', 'past', 'endingcall', 'bar_femme', 'system', 'item', 'ui']));
     expect(data.entries.length).toBeGreaterThan(700);
+  });
+
+  it('一夜情线 memo/UI 键入库且有官方中文（CS_EVENT_090_00 / CS_Search_FamRoomMemo/Door 实证引用）', () => {
+    const memos = data.entries.filter((e) => e.table === 'item' || e.table === 'ui');
+    const byKey = new Map(memos.map((e) => [e.key, e.zh]));
+    expect(byKey.get('SYS_MEMO_130_TITLE')).toContain('笔记');
+    expect(byKey.get('SYS_MEMO_130_TEXT')).toContain('早上好');
+    expect(byKey.get('SYS_MEMO_150_TITLE')).toContain('色欲之魂');
+    expect(byKey.get('SYS_MEMO_150_TEXT')).toContain('色欲之魂');
+    expect(byKey.get('SYS_BAR_FAMROOM_DOOR')).toContain('锁');
   });
 
   it('EPILOGUE 五键入库且有中文（移植补充翻译 —— 原作 zh-hans 实测为空）', () => {

@@ -1366,6 +1366,10 @@ public enum Engine2 {
             next.lastBattleLost = false
             if overkillWin {
                 next.searchMeta.overkillWins += 1
+                // CS_EVENT_080_00 实证 @SetFamInRoom true：超醉胜利后梵闭门不出
+                // —— 探索中吧台凳不可坐、房门交互点出现。消除途径：「出来た」/ 一夜情翌晨谈。
+                next.famInRoom = true
+                next.log.append("梵摇摇晃晃地躲进了自己的房间——房门从里面锁上了（@SetFamInRoom true，CS_EVENT_080_00 实证）")
             }
             next.log.append("梵醉倒！胜利奖励 +\(formatNumber(reward)) 硬币（CalcVictoryCoinReward 占位）")
             // 女神碎片吐出（CS_EVENT_GoddessFragment_00 实证链）：引擎层直接入 keyItems，事件经触发器排队
@@ -1812,6 +1816,10 @@ public enum Engine2 {
         // 每场重置：自灭计数/碎片吐出瞬时标记（hellgate/fate/recall 待决为探索态标志不清）
         next.cooldownUseCount = 0
         next.fragmentJustSpat = false
+        // 一夜情瞬时演出标志同属每场清零（morningTalkPending 为探索态待决，跨场保留与 hellgate 同口径）
+        next.oneNightJustNow = false
+        next.lustSoulJustLiberated = false
+        next.lussuriaJustReached = false
         next.tpCardOptions = []
         next.discardReturnPhase = nil
         next.pendingTrick = .empty()
@@ -1900,6 +1908,10 @@ public enum Engine2 {
             let unlocked = state.unlockedDrinks.filter { data.drinkByAsset[$0]?.isSpecial == true }.count
             if unlocked < specialCount { return false }
         }
+        // 色欲之魂解放门（CS_EVENT_090_00 实证：「解放すると、セーブデータを初期化するまで
+        // 探索に色欲の魂が出る（DA_Soul_*_Lust01〜05 の出現条件「前提となる解放 ID」= LustSoul）」）。
+        // 数据侧 Lust 灵魂的前置字段在解析管道中为空（未登记 —— 缺失标注），按 CS 一手注释实现此门。
+        if soulAsset.contains("_Lust") && !state.searchMeta.lustSoulLiberated { return false }
         return true
     }
 

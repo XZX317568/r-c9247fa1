@@ -6552,6 +6552,51 @@
       "sentence": "010",
       "table": "system",
       "hasAudio": false
+    },
+    {
+      "key": "SYS_MEMO_130_TITLE",
+      "zh": "梵·醺儿的笔记",
+      "group": "SYS_MEMO_130_TITLE",
+      "phase": null,
+      "sentence": null,
+      "table": "item",
+      "hasAudio": false
+    },
+    {
+      "key": "SYS_MEMO_130_TEXT",
+      "zh": "早上好，亲爱的。\n做了个好梦呢。",
+      "group": "SYS_MEMO_130_TEXT",
+      "phase": null,
+      "sentence": null,
+      "table": "item",
+      "hasAudio": false
+    },
+    {
+      "key": "SYS_MEMO_150_TITLE",
+      "zh": "色欲之魂",
+      "group": "SYS_MEMO_150_TITLE",
+      "phase": null,
+      "sentence": null,
+      "table": "item",
+      "hasAudio": false
+    },
+    {
+      "key": "SYS_MEMO_150_TEXT",
+      "zh": "因与梵·醺儿之间的秘事，已解锁“色欲之魂”。\n此后，只要不“初始化存档”，“色欲之魂”就会在探索时出现。",
+      "group": "SYS_MEMO_150_TEXT",
+      "phase": null,
+      "sentence": null,
+      "table": "item",
+      "hasAudio": false
+    },
+    {
+      "key": "SYS_BAR_FAMROOM_DOOR",
+      "zh": "门锁上了。",
+      "group": "SYS_BAR_FAMROOM_DOOR",
+      "phase": null,
+      "sentence": null,
+      "table": "ui",
+      "hasAudio": false
     }
   ],
   "bartalkGroups": {
