@@ -1052,6 +1052,10 @@ struct E2RecallPlaybackOverlay: View {
     let lines: [String]
     let image: UIImage?
     let memoryEventId: String
+    /// 回想中恢复用的探索氛围曲名（调用方注入 VM.currentLevelSearchBgm；
+    /// 恢复逻辑在构造处 onClose 包装内 —— 本字段仅供呈现层诊断/未来扩展。
+    /// 成员顺序注：必须位于 onClose 之前 —— memberwise init 参数顺序与声明一致（CI 编译实证）。
+    var ambientBgmName: String? = nil
     let onClose: () -> Void
 
     @State private var lineIndex = 0
@@ -1062,10 +1066,6 @@ struct E2RecallPlaybackOverlay: View {
     private func startRecallBgm() {
         E2AudioManager.shared.playBgm(named: "bgm160")
     }
-
-    /// 回想中恢复用的探索氛围曲名（调用方注入 VM.currentLevelSearchBgm；
-    /// 恢复逻辑在构造处 onClose 包装内 —— 本字段仅供呈现层诊断/未来扩展）
-    var ambientBgmName: String? = nil
 
     var body: some View {
         ZStack {
