@@ -282,7 +282,7 @@ struct E2SearchView: View {
             .frame(maxWidth: .infinity)
             .background(.white.opacity(enabled ? 0.09 : 0.04), in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(enabled ? .white.opacity(0.18) : .white.opacity(0.06), lineWidth: 1))
-            .foregroundStyle(enabled ? .primary : .secondary.opacity(0.5))
+            .foregroundStyle(enabled ? Color.primary : Color.secondary.opacity(0.5))
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
