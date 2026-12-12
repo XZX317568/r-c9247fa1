@@ -23,7 +23,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Sync gameRules.json from web prototype
-        run: cp ../src/generated/gameRules.json Resources/gameRules.json
+        run: |
+          cp ../src/generated/gameRules.json Resources/gameRules.json
+          cp ../src/generated/dialogueData.json Resources/dialogueData.json
 
       - name: Install XcodeGen
         run: brew install xcodegen

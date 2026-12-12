@@ -69,10 +69,18 @@ final class E2GameViewModel: ObservableObject {
         syncMediaPresentation(from: newState)
     }
 
-    // MARK: - 素材呈现（立绘状态 + BGM/事件音；素材缺失全部静默降级）
+    // MARK: - 素材呈现（立绘状态 + BGM/事件音 + 剧情语音字幕；素材缺失全部静默降级）
 
     /// 梵当前立绘演出状态（UI 绑定）
     @Published private(set) var goddessMood: E2GoddessMood = .standby
+
+    /// 对话触发去重：最近一次处理过的日志行（Cheer/胜利同回合不重触）
+    private var lastDialogueLogLine: String?
+    /// 对话触发去重：上一阶段与梵选杯数（BOTTLE / BarTalk 触发用）
+    private var lastPhase: E2Phase?
+    private var lastBartenderPickCount = 0
+    /// BarTalk 闲谈概率（推断·低置信：无字节码证据，防刷屏取 40%）
+    private let bartalkChance = 0.4
 
     /// 派生演出状态与音频。规则：
     ///  - 结算画面优先：胜利 WIN / 败北 PUKE
@@ -106,23 +114,71 @@ final class E2GameViewModel: ObservableObject {
         } else if newState.phase != .gameOver && newState.phase != .victory {
             audio.updateBattleBgm(level: level, bartenderAlcohol: newState.bartenderAlcohol)
         }
-        if let lastLog = newState.log.last {
-            if lastLog.contains("Cheer：梵先饮") {
-                audio.playCheers(bartenderAlcohol: newState.bartenderAlcohol, bartenderLimit: newState.bartenderLimit)
-            }
-            if lastLog.contains("梵醉倒！胜利") {
-                audio.playWinSound(bartenderAlcohol: newState.bartenderAlcohol, bartenderLimit: newState.bartenderLimit)
-            }
-        }
         if newState.phase == .gameOver || newState.phase == .victory {
             // 结算后停战歌；事件音一次性自然衰减
             audio.stopBgm()
         }
+
+        // --- 剧情语音字幕（E2DialoguePlayer；队列排队不打断，点击快进，静音降级纯字幕）---
+        syncDialogue(from: newState)
     }
 
-    /// 玩家出牌时同步触发音效（在 playTrick / tapGlassForTrickTarget 的 apply 路径外显式调用）
+    /// 剧情对话触发（触发时机凡无字节码证据均为推断，置信度见 ios_port/docs/对话系统侦察.md）：
+    ///  - Cheer 结算日志行 → BATTLE_CHEERS 家族（推断·高置信：CS_Battle_Cheers 脚本在 Cheer 状态被 RunScript —— 有字节码证据脚本存在，语音选择策略为推断）
+    ///  - 梵醉倒日志行 → BATTLE_WIN 家族（同上，CS_Battle_Win 证据）
+    ///  - gameOver → BATTLE_DRAW/B-CONFIRM 泛家族（推断·低置信：battle 表无 LOSE 文本家族）
+    ///  - 梵选杯瞬间（selectGlass 中 bartenderGlassIds 增加）→ BATTLE_BOTTLE（推断·中置信：CS_Battle_Bottle_* 脚本命名证据）
+    ///  - 进入出牌阶段（回合开始）→ 40% 概率 BarTalk 醉意阶段闲谈组（推断·中置信）
+    private func syncDialogue(from newState: E2EngineState) {
+        let dialogue = E2DialoguePlayer.shared
+        let alcohol = newState.bartenderAlcohol
+        let limit = newState.bartenderLimit
+
+        // 战斗重开（turnCount 归 1 且阶段回上酒）：清空队列与去重记忆
+        if newState.turnCount == 1 && newState.phase == .playDrinkToBoard && lastPhase != nil && lastPhase != .playDrinkToBoard {
+            dialogue.clear()
+            lastDialogueLogLine = nil
+        }
+
+        if let lastLog = newState.log.last, lastLog != lastDialogueLogLine {
+            if lastLog.contains("Cheer：梵先饮") {
+                lastDialogueLogLine = lastLog
+                dialogue.enqueue(dialogue.battleCue(family: "BATTLE_CHEERS", bartenderAlcohol: alcohol, bartenderLimit: limit))
+            } else if lastLog.contains("梵醉倒！胜利") {
+                lastDialogueLogLine = lastLog
+                dialogue.enqueue(dialogue.battleCue(family: "BATTLE_WIN", bartenderAlcohol: alcohol, bartenderLimit: limit))
+            } else if lastLog.contains("玩家醉倒，失败") || lastLog.contains("双双醉倒") {
+                lastDialogueLogLine = lastLog
+                // battle 表无 LOSE 家族文本（实测 57 个家族无 LOSE）——DRAW 家族最接近（推断·低置信）
+                dialogue.enqueue(dialogue.battleCue(family: "BATTLE_DRAW", bartenderAlcohol: alcohol, bartenderLimit: limit))
+            }
+        }
+
+        // 梵选杯瞬间：BOTTLE 反应（选杯阶段梵的选杯数增加）
+        if newState.phase == .selectGlass && newState.bartenderGlassIds.count > lastBartenderPickCount {
+            dialogue.enqueue(dialogue.battleCue(family: "BATTLE_BOTTLE", bartenderAlcohol: alcohol, bartenderLimit: limit))
+        }
+        lastBartenderPickCount = newState.bartenderGlassIds.count
+
+        // 回合开始（进入出牌阶段）：概率 BarTalk 闲谈（推断——原作战斗中梵持续闲聊为氛围核心）
+        if newState.phase == .selectTrickCard && lastPhase != .selectTrickCard {
+            if Double.random(in: 0..<1) < bartalkChance {
+                dialogue.enqueue(dialogue.bartalkCue(bartenderAlcohol: alcohol, bartenderLimit: limit))
+            }
+        }
+        lastPhase = newState.phase
+    }
+
+    /// 玩家出牌时同步触发音效与语音字幕（在 playTrick / tapGlassForTrickTarget 的 apply 路径外显式调用）
     func playTrickSoundEffect() {
         E2AudioManager.shared.playTrickSound()
+    }
+
+    /// 玩家出牌语音字幕：技能资产 → BATTLE_TRICK 家族（命名对照，推断·高置信）
+    func playTrickDialogue(skillAsset: String) {
+        E2DialoguePlayer.shared.enqueue(
+            E2DialoguePlayer.shared.trickCue(skillAsset: skillAsset)
+        )
     }
 
     /// 启动/进入界面时同步一次媒体呈现（BGM 不会自动起播——引擎状态恢复没有经过 apply）
@@ -196,8 +252,10 @@ final class E2GameViewModel: ObservableObject {
         if !targetableGlasses().isEmpty {
             pendingTrickIndex = handIndex
         } else {
+            let asset = state.hand[handIndex].asset
             apply(Engine2.playTrick(data: data, state: state, handIndex: handIndex))
             playTrickSoundEffect()
+            playTrickDialogue(skillAsset: asset)
         }
     }
 
@@ -214,9 +272,12 @@ final class E2GameViewModel: ObservableObject {
     func tapGlassForTrickTarget(_ glassId: Int) {
         guard let index = pendingTrickIndex else { return }
         guard targetableGlasses().contains(glassId) else { return }
+        guard state.hand.indices.contains(index) else { return }
+        let asset = state.hand[index].asset
         pendingTrickIndex = nil
         apply(Engine2.playTrick(data: data, state: state, handIndex: index, targetGlassId: glassId))
         playTrickSoundEffect()
+        playTrickDialogue(skillAsset: asset)
     }
 
     func passTrick() {

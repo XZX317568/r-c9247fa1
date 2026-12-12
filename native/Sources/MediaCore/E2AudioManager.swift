@@ -23,7 +23,10 @@ final class E2AudioManager: ObservableObject {
     @Published var muted: Bool {
         didSet {
             UserDefaults.standard.set(muted, forKey: Self.mutedKey)
-            if muted { stopAll() }
+            if muted {
+                stopAll()
+                E2DialoguePlayer.shared.handleMuted() // 静音：停语音，字幕继续（静默降级）
+            }
         }
     }
 

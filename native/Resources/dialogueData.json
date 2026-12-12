@@ -1,0 +1,6933 @@
+{
+  "schema": "dialogueData/v1",
+  "entries": [
+    {
+      "key": "BAR_TALK_PHASE000_000_000",
+      "zh": "亲爱的，你在万魔殿见过兔子吗？\n那只兔子……",
+      "group": "BAR_TALK_PHASE000_000",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_000_010",
+      "zh": "到底是什么来头呢？",
+      "group": "BAR_TALK_PHASE000_000",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_010_000",
+      "zh": "能和你干杯的这一刻，我好幸福。",
+      "group": "BAR_TALK_PHASE000_010",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_010_010",
+      "zh": "我才不会对其他人说这种话呢。\n我可不是随随便便的恶魔。",
+      "group": "BAR_TALK_PHASE000_010",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_020_000",
+      "zh": "亲爱的，亲爱的，亲爱的。",
+      "group": "BAR_TALK_PHASE000_020",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_020_010",
+      "zh": "欸嘿嘿，只是想叫叫你。\n最～喜欢你啦。",
+      "group": "BAR_TALK_PHASE000_020",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_030_000",
+      "zh": "“干杯”真是奇妙呢，明明酒一个人也能喝。",
+      "group": "BAR_TALK_PHASE000_030",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_030_010",
+      "zh": "两个人只要碰一下杯，这一刻的滋味就会更加美妙。",
+      "group": "BAR_TALK_PHASE000_030",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_040_000",
+      "zh": "亲爱的，你有喝不惯的酒吗？",
+      "group": "BAR_TALK_PHASE000_040",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_040_010",
+      "zh": "不只是喜欢的东西，你讨厌的东西我也想知道呢。",
+      "group": "BAR_TALK_PHASE000_040",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_050_000",
+      "zh": "“休肝日”就是让肝脏休息的日子吧？",
+      "group": "BAR_TALK_PHASE000_050",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_050_010",
+      "zh": "难得放假，不开开心心喝一场怎么行呢！",
+      "group": "BAR_TALK_PHASE000_050",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_060_000",
+      "zh": "地狱之酒还合你的口味吗？",
+      "group": "BAR_TALK_PHASE000_060",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_060_010",
+      "zh": "越是罪恶就越甜美。\n毕竟原料可是特别的“灵酒”呢。",
+      "group": "BAR_TALK_PHASE000_060",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_070_000",
+      "zh": "努力也好，正常也罢，都没什么不好的。\n不过，不努力和疯狂也没什么不好的吧。",
+      "group": "BAR_TALK_PHASE000_070",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_070_010",
+      "zh": "你做你自己就好，没有任何问题哦。",
+      "group": "BAR_TALK_PHASE000_070",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_080_000",
+      "zh": "里面那个房间，我不太想让你进去呢。",
+      "group": "BAR_TALK_PHASE000_080",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_080_010",
+      "zh": "有些东西不想被你看见。那些东西已经不适合现在的我了。",
+      "group": "BAR_TALK_PHASE000_080",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_090_000",
+      "zh": "常言道“人饮酒，莫叫酒饮人”……",
+      "group": "BAR_TALK_PHASE000_090",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_090_010",
+      "zh": "不过亲爱的，你不会介意被我喝掉的吧？",
+      "group": "BAR_TALK_PHASE000_090",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_100_000",
+      "zh": "人类都在脑子里养着各自的地狱。\n每种地狱都有与之相应的恶魔。",
+      "group": "BAR_TALK_PHASE000_100",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_100_010",
+      "zh": "有的是酒，有的是恋爱，\n有的是电波……各种各样的都有哦？",
+      "group": "BAR_TALK_PHASE000_100",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_110_000",
+      "zh": "呐，亲爱的，我发现了一件事。",
+      "group": "BAR_TALK_PHASE000_110",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_110_010",
+      "zh": "倒进酒后酒杯会变重，喝下去心情却会变轻，这真是世间的奥秘呀。",
+      "group": "BAR_TALK_PHASE000_110",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_120_000",
+      "zh": "亲爱的，你知道“欢乐时光”吗？",
+      "group": "BAR_TALK_PHASE000_120",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_120_010",
+      "zh": "就是快乐的一小时对吧？那重复二十四次，岂不是每天都快乐啦！",
+      "group": "BAR_TALK_PHASE000_120",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_130_000",
+      "zh": "亲爱的！听说只要让酒“睡一觉”，就会变得更好喝呢。",
+      "group": "BAR_TALK_PHASE000_130",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_130_010",
+      "zh": "那我是不是也一样——睡得越多，就会变成越迷人的恶魔呢？",
+      "group": "BAR_TALK_PHASE000_130",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_140_000",
+      "zh": "目标是每天一杯？",
+      "group": "BAR_TALK_PHASE000_140",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_140_010",
+      "zh": "……好！第一杯的任务完成！接着喝下一杯吧——！",
+      "group": "BAR_TALK_PHASE000_140",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_150_000",
+      "zh": "嗨起来嗨起来嗨起来！嗨起来——！",
+      "group": "BAR_TALK_PHASE000_150",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_150_010",
+      "zh": "……呐，亲爱的。“嗨起来”到底是什么意思呀？",
+      "group": "BAR_TALK_PHASE000_150",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_160_000",
+      "zh": "亲爱的，“纯饮”就是不掺任何东西、最实在的酒对吧？",
+      "group": "BAR_TALK_PHASE000_160",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_160_010",
+      "zh": "那我也老实交代啦！我最——喜欢你啦！",
+      "group": "BAR_TALK_PHASE000_160",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_170_000",
+      "zh": "小酌一杯，就是只喝一点点的意思对吧？",
+      "group": "BAR_TALK_PHASE000_170",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_170_010",
+      "zh": "那把一点点凑成一大堆……就能喝好多啦！这就是数学！",
+      "group": "BAR_TALK_PHASE000_170",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_180_000",
+      "zh": "亲爱的，宿醉是到第二天才会发生的吧？",
+      "group": "BAR_TALK_PHASE000_180",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_180_010",
+      "zh": "那只要别让今天结束就好了。嘻嘻，这下就能无限干杯啦！",
+      "group": "BAR_TALK_PHASE000_180",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_190_000",
+      "zh": "亲爱的，问你三选一的问题。\n你是喜欢我呢？最喜欢我呢？还是爱我呢？",
+      "group": "BAR_TALK_PHASE000_190",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_190_010",
+      "zh": "……咦？全都是正确答案？",
+      "group": "BAR_TALK_PHASE000_190",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_200_000",
+      "zh": "人类的脑海里，天使和恶魔总是在不停吵架对吧？",
+      "group": "BAR_TALK_PHASE000_200",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_200_010",
+      "zh": "天使喊着“再来一杯！”，恶魔喊着“再来两杯！”，对吧。",
+      "group": "BAR_TALK_PHASE000_200",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_210_000",
+      "zh": "常言道“饮酒要适度”……",
+      "group": "BAR_TALK_PHASE000_210",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_210_010",
+      "zh": "呐，亲爱的。“适度”在哪儿有卖的呀？",
+      "group": "BAR_TALK_PHASE000_210",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_220_000",
+      "zh": "亲爱的，你知道酒的弱点是什么吗？",
+      "group": "BAR_TALK_PHASE000_220",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_220_010",
+      "zh": "只要喝掉它就会消失！也就是说，我比酒还要厉害！",
+      "group": "BAR_TALK_PHASE000_220",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_230_000",
+      "zh": "“干杯！”喊得太多，我都快喊得有点恍惚了。\n要是能想个别的口号就好了……",
+      "group": "BAR_TALK_PHASE000_230",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_230_010",
+      "zh": "比如“Rim de Lacent!”之类的？\n啊哈哈，这不就变成别的恶魔的招牌台词了嘛。",
+      "group": "BAR_TALK_PHASE000_230",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_240_000",
+      "zh": "听说威士忌有“天使的份额”这么个说法呢。",
+      "group": "BAR_TALK_PHASE000_240",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_240_010",
+      "zh": "……那恶魔的份额呢？！",
+      "group": "BAR_TALK_PHASE000_240",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_250_000",
+      "zh": "以前，我的工作就是回应人类的祈祷。",
+      "group": "BAR_TALK_PHASE000_250",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE000_250_010",
+      "zh": "所以亲爱的，你的愿望我不用听也能猜得到！\n……是想和我在一起，对吧？",
+      "group": "BAR_TALK_PHASE000_250",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_000_000",
+      "zh": "来到万魔殿的灵魂，\n全都渴望着能从现实的痛苦中得到救赎。",
+      "group": "BAR_TALK_PHASE010_000",
+      "phase": "010",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_000_010",
+      "zh": "亲爱的，你的灵魂明明如此美丽。\n现实世界真是个荒谬的地方呢。",
+      "group": "BAR_TALK_PHASE010_000",
+      "phase": "010",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_010_000",
+      "zh": "明明是他们说想得到救赎，我才顺应他们的愿望伸出援手，\n可大家却都在说酒的坏话。",
+      "group": "BAR_TALK_PHASE010_010",
+      "phase": "010",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_010_010",
+      "zh": "我明明只是向寻求救赎的人类\n递上了一杯酒而已。",
+      "group": "BAR_TALK_PHASE010_010",
+      "phase": "010",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_020_000",
+      "zh": "以前呢，我希望向我祈祷的人类明天也能露出笑容。",
+      "group": "BAR_TALK_PHASE010_020",
+      "phase": "010",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_020_010",
+      "zh": "如今我却觉得，就算没有明天也无所谓，只要现在能笑出来就好了。很奇怪吧。",
+      "group": "BAR_TALK_PHASE010_020",
+      "phase": "010",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_030_000",
+      "zh": "呐，亲爱的。我总是会梦见自己和你一次次道别。",
+      "group": "BAR_TALK_PHASE010_030",
+      "phase": "010",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_030_010",
+      "zh": "可每次到了最后，我们还是会在这里重新干杯呢。很不可思议的梦吧？",
+      "group": "BAR_TALK_PHASE010_030",
+      "phase": "010",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_040_000",
+      "zh": "以前呢，呼唤我名字的声音，在我听来都是祈祷。",
+      "group": "BAR_TALK_PHASE010_040",
+      "phase": "010",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_040_010",
+      "zh": "可现在，那到底是祈祷还是诅咒，我稍微有点害怕去分辨了呢。",
+      "group": "BAR_TALK_PHASE010_040",
+      "phase": "010",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_050_000",
+      "zh": "我明明只是想让别人获得幸福而已，到底是为什么呢。",
+      "group": "BAR_TALK_PHASE010_050",
+      "phase": "010",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_050_010",
+      "zh": "我递出的东西，到头来总是会让别人变得不幸。",
+      "group": "BAR_TALK_PHASE010_050",
+      "phase": "010",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_060_000",
+      "zh": "人们都说“宁在地狱称王，不在天堂为奴”，\n可是……",
+      "group": "BAR_TALK_PHASE010_060",
+      "phase": "010",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_060_010",
+      "zh": "你不觉得“宁在地狱当甜心，不在现实做奴隶”\n听起来更棒吗？",
+      "group": "BAR_TALK_PHASE010_060",
+      "phase": "010",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_070_000",
+      "zh": "人类真是愚蠢啊。",
+      "group": "BAR_TALK_PHASE010_070",
+      "phase": "010",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_070_010",
+      "zh": "明明比起向神明祈祷，\n举起酒杯更能获得幸福。",
+      "group": "BAR_TALK_PHASE010_070",
+      "phase": "010",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_080_000",
+      "zh": "亲爱的喝酒的样子，总是那么享受呢。",
+      "group": "BAR_TALK_PHASE010_080",
+      "phase": "010",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_080_010",
+      "zh": "嘻嘻，好开心。因为我啊，\n一直想证明，就算是恶魔，也是能拯救他人的。",
+      "group": "BAR_TALK_PHASE010_080",
+      "phase": "010",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_090_000",
+      "zh": "像这样，仅仅为了和某个人一起享受乐趣\n而举杯对饮，究竟是多久以前的事了呢。",
+      "group": "BAR_TALK_PHASE010_090",
+      "phase": "010",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_090_010",
+      "zh": "亲爱的，谢谢你。\n变成恶魔以后，我就一直忘了这样的时光。",
+      "group": "BAR_TALK_PHASE010_090",
+      "phase": "010",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_100_000",
+      "zh": "亲爱的能够存在于这个世上，我好开心。",
+      "group": "BAR_TALK_PHASE010_100",
+      "phase": "010",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_100_010",
+      "zh": "虽然我没有什么纪念日，\n但能和你第一次干杯的那天，或许就是我的纪念日吧？",
+      "group": "BAR_TALK_PHASE010_100",
+      "phase": "010",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_110_000",
+      "zh": "亲爱的，我喜欢干杯。\n亲爱的，我最喜欢干杯了！",
+      "group": "BAR_TALK_PHASE010_110",
+      "phase": "010",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_110_010",
+      "zh": "庆功酒也好！借酒消愁也好！以酒解酒也好！全都，全——都喜欢！\n……诶，亲爱的也一样？很好，那就干杯吧！",
+      "group": "BAR_TALK_PHASE010_110",
+      "phase": "010",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_120_000",
+      "zh": "痛苦的人类，究竟是希望明天能变得幸福呢？",
+      "group": "BAR_TALK_PHASE010_120",
+      "phase": "010",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_120_010",
+      "zh": "还是说，哪怕只有今晚也好，只想忘掉这份痛苦呢？",
+      "group": "BAR_TALK_PHASE010_120",
+      "phase": "010",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_130_000",
+      "zh": "人类啊，越渴望被原谅的时候，就越会责怪自己。",
+      "group": "BAR_TALK_PHASE010_130",
+      "phase": "010",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_130_010",
+      "zh": "无论被我灌下多少杯酒，他们唯独始终无法原谅自己呢。",
+      "group": "BAR_TALK_PHASE010_130",
+      "phase": "010",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_140_000",
+      "zh": "亲爱的，我自认还是很了解人类的。",
+      "group": "BAR_TALK_PHASE010_140",
+      "phase": "010",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_140_010",
+      "zh": "可唯独让人类幸福的方法，直到现在我也不太清楚。",
+      "group": "BAR_TALK_PHASE010_140",
+      "phase": "010",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_150_000",
+      "zh": "亲爱的，有些人类喝酒会脸红，对吧？",
+      "group": "BAR_TALK_PHASE010_150",
+      "phase": "010",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_150_010",
+      "zh": "那是不是身体在自作主张地报告“我超开心的——！”呢？真可爱啊。",
+      "group": "BAR_TALK_PHASE010_150",
+      "phase": "010",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_160_000",
+      "zh": "和亲爱的在一起，就算不说话，我也觉得好幸福。",
+      "group": "BAR_TALK_PHASE010_160",
+      "phase": "010",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_160_010",
+      "zh": "……咦？我从刚才起就一直在说话？有这回事吗？",
+      "group": "BAR_TALK_PHASE010_160",
+      "phase": "010",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_170_000",
+      "zh": "万魔殿里挂着三幅有点特别的画。",
+      "group": "BAR_TALK_PHASE010_170",
+      "phase": "010",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_170_010",
+      "zh": "上面画着令人害羞的东西，可不许去找哦。",
+      "group": "BAR_TALK_PHASE010_170",
+      "phase": "010",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_180_000",
+      "zh": "亲爱的，我觉得，以前的我好像了不起得多呢！",
+      "group": "BAR_TALK_PHASE010_180",
+      "phase": "010",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE010_180_010",
+      "zh": "了不起的……了不起的……嗯……非常了不起的某种存在！",
+      "group": "BAR_TALK_PHASE010_180",
+      "phase": "010",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_000_000",
+      "zh": "呐，亲爱的。不用勉强自己活着，\n只要能和我干杯，就已经足够了吧？",
+      "group": "BAR_TALK_PHASE020_000",
+      "phase": "020",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_000_010",
+      "zh": "我们俩一起，再堕落得更深一点吧？",
+      "group": "BAR_TALK_PHASE020_000",
+      "phase": "020",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_010_000",
+      "zh": "遇见你之前，我一直是独自一人。",
+      "group": "BAR_TALK_PHASE020_010",
+      "phase": "020",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_010_010",
+      "zh": "一旦尝到了你的滋味，\n就再也回不到独自一人的时候了。",
+      "group": "BAR_TALK_PHASE020_010",
+      "phase": "020",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_020_000",
+      "zh": "亲爱的，有人好好夸奖过你，告诉过你“你很棒”吗？",
+      "group": "BAR_TALK_PHASE020_020",
+      "phase": "020",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_020_010",
+      "zh": "我随时都会夸奖你的。\n因为身为恶魔的我能看懂你的灵魂有多美。",
+      "group": "BAR_TALK_PHASE020_020",
+      "phase": "020",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_030_000",
+      "zh": "听说人类常说“初恋不会开花结果”。",
+      "group": "BAR_TALK_PHASE020_030",
+      "phase": "020",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_030_010",
+      "zh": "这可不是该对前丰饶女神说的话哦！我一定会让它结出果实的！",
+      "group": "BAR_TALK_PHASE020_030",
+      "phase": "020",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_040_000",
+      "zh": "不管亲爱的是软弱还是坚强，我都最喜欢你了。",
+      "group": "BAR_TALK_PHASE020_040",
+      "phase": "020",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_040_010",
+      "zh": "不过，亲爱的变强后，还会继续喜欢我吗？",
+      "group": "BAR_TALK_PHASE020_040",
+      "phase": "020",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_050_000",
+      "zh": "你觉得我可怕吗？也是呢，毕竟我是恶魔嘛。",
+      "group": "BAR_TALK_PHASE020_050",
+      "phase": "020",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_050_010",
+      "zh": "不过，至少请你相信，我并不是为了让你害怕才吓你的。",
+      "group": "BAR_TALK_PHASE020_050",
+      "phase": "020",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_060_000",
+      "zh": "亲爱的。就算有一天，你不再喜欢我了……",
+      "group": "BAR_TALK_PHASE020_060",
+      "phase": "020",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_060_010",
+      "zh": "唯独今天的干杯，请不要当成没发生过哦。",
+      "group": "BAR_TALK_PHASE020_060",
+      "phase": "020",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_070_000",
+      "zh": "你不觉得“解酒药”是种有点可怕的药吗？",
+      "group": "BAR_TALK_PHASE020_070",
+      "phase": "020",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_070_010",
+      "zh": "那不是能阻止我的力量嘛……\n难道药店也传承了驱魔术？",
+      "group": "BAR_TALK_PHASE020_070",
+      "phase": "020",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_080_000",
+      "zh": "我想拯救你，这是真的哦。",
+      "group": "BAR_TALK_PHASE020_080",
+      "phase": "020",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_080_010",
+      "zh": "可是，我舍不得放你走。所以才想让你在这里获得幸福。",
+      "group": "BAR_TALK_PHASE020_080",
+      "phase": "020",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_090_000",
+      "zh": "别说什么“烂醉”嘛，听着就像酒是什么坏东西似的。",
+      "group": "BAR_TALK_PHASE020_090",
+      "phase": "020",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_090_010",
+      "zh": "坏孩子有我一个就够啦！……欸嘿嘿，夸夸我嘛？",
+      "group": "BAR_TALK_PHASE020_090",
+      "phase": "020",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_100_000",
+      "zh": "“活着”也不过是人类创造的词。\n明明世间万物只有存在与不存在。",
+      "group": "BAR_TALK_PHASE020_100",
+      "phase": "020",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_100_010",
+      "zh": "让你痛苦的东西全都无视掉就好。\n只要你还存在，对我来说就足够了。",
+      "group": "BAR_TALK_PHASE020_100",
+      "phase": "020",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_110_000",
+      "zh": "大家常说“爱是给予”，对吧。",
+      "group": "BAR_TALK_PHASE020_110",
+      "phase": "020",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_110_010",
+      "zh": "所以我才会倾注给你这么多爱呀。",
+      "group": "BAR_TALK_PHASE020_110",
+      "phase": "020",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_120_000",
+      "zh": "恶魔就是为人类实现愿望的存在哦。",
+      "group": "BAR_TALK_PHASE020_120",
+      "phase": "020",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_120_010",
+      "zh": "所以我才确信，人类就是喜欢毁灭。",
+      "group": "BAR_TALK_PHASE020_120",
+      "phase": "020",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_130_000",
+      "zh": "黄金和白银，亲爱的更喜欢哪个？",
+      "group": "BAR_TALK_PHASE020_130",
+      "phase": "020",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_130_010",
+      "zh": "我？我两种都讨厌。",
+      "group": "BAR_TALK_PHASE020_130",
+      "phase": "020",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_140_000",
+      "zh": "亲爱的有时会露出陌生人的表情呢。",
+      "group": "BAR_TALK_PHASE020_140",
+      "phase": "020",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE020_140_010",
+      "zh": "不过，你还是你，对吧？没错吧？",
+      "group": "BAR_TALK_PHASE020_140",
+      "phase": "020",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_000_000",
+      "zh": "亲爱的，你该不会以为自己能上天堂吧？",
+      "group": "BAR_TALK_PHASE030_000",
+      "phase": "030",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_000_010",
+      "zh": "你没这么想吧？\n嗯。所以，我会让你在地狱里获得幸福的。",
+      "group": "BAR_TALK_PHASE030_000",
+      "phase": "030",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_010_000",
+      "zh": "你，只有你，才是我的亲爱的。",
+      "group": "BAR_TALK_PHASE030_010",
+      "phase": "030",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_010_010",
+      "zh": "你的灵魂就是证明。\n因为我是恶魔，所以我能看懂你的灵魂有多美。",
+      "group": "BAR_TALK_PHASE030_010",
+      "phase": "030",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_020_000",
+      "zh": "就算你逃出了地狱，地狱也不会因此消失哦。",
+      "group": "BAR_TALK_PHASE030_020",
+      "phase": "030",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_020_010",
+      "zh": "你只能和地狱还有我好好相处。",
+      "group": "BAR_TALK_PHASE030_020",
+      "phase": "030",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_030_000",
+      "zh": "亲爱的，都说爱情是盲目的，对吧？",
+      "group": "BAR_TALK_PHASE030_030",
+      "phase": "030",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_030_010",
+      "zh": "可我能把你看得清清楚楚哦。\n……只是除了你，我谁也看不见而已！",
+      "group": "BAR_TALK_PHASE030_030",
+      "phase": "030",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_040_000",
+      "zh": "绝对、绝对、绝对不会让你把我驱除的。",
+      "group": "BAR_TALK_PHASE030_040",
+      "phase": "030",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_040_010",
+      "zh": "因为你没有我根本过不下去。",
+      "group": "BAR_TALK_PHASE030_040",
+      "phase": "030",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_050_000",
+      "zh": "喜欢你，喜欢到想把你全～部吃掉。",
+      "group": "BAR_TALK_PHASE030_050",
+      "phase": "030",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_050_010",
+      "zh": "就是字面意思哦。",
+      "group": "BAR_TALK_PHASE030_050",
+      "phase": "030",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_060_000",
+      "zh": "亲爱的，你逃不出我的手心。",
+      "group": "BAR_TALK_PHASE030_060",
+      "phase": "030",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_060_010",
+      "zh": "人类应该明白的吧。\n恶魔是逃不开的。",
+      "group": "BAR_TALK_PHASE030_060",
+      "phase": "030",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_070_000",
+      "zh": "能和你干杯，我好幸福。",
+      "group": "BAR_TALK_PHASE030_070",
+      "phase": "030",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_070_010",
+      "zh": "为了让这样的时光永远持续下去，快点死掉，死掉吧。",
+      "group": "BAR_TALK_PHASE030_070",
+      "phase": "030",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_080_000",
+      "zh": "我啊，只要是亲爱的说的话，什么都想去相信哦。",
+      "group": "BAR_TALK_PHASE030_080",
+      "phase": "030",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_080_010",
+      "zh": "可是，你说想封闭地狱，是我听错了吧？对吧？",
+      "group": "BAR_TALK_PHASE030_080",
+      "phase": "030",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_090_000",
+      "zh": "我啊，只要亲爱的幸福就够了。",
+      "group": "BAR_TALK_PHASE030_090",
+      "phase": "030",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_090_010",
+      "zh": "所以亲爱的也觉得，只要我幸福就够了吧？\n……欸嘿嘿，我们意见一致呢！死掉吧？",
+      "group": "BAR_TALK_PHASE030_090",
+      "phase": "030",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_100_000",
+      "zh": "“堕落”总被说得像件坏事呢。",
+      "group": "BAR_TALK_PHASE030_100",
+      "phase": "030",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_100_010",
+      "zh": "可是亲爱的，正因为堕落了才遇到了我……\n嘻嘻，这不该算中了大奖吗？",
+      "group": "BAR_TALK_PHASE030_100",
+      "phase": "030",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_110_000",
+      "zh": "亲爱的！到底怎样才算出轨呢？",
+      "group": "BAR_TALK_PHASE030_110",
+      "phase": "030",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_110_010",
+      "zh": "和别的酒杯对上眼？还是说，有别的酒杯盯着亲爱的看？",
+      "group": "BAR_TALK_PHASE030_110",
+      "phase": "030",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_120_000",
+      "zh": "亲爱的，从今天起，我要当个心胸宽广的恶魔。",
+      "group": "BAR_TALK_PHASE030_120",
+      "phase": "030",
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_PHASE030_120_010",
+      "zh": "你可以逃哦，最多三步。从第四步开始，就是地狱追逐锦标赛啦。",
+      "group": "BAR_TALK_PHASE030_120",
+      "phase": "030",
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_000_000",
+      "zh": "亲爱的，你真有让我变贪心的天分呢。",
+      "group": "BAR_TALK_CHALLENGE_000",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_000_010",
+      "zh": "光是喜欢你还不够，还想让你也喜欢上我。",
+      "group": "BAR_TALK_CHALLENGE_000",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_010_000",
+      "zh": "现实真奇怪呢。",
+      "group": "BAR_TALK_CHALLENGE_010",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_010_010",
+      "zh": "明明连身为恶魔的我都能看懂，\n你的灵魂是如此美丽。",
+      "group": "BAR_TALK_CHALLENGE_010",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_020_000",
+      "zh": "好想了解亲爱的啊。每了解一点，肯定就会想知道更多吧。",
+      "group": "BAR_TALK_CHALLENGE_020",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_020_010",
+      "zh": "全都了解之后呢？欸嘿嘿。好想让你的一切都成为我的最爱呀。",
+      "group": "BAR_TALK_CHALLENGE_020",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_030_000",
+      "zh": "亲爱的，我对你的爱情是不是有点太厚重了？不过，我可不想稀释它呢。",
+      "group": "BAR_TALK_CHALLENGE_030",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_030_010",
+      "zh": "因为想让你品尝最纯粹的、“原液”般的我嘛。",
+      "group": "BAR_TALK_CHALLENGE_030",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_040_000",
+      "zh": "在我面前不用故意耍帅也没关系哦。",
+      "group": "BAR_TALK_CHALLENGE_040",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_040_010",
+      "zh": "……反正觉得你帅，是我自己的事嘛。",
+      "group": "BAR_TALK_CHALLENGE_040",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_080_000",
+      "zh": "都说“酒为百药之长”嘛……",
+      "group": "BAR_TALK_CHALLENGE_080",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_080_010",
+      "zh": "那不就说明，把一百种酒混在一起，就能做出最强的药了吗？",
+      "group": "BAR_TALK_CHALLENGE_080",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_081_000",
+      "zh": "我啊，最擅长“存酒”了。",
+      "group": "BAR_TALK_CHALLENGE_081",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_081_010",
+      "zh": "一晚上不管来多少瓶，我都能把瓶子里的酒存进自己肚子里哦。",
+      "group": "BAR_TALK_CHALLENGE_081",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_082_000",
+      "zh": "你知道空腹喝酒不好吗？",
+      "group": "BAR_TALK_CHALLENGE_082",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_082_010",
+      "zh": "亲爱的，先用酒把肚子填饱再喝吧。",
+      "group": "BAR_TALK_CHALLENGE_082",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_083_000",
+      "zh": "不是常说喝醉了会天旋地转吗？",
+      "group": "BAR_TALK_CHALLENGE_083",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_083_010",
+      "zh": "那往反方向转圈，不就能恢复原样了吗？",
+      "group": "BAR_TALK_CHALLENGE_083",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_084_000",
+      "zh": "亲爱的，你知道“酒桌社交”吗？",
+      "group": "BAR_TALK_CHALLENGE_084",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_084_010",
+      "zh": "就是喝得越多，感情就越好！\n那再喝多少杯我们就能结婚了呢？",
+      "group": "BAR_TALK_CHALLENGE_084",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_085_000",
+      "zh": "宿醉，是昨天的自己送来的礼物……",
+      "group": "BAR_TALK_CHALLENGE_085",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_085_010",
+      "zh": "退货！我要求退货！",
+      "group": "BAR_TALK_CHALLENGE_085",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_086_000",
+      "zh": "我都是“一口闷”的，可快了。",
+      "group": "BAR_TALK_CHALLENGE_086",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_086_010",
+      "zh": "不过，仅限于酒就是了！",
+      "group": "BAR_TALK_CHALLENGE_086",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_087_000",
+      "zh": "干杯！惨败！再干一杯！",
+      "group": "BAR_TALK_CHALLENGE_087",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_087_010",
+      "zh": "不管输赢都能干杯，地狱简直就是天堂嘛！",
+      "group": "BAR_TALK_CHALLENGE_087",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_088_000",
+      "zh": "咚咚咚咚！咚咚咚——！",
+      "group": "BAR_TALK_CHALLENGE_088",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_088_010",
+      "zh": "欸嘿嘿，是不是有点像地狱的庆典？",
+      "group": "BAR_TALK_CHALLENGE_088",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_089_000",
+      "zh": "就算喝醉，我也绝对不会断片哦！",
+      "group": "BAR_TALK_CHALLENGE_089",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_089_010",
+      "zh": "因为我根本不记得自己忘了什么！",
+      "group": "BAR_TALK_CHALLENGE_089",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_090_000",
+      "zh": "有些人喝了酒，就会把同样的话讲上好多遍呢。",
+      "group": "BAR_TALK_CHALLENGE_090",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_090_010",
+      "zh": "对了，亲爱的，这话我说到第几遍了？",
+      "group": "BAR_TALK_CHALLENGE_090",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_091_000",
+      "zh": "我可是喝醉了也能走直线的类型哦。",
+      "group": "BAR_TALK_CHALLENGE_091",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_091_010",
+      "zh": "不过，前进方向无法选择。敬请谅解。",
+      "group": "BAR_TALK_CHALLENGE_091",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_092_000",
+      "zh": "亲爱的，我们俩简直是天作之合，对吧？",
+      "group": "BAR_TALK_CHALLENGE_092",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_092_010",
+      "zh": "你负责喝，我也负责喝。完美的分工制度呢。",
+      "group": "BAR_TALK_CHALLENGE_092",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_093_000",
+      "zh": "亲爱的！我今天可能已经不行了……",
+      "group": "BAR_TALK_CHALLENGE_093",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_093_010",
+      "zh": "酒……酒实在太好喝了……这情况可能很严重哦？",
+      "group": "BAR_TALK_CHALLENGE_093",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_094_000",
+      "zh": "亲爱的，我对你的爱是零卡的哦。",
+      "group": "BAR_TALK_CHALLENGE_094",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_094_010",
+      "zh": "也就是说，摄入多少都没关系，可以无限畅饮哦。",
+      "group": "BAR_TALK_CHALLENGE_094",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_095_000",
+      "zh": "好想射中你的心啊，亲爱的……",
+      "group": "BAR_TALK_CHALLENGE_095",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_095_010",
+      "zh": "不过，你的心到底在哪儿呢？\n肝脏的位置我倒是知道。",
+      "group": "BAR_TALK_CHALLENGE_095",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_096_000",
+      "zh": "听说有句话叫“酒是扫除忧愁的玉扫帚”呢！",
+      "group": "BAR_TALK_CHALLENGE_096",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_096_010",
+      "zh": "嘻嘻，根本听不懂在说什么，对吧？",
+      "group": "BAR_TALK_CHALLENGE_096",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_097_000",
+      "zh": "坠入爱河和醉倒在地，是不是有点像呢？",
+      "group": "BAR_TALK_CHALLENGE_097",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_097_010",
+      "zh": "这两件事都算在亲爱的头上，可以吗？",
+      "group": "BAR_TALK_CHALLENGE_097",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_099_000",
+      "zh": "亲爱的，要是我不当酒魔了，会变成什么呢？",
+      "group": "BAR_TALK_CHALLENGE_099",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_099_010",
+      "zh": "变成普通的女孩子？……欸嘿嘿，那我就去应聘当你的新娘吧！",
+      "group": "BAR_TALK_CHALLENGE_099",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_100_000",
+      "zh": "你知道“醉生梦死”这个四字成语吗？",
+      "group": "BAR_TALK_CHALLENGE_100",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_100_010",
+      "zh": "喝醉、做梦、死掉……咦？这不就是我们的约会计划吗？",
+      "group": "BAR_TALK_CHALLENGE_100",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_101_000",
+      "zh": "梵梵梵梵。",
+      "group": "BAR_TALK_CHALLENGE_101",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_101_010",
+      "zh": "梵。",
+      "group": "BAR_TALK_CHALLENGE_101",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_103_000",
+      "zh": "亲爱的，干杯的时候，为什么要把酒杯举得高高的呢？",
+      "group": "BAR_TALK_CHALLENGE_103",
+      "phase": null,
+      "sentence": "000",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BAR_TALK_CHALLENGE_103_010",
+      "zh": "啊，我知道了！是在向天堂炫耀呀！再举高点，再高点！",
+      "group": "BAR_TALK_CHALLENGE_103",
+      "phase": null,
+      "sentence": "010",
+      "table": "bartalk",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_000",
+      "zh": "用地狱之酒玩俄罗斯轮盘。",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_010",
+      "zh": "亲爱的，不喜欢这种吗？",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_020",
+      "zh": "你想用哪种酒升天呢？",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_030",
+      "zh": "你会喜欢吗？",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_040",
+      "zh": "这样的搭配如何？",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "040",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_100",
+      "zh": "来呀来呀，一起玩到死吧！",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "100",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_110",
+      "zh": "哪种才合亲爱的口味呢？",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "110",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_120",
+      "zh": "好想让你再多尝尝地狱的滋味呀。",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "120",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_130",
+      "zh": "我的爱，还够吗？",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "130",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_140",
+      "zh": "嘻嘻，我们再放纵一点吧！",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "140",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_200",
+      "zh": "这次你会乖乖死掉的对吧？",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "200",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_210",
+      "zh": "把我的爱全都接住，好吗？",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "210",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_220",
+      "zh": "这次我一定会让你升天的。",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "220",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_230",
+      "zh": "把我的爱一滴不剩喝干，好吗？",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "230",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_240",
+      "zh": "我们两人永远干杯下去吧？",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "240",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_400",
+      "zh": "Rim de Lacent!",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "400",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_410",
+      "zh": "呕呕呕，干杯死亡游戏！",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "410",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_420",
+      "zh": "每种都推荐哦！",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "420",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_430",
+      "zh": "哪杯才是大奖呢？",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "430",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_440",
+      "zh": "来，干杯！",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "440",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_450",
+      "zh": "挑一个喜欢的地狱吧！",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "450",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_460",
+      "zh": "鼓起勇气试着升天吧！",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "460",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_470",
+      "zh": "来，喝下去吧。",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "470",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_480",
+      "zh": "锵锵——！",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "480",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE000_490",
+      "zh": "准备好喝醉了吗？",
+      "group": "BATTLE_BOTTLE_PHASE000",
+      "phase": "000",
+      "sentence": "490",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE010_000",
+      "zh": "让地狱之酒带你舒服到死，可以吗？",
+      "group": "BATTLE_BOTTLE_PHASE010",
+      "phase": "010",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE010_010",
+      "zh": "你喜欢刺激的，对吧？",
+      "group": "BATTLE_BOTTLE_PHASE010",
+      "phase": "010",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE010_020",
+      "zh": "好想用这个和亲爱的来一次呢。",
+      "group": "BATTLE_BOTTLE_PHASE010",
+      "phase": "010",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE020_000",
+      "zh": "选哪个比较好呢？",
+      "group": "BATTLE_BOTTLE_PHASE020",
+      "phase": "020",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE020_010",
+      "zh": "心潮澎湃，小鹿乱撞〜",
+      "group": "BATTLE_BOTTLE_PHASE020",
+      "phase": "020",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE020_020",
+      "zh": "嘻嘻。这可是我的压箱宝哦〜",
+      "group": "BATTLE_BOTTLE_PHASE020",
+      "phase": "020",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE020_030",
+      "zh": "感觉也很重要哦。",
+      "group": "BATTLE_BOTTLE_PHASE020",
+      "phase": "020",
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE030_000",
+      "zh": "桑巴伦巴里约热内卢！",
+      "group": "BATTLE_BOTTLE_PHASE030",
+      "phase": "030",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE030_010",
+      "zh": "干杯干杯干杯干杯〜！",
+      "group": "BATTLE_BOTTLE_PHASE030",
+      "phase": "030",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE030_020",
+      "zh": "嗨起来嗨起来嗨起来嗨起来！",
+      "group": "BATTLE_BOTTLE_PHASE030",
+      "phase": "030",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE030_030",
+      "zh": "会出现什么呢，会出现什么呢！",
+      "group": "BATTLE_BOTTLE_PHASE030",
+      "phase": "030",
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE040_000",
+      "zh": "选吧。",
+      "group": "BATTLE_BOTTLE_PHASE040",
+      "phase": "040",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE040_010",
+      "zh": "这无与伦比的地狱。",
+      "group": "BATTLE_BOTTLE_PHASE040",
+      "phase": "040",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE040_020",
+      "zh": "你想死在哪一杯里？",
+      "group": "BATTLE_BOTTLE_PHASE040",
+      "phase": "040",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE040_030",
+      "zh": "俄罗斯轮盘。",
+      "group": "BATTLE_BOTTLE_PHASE040",
+      "phase": "040",
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE040_040",
+      "zh": "快点快点快点。",
+      "group": "BATTLE_BOTTLE_PHASE040",
+      "phase": "040",
+      "sentence": "040",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE040_100",
+      "zh": "给你更多、更多的地狱。",
+      "group": "BATTLE_BOTTLE_PHASE040",
+      "phase": "040",
+      "sentence": "100",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE040_110",
+      "zh": "亲爱的，你需要地狱。",
+      "group": "BATTLE_BOTTLE_PHASE040",
+      "phase": "040",
+      "sentence": "110",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE040_120",
+      "zh": "一定——一定会没事的。",
+      "group": "BATTLE_BOTTLE_PHASE040",
+      "phase": "040",
+      "sentence": "120",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE040_130",
+      "zh": "我会让你忘掉现实的。",
+      "group": "BATTLE_BOTTLE_PHASE040",
+      "phase": "040",
+      "sentence": "130",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_BOTTLE_PHASE040_140",
+      "zh": "一起获得幸福吧？",
+      "group": "BATTLE_BOTTLE_PHASE040",
+      "phase": "040",
+      "sentence": "140",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CANCEL_PHASE000_000",
+      "zh": "嘻嘻嘻。",
+      "group": "BATTLE_B-CANCEL_PHASE000",
+      "phase": "000",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CANCEL_PHASE000_010",
+      "zh": "好的呀。",
+      "group": "BATTLE_B-CANCEL_PHASE000",
+      "phase": "000",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CANCEL_PHASE000_020",
+      "zh": "这个呢？",
+      "group": "BATTLE_B-CANCEL_PHASE000",
+      "phase": "000",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CANCEL_PHASE000_030",
+      "zh": "怎么样？",
+      "group": "BATTLE_B-CANCEL_PHASE000",
+      "phase": "000",
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CANCEL_PHASE020_000",
+      "zh": "好的好的。",
+      "group": "BATTLE_B-CANCEL_PHASE020",
+      "phase": "020",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CANCEL_PHASE020_010",
+      "zh": "哦？",
+      "group": "BATTLE_B-CANCEL_PHASE020",
+      "phase": "020",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CANCEL_PHASE020_020",
+      "zh": "想耍赖？",
+      "group": "BATTLE_B-CANCEL_PHASE020",
+      "phase": "020",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CANCEL_PHASE020_030",
+      "zh": "赶紧喝啦！",
+      "group": "BATTLE_B-CANCEL_PHASE020",
+      "phase": "020",
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CANCEL_PHASE040_000",
+      "zh": "真是个胆小鬼。",
+      "group": "BATTLE_B-CANCEL_PHASE040",
+      "phase": "040",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CANCEL_PHASE040_010",
+      "zh": "不过命运早已尘埃落定。",
+      "group": "BATTLE_B-CANCEL_PHASE040",
+      "phase": "040",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CANCEL_PHASE040_020",
+      "zh": "亲爱的是属于我的。",
+      "group": "BATTLE_B-CANCEL_PHASE040",
+      "phase": "040",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CANCEL_PHASE040_030",
+      "zh": "嘻嘻嘻嘻嘻。",
+      "group": "BATTLE_B-CANCEL_PHASE040",
+      "phase": "040",
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CANCEL_PHASE040_040",
+      "zh": "你根本逃不掉的。",
+      "group": "BATTLE_B-CANCEL_PHASE040",
+      "phase": "040",
+      "sentence": "040",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CANCEL_PHASE040_050",
+      "zh": "选什么都是地狱。",
+      "group": "BATTLE_B-CANCEL_PHASE040",
+      "phase": "040",
+      "sentence": "050",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CONFIRM_PHASE000_000",
+      "zh": "嘻嘻。",
+      "group": "BATTLE_B-CONFIRM_PHASE000",
+      "phase": "000",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CONFIRM_PHASE000_010",
+      "zh": "一起享受吧。",
+      "group": "BATTLE_B-CONFIRM_PHASE000",
+      "phase": "000",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CONFIRM_PHASE000_020",
+      "zh": "不错！",
+      "group": "BATTLE_B-CONFIRM_PHASE000",
+      "phase": "000",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CONFIRM_PHASE000_030",
+      "zh": "OK！",
+      "group": "BATTLE_B-CONFIRM_PHASE000",
+      "phase": "000",
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CONFIRM_PHASE020_000",
+      "zh": "好！",
+      "group": "BATTLE_B-CONFIRM_PHASE020",
+      "phase": "020",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CONFIRM_PHASE020_010",
+      "zh": "来咯！",
+      "group": "BATTLE_B-CONFIRM_PHASE020",
+      "phase": "020",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CONFIRM_PHASE020_020",
+      "zh": "干杯啦！",
+      "group": "BATTLE_B-CONFIRM_PHASE020",
+      "phase": "020",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CONFIRM_PHASE020_030",
+      "zh": "耶！",
+      "group": "BATTLE_B-CONFIRM_PHASE020",
+      "phase": "020",
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CONFIRM_PHASE040_000",
+      "zh": "一起沉溺吧。",
+      "group": "BATTLE_B-CONFIRM_PHASE040",
+      "phase": "040",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CONFIRM_PHASE040_010",
+      "zh": "知道了。",
+      "group": "BATTLE_B-CONFIRM_PHASE040",
+      "phase": "040",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CONFIRM_PHASE040_020",
+      "zh": "毕竟是你选的，亲爱的。",
+      "group": "BATTLE_B-CONFIRM_PHASE040",
+      "phase": "040",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CONFIRM_PHASE040_030",
+      "zh": "决定。",
+      "group": "BATTLE_B-CONFIRM_PHASE040",
+      "phase": "040",
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CONFIRM_PHASE040_040",
+      "zh": "不会后悔？",
+      "group": "BATTLE_B-CONFIRM_PHASE040",
+      "phase": "040",
+      "sentence": "040",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CONFIRM_PHASE040_050",
+      "zh": "这美味无比的地狱。",
+      "group": "BATTLE_B-CONFIRM_PHASE040",
+      "phase": "040",
+      "sentence": "050",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CHOICE_PHASE000_000",
+      "zh": "嘻嘻。这是开场的第一杯哦。",
+      "group": "BATTLE_B-CHOICE_PHASE000",
+      "phase": "000",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CHOICE_PHASE000_010",
+      "zh": "来吧亲爱的，你可以先选哦。",
+      "group": "BATTLE_B-CHOICE_PHASE000",
+      "phase": "000",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CHOICE_PHASE000_020",
+      "zh": "选吧，亲爱的。",
+      "group": "BATTLE_B-CHOICE_PHASE000",
+      "phase": "000",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CHOICE_PHASE000_030",
+      "zh": "一起度过刺激的一夜吧。",
+      "group": "BATTLE_B-CHOICE_PHASE000",
+      "phase": "000",
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CHOICE_PHASE000_040",
+      "zh": "一起舒服舒服吧？",
+      "group": "BATTLE_B-CHOICE_PHASE000",
+      "phase": "000",
+      "sentence": "040",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_B-CHOICE_PHASE000_050",
+      "zh": "恶魔向来都是崇尚自由意志的呢。",
+      "group": "BATTLE_B-CHOICE_PHASE000",
+      "phase": "000",
+      "sentence": "050",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_CHEERS_PHASE000_000",
+      "zh": "干杯。",
+      "group": "BATTLE_CHEERS_PHASE000",
+      "phase": "000",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_CHEERS_PHASE000_010",
+      "zh": "敬爱情与命运。",
+      "group": "BATTLE_CHEERS_PHASE000",
+      "phase": "000",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_CHEERS_PHASE000_020",
+      "zh": "敬亲爱的和我。",
+      "group": "BATTLE_CHEERS_PHASE000",
+      "phase": "000",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_CHEERS_PHASE000_030",
+      "zh": "要把我灌得酩酊大醉哦。",
+      "group": "BATTLE_CHEERS_PHASE000",
+      "phase": "000",
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_CHEERS_PHASE000_040",
+      "zh": "要么喝，要么死。",
+      "group": "BATTLE_CHEERS_PHASE000",
+      "phase": "000",
+      "sentence": "040",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_CHEERS_PHASE020_000",
+      "zh": "干杯！",
+      "group": "BATTLE_CHEERS_PHASE020",
+      "phase": "020",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_CHEERS_PHASE020_010",
+      "zh": "心跳加速了呢！",
+      "group": "BATTLE_CHEERS_PHASE020",
+      "phase": "020",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_CHEERS_PHASE020_020",
+      "zh": "敬爱情与命运。",
+      "group": "BATTLE_CHEERS_PHASE020",
+      "phase": "020",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_CHEERS_PHASE020_030",
+      "zh": "一起融化吧！",
+      "group": "BATTLE_CHEERS_PHASE020",
+      "phase": "020",
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_CHEERS_PHASE020_040",
+      "zh": "耶——！",
+      "group": "BATTLE_CHEERS_PHASE020",
+      "phase": "020",
+      "sentence": "040",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_CHEERS_PHASE020_050",
+      "zh": "嗨哟嗨哟！",
+      "group": "BATTLE_CHEERS_PHASE020",
+      "phase": "020",
+      "sentence": "050",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_CHEERS_PHASE040_000",
+      "zh": "喝〜〜〜！！",
+      "group": "BATTLE_CHEERS_PHASE040",
+      "phase": "040",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_CHEERS_PHASE040_010",
+      "zh": "心跳加速了呢！！",
+      "group": "BATTLE_CHEERS_PHASE040",
+      "phase": "040",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_CHEERS_PHASE040_020",
+      "zh": "敬爱情与命运！！",
+      "group": "BATTLE_CHEERS_PHASE040",
+      "phase": "040",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_CHEERS_PHASE040_030",
+      "zh": "敬你的死亡，亲爱的！！",
+      "group": "BATTLE_CHEERS_PHASE040",
+      "phase": "040",
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_CHEERS_PHASE040_040",
+      "zh": "啊哈哈哈哈！！",
+      "group": "BATTLE_CHEERS_PHASE040",
+      "phase": "040",
+      "sentence": "040",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_CHEERS_PHASE040_050",
+      "zh": "希望我们能长长久久！！",
+      "group": "BATTLE_CHEERS_PHASE040",
+      "phase": "040",
+      "sentence": "050",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_CHEERS_PHASE999_000",
+      "zh": "敬你的幸福，亲爱的。",
+      "group": "BATTLE_CHEERS_PHASE999",
+      "phase": "999",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-LOW_PHASE000_000",
+      "zh": "嗯～？",
+      "group": "BATTLE_D-LOW_PHASE000",
+      "phase": "000",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-LOW_PHASE000_010",
+      "zh": "嗯……",
+      "group": "BATTLE_D-LOW_PHASE000",
+      "phase": "000",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-LOW_PHASE000_020",
+      "zh": "唔～",
+      "group": "BATTLE_D-LOW_PHASE000",
+      "phase": "000",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-LOW_PHASE000_030",
+      "zh": "啊～",
+      "group": "BATTLE_D-LOW_PHASE000",
+      "phase": "000",
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-LOW_PHASE040_000",
+      "zh": "啊——？",
+      "group": "BATTLE_D-LOW_PHASE040",
+      "phase": "040",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-LOW_PHASE040_010",
+      "zh": "唔——？",
+      "group": "BATTLE_D-LOW_PHASE040",
+      "phase": "040",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-LOW_PHASE040_020",
+      "zh": "是水吗？",
+      "group": "BATTLE_D-LOW_PHASE040",
+      "phase": "040",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-LOW_PHASE040_030",
+      "zh": "一般般嘛。",
+      "group": "BATTLE_D-LOW_PHASE040",
+      "phase": "040",
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-HIGH_PHASE000_000",
+      "zh": "嗯——！",
+      "group": "BATTLE_D-HIGH_PHASE000",
+      "phase": "000",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-HIGH_PHASE000_010",
+      "zh": "带劲〜！",
+      "group": "BATTLE_D-HIGH_PHASE000",
+      "phase": "000",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-HIGH_PHASE000_020",
+      "zh": "直沁心底〜！",
+      "group": "BATTLE_D-HIGH_PHASE000",
+      "phase": "000",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-HIGH_PHASE000_030",
+      "zh": "就是这个〜！",
+      "group": "BATTLE_D-HIGH_PHASE000",
+      "phase": "000",
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-HIGH_PHASE000_040",
+      "zh": "彻底嗨起来了〜！",
+      "group": "BATTLE_D-HIGH_PHASE000",
+      "phase": "000",
+      "sentence": "040",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-HIGH_PHASE040_000",
+      "zh": "美酒万岁！！",
+      "group": "BATTLE_D-HIGH_PHASE040",
+      "phase": "040",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-HIGH_PHASE040_010",
+      "zh": "啊哈哈哈！！",
+      "group": "BATTLE_D-HIGH_PHASE040",
+      "phase": "040",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-HIGH_PHASE040_020",
+      "zh": "哈哈哈哈！！",
+      "group": "BATTLE_D-HIGH_PHASE040",
+      "phase": "040",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-HIGH_PHASE040_030",
+      "zh": "活过来了！！",
+      "group": "BATTLE_D-HIGH_PHASE040",
+      "phase": "040",
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-HIGH_PHASE040_040",
+      "zh": "来了来了！！",
+      "group": "BATTLE_D-HIGH_PHASE040",
+      "phase": "040",
+      "sentence": "040",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-HIGH_PHASE040_050",
+      "zh": "灵魂在颤抖！！",
+      "group": "BATTLE_D-HIGH_PHASE040",
+      "phase": "040",
+      "sentence": "050",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-TRICK_PHASE000_000",
+      "zh": "嘻嘻。喝醉了，又冒出什么坏心思啦？",
+      "group": "BATTLE_D-TRICK_PHASE000",
+      "phase": "000",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-TRICK_PHASE000_010",
+      "zh": "你想怎么玩我都陪你哦。",
+      "group": "BATTLE_D-TRICK_PHASE000",
+      "phase": "000",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-TRICK_PHASE000_020",
+      "zh": "就当是喝多了也行哦？",
+      "group": "BATTLE_D-TRICK_PHASE000",
+      "phase": "000",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-TRICK_PHASE000_030",
+      "zh": "全〜部都由我来承受。",
+      "group": "BATTLE_D-TRICK_PHASE000",
+      "phase": "000",
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-TRICK_PHASE020_000",
+      "zh": "亲爱的，你想对我做什么都可以哦！",
+      "group": "BATTLE_D-TRICK_PHASE020",
+      "phase": "020",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-TRICK_PHASE020_010",
+      "zh": "亲爱的，把你的任性全都冲着我来吧！",
+      "group": "BATTLE_D-TRICK_PHASE020",
+      "phase": "020",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-TRICK_PHASE020_020",
+      "zh": "冲冲冲向前冲！",
+      "group": "BATTLE_D-TRICK_PHASE020",
+      "phase": "020",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-TRICK_PHASE020_030",
+      "zh": "越是伤风败俗，我就越〜喜欢呢。",
+      "group": "BATTLE_D-TRICK_PHASE020",
+      "phase": "020",
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-TRICK_PHASE040_000",
+      "zh": "嘻嘻。啊哈哈哈哈！",
+      "group": "BATTLE_D-TRICK_PHASE040",
+      "phase": "040",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-TRICK_PHASE040_010",
+      "zh": "宿命是无法抵抗的哦。",
+      "group": "BATTLE_D-TRICK_PHASE040",
+      "phase": "040",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-TRICK_PHASE040_020",
+      "zh": "无论什么罪过我都会宽恕你的。",
+      "group": "BATTLE_D-TRICK_PHASE040",
+      "phase": "040",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_D-TRICK_PHASE040_030",
+      "zh": "毕竟恶魔什么样的灵魂都能包容呢。",
+      "group": "BATTLE_D-TRICK_PHASE040",
+      "phase": "040",
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_FIRST_000",
+      "zh": "欸嘿嘿，为了不让你无聊，\n我们要不要让游戏更有趣一点？",
+      "group": "BATTLE_F-TRICK_FIRST",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_DOUBLE_000",
+      "zh": "你喜欢浓一点的对吧？",
+      "group": "BATTLE_F-TRICK_DOUBLE",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_DOUBLE_010",
+      "zh": "一起享受2倍的快乐吧！",
+      "group": "BATTLE_F-TRICK_DOUBLE",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_CHASER_000",
+      "zh": "你想要的就是这个对吧？",
+      "group": "BATTLE_F-TRICK_CHASER",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_CHASER_010",
+      "zh": "给～你～水～！",
+      "group": "BATTLE_F-TRICK_CHASER",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_SPIRYTUS_000",
+      "zh": "你喜欢刺激的，对吧？",
+      "group": "BATTLE_F-TRICK_SPIRYTUS",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_SPIRYTUS_010",
+      "zh": "打开地狱之门！",
+      "group": "BATTLE_F-TRICK_SPIRYTUS",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_SEVEN_000",
+      "zh": "你最喜欢伤风败俗的事情了对吧？",
+      "group": "BATTLE_F-TRICK_SEVEN",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_SEVEN_010",
+      "zh": "至高尊名，群魔听召！",
+      "group": "BATTLE_F-TRICK_SEVEN",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_ASTARQUIL_000",
+      "zh": "来好好品尝我吧！",
+      "group": "BATTLE_F-TRICK_ASTARQUIL",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_ASTARQUIL_010",
+      "zh": "我们一起再舒服一点吧？",
+      "group": "BATTLE_F-TRICK_ASTARQUIL",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_CHAOS_000",
+      "zh": "我要把你折腾得一塌糊涂！",
+      "group": "BATTLE_F-TRICK_CHAOS",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_CHAOS_010",
+      "zh": "打破千篇一律也是很重要的对吧？",
+      "group": "BATTLE_F-TRICK_CHAOS",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_SUDDENDEATH_000",
+      "zh": "求生还是赴死？不如喝到死吧！",
+      "group": "BATTLE_F-TRICK_SUDDENDEATH",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_SUDDENDEATH_010",
+      "zh": "抱着必死的决心狂饮吧。死掉也完全没关系哟！",
+      "group": "BATTLE_F-TRICK_SUDDENDEATH",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_FOG_000",
+      "zh": "咱俩再喝得更晕乎一点吧？",
+      "group": "BATTLE_F-TRICK_FOG",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_FOG_010",
+      "zh": "脑袋里的烦恼，全都能靠喝酒解决！",
+      "group": "BATTLE_F-TRICK_FOG",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_ARMAGEDDON_000",
+      "zh": "天堂与地狱的末日之战！！",
+      "group": "BATTLE_F-TRICK_ARMAGEDDON",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_ARMAGEDDON_010",
+      "zh": "输赢可全看这一把啦！！",
+      "group": "BATTLE_F-TRICK_ARMAGEDDON",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_LIMIT_000",
+      "zh": "你喜欢被绑起来对吧？",
+      "group": "BATTLE_F-TRICK_LIMIT",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_LIMIT_010",
+      "zh": "让我把你绑起来，好吗？",
+      "group": "BATTLE_F-TRICK_LIMIT",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_DECREE_000",
+      "zh": "我就是规则！",
+      "group": "BATTLE_F-TRICK_DECREE",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_DECREE_010",
+      "zh": "美酒，是不是还没喝够呀？",
+      "group": "BATTLE_F-TRICK_DECREE",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_LAST_000",
+      "zh": "最后的干杯！",
+      "group": "BATTLE_F-TRICK_LAST",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_LAST_010",
+      "zh": "细细品味着喝吧！",
+      "group": "BATTLE_F-TRICK_LAST",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_TRIPLE_000",
+      "zh": "你喜欢浓一点的吧？！",
+      "group": "BATTLE_F-TRICK_TRIPLE",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_TRIPLE_010",
+      "zh": "一起享受3倍的快乐吧！",
+      "group": "BATTLE_F-TRICK_TRIPLE",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_HANGOVER_000",
+      "zh": "宿醉是幸福的调味料！",
+      "group": "BATTLE_F-TRICK_HANGOVER",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_HANGOVER_010",
+      "zh": "没有跨不过去的难关！",
+      "group": "BATTLE_F-TRICK_HANGOVER",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_BLIND_000",
+      "zh": "看不见的感觉，很让人心跳加速对吧。",
+      "group": "BATTLE_F-TRICK_BLIND",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_BLIND_010",
+      "zh": "蒙上眼睛，好好享受吧。",
+      "group": "BATTLE_F-TRICK_BLIND",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_BLESS_000",
+      "zh": "愿亲爱的获得安详的死亡。",
+      "group": "BATTLE_F-TRICK_BLESS",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_BLESS_010",
+      "zh": "为你献上女神的祈祷。",
+      "group": "BATTLE_F-TRICK_BLESS",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_NG_000",
+      "zh": "不～行。不行不行。我不允许。",
+      "group": "BATTLE_F-TRICK_NG",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_NG_010",
+      "zh": "不可以调皮哦。",
+      "group": "BATTLE_F-TRICK_NG",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_TAX_000",
+      "zh": "背叛我可是要付出代价的。",
+      "group": "BATTLE_F-TRICK_TAX",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_TAX_010",
+      "zh": "地狱里也是有钱能使鬼推磨呢。",
+      "group": "BATTLE_F-TRICK_TAX",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_COMBO_000",
+      "zh": "让你见识一下恶魔的真本事！",
+      "group": "BATTLE_F-TRICK_COMBO",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_COMBO_010",
+      "zh": "这就是地狱的待客之道！",
+      "group": "BATTLE_F-TRICK_COMBO",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_COMBO_020",
+      "zh": "亲爱的，贪心一点吧！",
+      "group": "BATTLE_F-TRICK_COMBO",
+      "phase": null,
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_COMBO_030",
+      "zh": "一起摇得更猛烈些吧！",
+      "group": "BATTLE_F-TRICK_COMBO",
+      "phase": null,
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_COMBO_040",
+      "zh": "我会好好欺负你的！",
+      "group": "BATTLE_F-TRICK_COMBO",
+      "phase": null,
+      "sentence": "040",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_COMBO_050",
+      "zh": "好戏才刚刚开始哦！",
+      "group": "BATTLE_F-TRICK_COMBO",
+      "phase": null,
+      "sentence": "050",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_COMBO_060",
+      "zh": "还不可以升天哦！",
+      "group": "BATTLE_F-TRICK_COMBO",
+      "phase": null,
+      "sentence": "060",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_COMBO_070",
+      "zh": "我会让你更加欲罢不能！",
+      "group": "BATTLE_F-TRICK_COMBO",
+      "phase": null,
+      "sentence": "070",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_COMBO_080",
+      "zh": "一起度过难忘的一夜吧！",
+      "group": "BATTLE_F-TRICK_COMBO",
+      "phase": null,
+      "sentence": "080",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_F-TRICK_COMBO_090",
+      "zh": "我们一起融化吧！",
+      "group": "BATTLE_F-TRICK_COMBO",
+      "phase": null,
+      "sentence": "090",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_WIN_PHASE000_000",
+      "zh": "呕……呕……",
+      "group": "BATTLE_WIN_PHASE000",
+      "phase": "000",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_WIN_PHASE000_010",
+      "zh": "呕……",
+      "group": "BATTLE_WIN_PHASE000",
+      "phase": "000",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_WIN_PHASE000_020",
+      "zh": "哕……",
+      "group": "BATTLE_WIN_PHASE000",
+      "phase": "000",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_WIN_PHASE010_000",
+      "zh": "呃……！！",
+      "group": "BATTLE_WIN_PHASE010",
+      "phase": "010",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_WIN_PHASE010_010",
+      "zh": "不行了……！！",
+      "group": "BATTLE_WIN_PHASE010",
+      "phase": "010",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_WIN_PHASE010_020",
+      "zh": "呃噗……！！",
+      "group": "BATTLE_WIN_PHASE010",
+      "phase": "010",
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_WIN_PHASE010_030",
+      "zh": "我认输……",
+      "group": "BATTLE_WIN_PHASE010",
+      "phase": "010",
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_WIN_PHASE010_040",
+      "zh": "呜……！！",
+      "group": "BATTLE_WIN_PHASE010",
+      "phase": "010",
+      "sentence": "040",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_WIN_PHASE040_000",
+      "zh": "呃啊啊……！！",
+      "group": "BATTLE_WIN_PHASE040",
+      "phase": "040",
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_WIN_PHASE040_010",
+      "zh": "不要……！！",
+      "group": "BATTLE_WIN_PHASE040",
+      "phase": "040",
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_CHECK_000",
+      "zh": "Burn。",
+      "group": "BATTLE_TRICK_CHECK",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_CHECK_010",
+      "zh": "烧得很旺吧？",
+      "group": "BATTLE_TRICK_CHECK",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_CHECK_020",
+      "zh": "FIRE。",
+      "group": "BATTLE_TRICK_CHECK",
+      "phase": null,
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_CHECK_030",
+      "zh": "BOMB！",
+      "group": "BATTLE_TRICK_CHECK",
+      "phase": null,
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_TWOHAND_000",
+      "zh": "贪心鬼。",
+      "group": "BATTLE_TRICK_TWOHAND",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_TWOHAND_010",
+      "zh": "用双手尽情爱我吧。",
+      "group": "BATTLE_TRICK_TWOHAND",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_TWOHAND_020",
+      "zh": "别再忍耐了……",
+      "group": "BATTLE_TRICK_TWOHAND",
+      "phase": null,
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_TWOHAND_030",
+      "zh": "尽情地索取我吧。",
+      "group": "BATTLE_TRICK_TWOHAND",
+      "phase": null,
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_COOLDOWN_000",
+      "zh": "舒服了吗？",
+      "group": "BATTLE_TRICK_COOLDOWN",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_COOLDOWN_010",
+      "zh": "出来了好多呢。",
+      "group": "BATTLE_TRICK_COOLDOWN",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_COOLDOWN_020",
+      "zh": "又精神起来了呢。",
+      "group": "BATTLE_TRICK_COOLDOWN",
+      "phase": null,
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_COOLDOWN_030",
+      "zh": "还能再来吧？",
+      "group": "BATTLE_TRICK_COOLDOWN",
+      "phase": null,
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_BREAKTHROUGH_000",
+      "zh": "好粗暴，我喜欢。",
+      "group": "BATTLE_TRICK_BREAKTHROUGH",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_BREAKTHROUGH_010",
+      "zh": "再用力一点。",
+      "group": "BATTLE_TRICK_BREAKTHROUGH",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_BREAKTHROUGH_020",
+      "zh": "别手下留情。",
+      "group": "BATTLE_TRICK_BREAKTHROUGH",
+      "phase": null,
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_BREAKTHROUGH_030",
+      "zh": "把我折腾得一塌糊涂吧。",
+      "group": "BATTLE_TRICK_BREAKTHROUGH",
+      "phase": null,
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_DEMONBLESSING_000",
+      "zh": "把我弄得更不像样吧。",
+      "group": "BATTLE_TRICK_DEMONBLESSING",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_DEMONBLESSING_010",
+      "zh": "堕落得更深吧。",
+      "group": "BATTLE_TRICK_DEMONBLESSING",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_DEMONBLESSING_020",
+      "zh": "嘻嘻，坏孩子。",
+      "group": "BATTLE_TRICK_DEMONBLESSING",
+      "phase": null,
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_DEMONBLESSING_030",
+      "zh": "已经回不去了哦。",
+      "group": "BATTLE_TRICK_DEMONBLESSING",
+      "phase": null,
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_HEAVENHELL_000",
+      "zh": "一切如神所愿？",
+      "group": "BATTLE_TRICK_HEAVENHELL",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_HEAVENHELL_010",
+      "zh": "你的祈祷，有人听到了吗？",
+      "group": "BATTLE_TRICK_HEAVENHELL",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_HEAVENHELL_020",
+      "zh": "亵渎神明的感觉真棒对吧？",
+      "group": "BATTLE_TRICK_HEAVENHELL",
+      "phase": null,
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_HEAVENHELL_030",
+      "zh": "神明大人还真是好糊弄呢。",
+      "group": "BATTLE_TRICK_HEAVENHELL",
+      "phase": null,
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_MADNESSBELL_000",
+      "zh": "感觉要变奇怪了……",
+      "group": "BATTLE_TRICK_MADNESSBELL",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_MADNESSBELL_010",
+      "zh": "感觉不太清醒了……",
+      "group": "BATTLE_TRICK_MADNESSBELL",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_MADNESSBELL_020",
+      "zh": "脑子，要融化掉了……",
+      "group": "BATTLE_TRICK_MADNESSBELL",
+      "phase": null,
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_MADNESSBELL_030",
+      "zh": "脑子，要变傻了啦……",
+      "group": "BATTLE_TRICK_MADNESSBELL",
+      "phase": null,
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_PUKEYKISS_000",
+      "zh": "……亲爱的……？",
+      "group": "BATTLE_TRICK_PUKEYKISS",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_PUKEYKISS_001",
+      "zh": "……诶……？！等……等一下……接吻……？！",
+      "group": "BATTLE_TRICK_PUKEYKISS",
+      "phase": null,
+      "sentence": "001",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_PUKEYKISS_010",
+      "zh": "……要吐了……？",
+      "group": "BATTLE_TRICK_PUKEYKISS",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_PUKEYKISS_011",
+      "zh": "……咦……？！等……等一下……这里……？！",
+      "group": "BATTLE_TRICK_PUKEYKISS",
+      "phase": null,
+      "sentence": "011",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_PUKEYKISS_020",
+      "zh": "……亲爱的……？",
+      "group": "BATTLE_TRICK_PUKEYKISS",
+      "phase": null,
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_PUKEYKISS_021",
+      "zh": "……诶……？！等……你的眼神……好可怕……？！",
+      "group": "BATTLE_TRICK_PUKEYKISS",
+      "phase": null,
+      "sentence": "021",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_PUKEYKISS_030",
+      "zh": "……要升天了……？",
+      "group": "BATTLE_TRICK_PUKEYKISS",
+      "phase": null,
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_PUKEYKISS_031",
+      "zh": "……什么？诶……那里……不行……？！",
+      "group": "BATTLE_TRICK_PUKEYKISS",
+      "phase": null,
+      "sentence": "031",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_RESETSHOT_000",
+      "zh": "想出好主意了？",
+      "group": "BATTLE_TRICK_RESETSHOT",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_RESETSHOT_010",
+      "zh": "感觉上头了？",
+      "group": "BATTLE_TRICK_RESETSHOT",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_RESETSHOT_020",
+      "zh": "撞上好运了？",
+      "group": "BATTLE_TRICK_RESETSHOT",
+      "phase": null,
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_RESETSHOT_030",
+      "zh": "整个人爽飞了？",
+      "group": "BATTLE_TRICK_RESETSHOT",
+      "phase": null,
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_DOPING_000",
+      "zh": "进去了不少吧？",
+      "group": "BATTLE_TRICK_DOPING",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_DOPING_010",
+      "zh": "又要瞎折腾自己了吗？",
+      "group": "BATTLE_TRICK_DOPING",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_DOPING_020",
+      "zh": "身体记住了吗？",
+      "group": "BATTLE_TRICK_DOPING",
+      "phase": null,
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_TRICK_DOPING_030",
+      "zh": "简直是魔改了呢。",
+      "group": "BATTLE_TRICK_DOPING",
+      "phase": null,
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_DRAW_000",
+      "zh": "……这结局真让人憋屈啊，亲爱的……\n……我们再重新玩一次吧……",
+      "group": "BATTLE_DRAW",
+      "phase": null,
+      "sentence": "000",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_DRAW_010",
+      "zh": "……嘻嘻，和和气气地打成平手了呢……\n……你还会陪我再玩一次的，对吧……？",
+      "group": "BATTLE_DRAW",
+      "phase": null,
+      "sentence": "010",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_DRAW_020",
+      "zh": "……这种收场方式，根本就没让人爽到嘛……\n……下次我一定会让亲爱的你升天的……",
+      "group": "BATTLE_DRAW",
+      "phase": null,
+      "sentence": "020",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_DRAW_030",
+      "zh": "……平手……？\n……再来一次。这次，我们好好分个胜负，好吗……？",
+      "group": "BATTLE_DRAW",
+      "phase": null,
+      "sentence": "030",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "BATTLE_DRAW_040",
+      "zh": "……不行。不行不行不行……\n……必须再陪我玩一局哦，亲爱的……",
+      "group": "BATTLE_DRAW",
+      "phase": null,
+      "sentence": "040",
+      "table": "battle",
+      "hasAudio": true
+    },
+    {
+      "key": "EVE_000_000",
+      "zh": "太高兴了！亲爱的！\n我一直〜都在等着你呢！",
+      "group": "EVE_000",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_000_010",
+      "zh": "喜欢你。好喜欢好喜欢你。我爱你。\n我不会再放你回去了。从今以后，我们要永远在一起哦？",
+      "group": "EVE_000",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_000_020",
+      "zh": "这边哦。",
+      "group": "EVE_000",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_000_030",
+      "zh": "我是梵·醺儿。\n是命中注定要与亲爱的你永结同心的酒魔。",
+      "group": "EVE_000",
+      "phase": null,
+      "sentence": "030",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_000_040",
+      "zh": "嘻嘻。这里是酒吧，而我是酒魔。\n所以说——我们来干一杯吧？",
+      "group": "EVE_000",
+      "phase": null,
+      "sentence": "040",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_000_050",
+      "zh": "敬爱情，与命运。",
+      "group": "EVE_000",
+      "phase": null,
+      "sentence": "050",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_000_060",
+      "zh": "咦？咦咦咦？\n奇怪，奇怪，太奇怪了呀！",
+      "group": "EVE_000",
+      "phase": null,
+      "sentence": "060",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_000_070",
+      "zh": "换作普通的人类，\n喝了刚刚那口早就该死掉了吧？！",
+      "group": "EVE_000",
+      "phase": null,
+      "sentence": "070",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_000_080",
+      "zh": "地狱之酒居然对你没用——亲爱的，\n难道你是个热爱享受快感、无比堕落的人类吗？",
+      "group": "EVE_000",
+      "phase": null,
+      "sentence": "080",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_000_090",
+      "zh": "不过没关系。我会帮你的，\n直到你舒舒服服地升天为止！",
+      "group": "EVE_000",
+      "phase": null,
+      "sentence": "090",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_000_100",
+      "zh": "醉倒在地狱之酒里，彻底沉沦，\n把一切全都吐出来……",
+      "group": "EVE_000",
+      "phase": null,
+      "sentence": "100",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_000_110",
+      "zh": "——去死吧？死掉吧。干脆一起死掉吧。\n这样一来，我们就能永远在一起了。",
+      "group": "EVE_000",
+      "phase": null,
+      "sentence": "110",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_000_CHOISE_000",
+      "zh": "好吧",
+      "group": "EVE_000_CHOISE",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_000_CHOISE_010",
+      "zh": "拒绝",
+      "group": "EVE_000_CHOISE",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_000_120",
+      "zh": "啊啊……好开心……\n我会用我的力量让你升天的。",
+      "group": "EVE_000",
+      "phase": null,
+      "sentence": "120",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_000_130",
+      "zh": "不行哦，我才不会放你走呢。我不允许。\n亲爱的，你可是命中注定要和我永结同心的。",
+      "group": "EVE_000",
+      "phase": null,
+      "sentence": "130",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_000_140",
+      "zh": "人类会出生两次。\n第一次是为了存在，第二次是为了活着。",
+      "group": "EVE_000",
+      "phase": null,
+      "sentence": "140",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_000_150",
+      "zh": "——那么，死上一次也没什么吧？",
+      "group": "EVE_000",
+      "phase": null,
+      "sentence": "150",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_010_000",
+      "zh": "……呃……不行……撑不住了……\n我…………",
+      "group": "EVE_010",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_010_010",
+      "zh": "……呕……",
+      "group": "EVE_010",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_010_020",
+      "zh": "呕、呕……呃……呕呕呕！",
+      "group": "EVE_010",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_010_030",
+      "zh": "……身为恶魔的我居然输掉了。\n不愧是亲爱的。好厉害……呕。",
+      "group": "EVE_010",
+      "phase": null,
+      "sentence": "030",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_010_040",
+      "zh": "……不过，你该不会以为\n这就结束了吧……？",
+      "group": "EVE_010",
+      "phase": null,
+      "sentence": "040",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_010_050",
+      "zh": "……早着呢……好戏可还在后头呢……\n直到亲爱的彻底死掉为止，永远这样下去……",
+      "group": "EVE_010",
+      "phase": null,
+      "sentence": "050",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_010_060",
+      "zh": "——所以下次，要玩得刺激一点哦。",
+      "group": "EVE_010",
+      "phase": null,
+      "sentence": "060",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_010_070",
+      "zh": "要是——还想继续的话，记得叫我哦。",
+      "group": "EVE_010",
+      "phase": null,
+      "sentence": "070",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END01_000",
+      "zh": "……嘻嘻，哈哈哈……！\n升天吧！升——天——吧！",
+      "group": "EVE_END01",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END01_010",
+      "zh": "啊啊，亲爱的，亲爱的，亲爱的。\n这样一来，你就属于我了。",
+      "group": "EVE_END01",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END01_020",
+      "zh": "已经不用再想死了哦。\n因为你已经死掉了。",
+      "group": "EVE_END01",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END01_030",
+      "zh": "也不用再想什么消失了哦。\n因为我才不会放任你消逝呢。",
+      "group": "EVE_END01",
+      "phase": null,
+      "sentence": "030",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END01_040",
+      "zh": "地狱里可是充满了永恒的疼痛。",
+      "group": "EVE_END01",
+      "phase": null,
+      "sentence": "040",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END01_050",
+      "zh": "不过，爱抚也好，鞭打也好，都是同一种“疼痛”的延伸——",
+      "group": "EVE_END01",
+      "phase": null,
+      "sentence": "050",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END01_060",
+      "zh": "我们俩的话，\n连痛苦也能甜〜蜜地一起分担对吧？",
+      "group": "EVE_END01",
+      "phase": null,
+      "sentence": "060",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_021_000",
+      "zh": "……咦咦？是我赢了〜〜？",
+      "group": "EVE_021",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_021_010",
+      "zh": "到极限了？想升天了？快忍不下去了吗？\n没关系的哦。把一切全〜都吐出来，也没问题的哦。",
+      "group": "EVE_021",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_021_020",
+      "zh": "居然还觉得没吐够，\n真不愧是我亲爱的。",
+      "group": "EVE_021",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_021_030",
+      "zh": "不过没关系哦。在你满足之前，\n无论多少次我都会陪着你的。",
+      "group": "EVE_021",
+      "phase": null,
+      "sentence": "030",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_021_040",
+      "zh": "————直到彻底喝完最后一杯，\n就让我们好好享受这场刺激的体验吧。",
+      "group": "EVE_021",
+      "phase": null,
+      "sentence": "040",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_022_000",
+      "zh": "哎？已经快要升天了吗？",
+      "group": "EVE_022",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_022_010",
+      "zh": "但是……\n离让你满足还早着呢，对吧？",
+      "group": "EVE_022",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_022_020",
+      "zh": "亲爱的，欢迎回来。\n已经迫不及待想和我……那个了吗？",
+      "group": "EVE_022",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_022_030",
+      "zh": "没关系。今晚我会一直陪着你，\n直到把亲爱的彻底掏空为止。",
+      "group": "EVE_022",
+      "phase": null,
+      "sentence": "030",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_023_000",
+      "zh": "啊哈哈哈哈。我赢了！！",
+      "group": "EVE_023",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_023_010",
+      "zh": "哎呀呀？已经到极限了？\n很难受吗？想吐出来舒服一下？",
+      "group": "EVE_023",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_023_020",
+      "zh": "嘻嘻，可以哦。那就让你，升天吧。",
+      "group": "EVE_023",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_023_030",
+      "zh": "嘻嘻。欢迎回来。",
+      "group": "EVE_023",
+      "phase": null,
+      "sentence": "030",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_023_040",
+      "zh": "真不愧是亲爱的。\n看起来已经又生龙活虎了呢。",
+      "group": "EVE_023",
+      "phase": null,
+      "sentence": "040",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_023_050",
+      "zh": "———你还能继续喝的，对吧？\n在亲爱的彻底升天之前，今晚我是绝对不会放你走的。",
+      "group": "EVE_023",
+      "phase": null,
+      "sentence": "050",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_030_000",
+      "zh": "……咦？咦咦咦〜……？\n钥匙，原来被你找到了啊……",
+      "group": "EVE_030",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_030_010",
+      "zh": "……不过，就凭那把破钥匙，\n可是根本拿我没办法的哦……",
+      "group": "EVE_030",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_030_020",
+      "zh": "不过——不过不过，\n亲爱的是只属于我的甜心，对吧？",
+      "group": "EVE_030",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_030_030",
+      "zh": "说到底，还不是因为你受够了现实，心里闷得慌，\n想躲起来，才会选择在这种地狱里借酒消愁的嘛。",
+      "group": "EVE_030",
+      "phase": null,
+      "sentence": "030",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_030_040",
+      "zh": "所以，你离喝够还远着呢，对吧？\n还想和我一同品尝这地狱更多的滋味呢，没错吧？",
+      "group": "EVE_030",
+      "phase": null,
+      "sentence": "040",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_030_045",
+      "zh": "还想再干几杯",
+      "group": "EVE_030",
+      "phase": null,
+      "sentence": "045",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_030_050",
+      "zh": "啊啊，亲爱的，好开心！\n就让我为你奉上这最为绝妙的地狱体验吧！",
+      "group": "EVE_030",
+      "phase": null,
+      "sentence": "050",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_030_055",
+      "zh": "已经喝够了",
+      "group": "EVE_030",
+      "phase": null,
+      "sentence": "055",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_030_060",
+      "zh": "骗人。比起现实，\n和我在一起的这片地狱，才是你真正的幸福之地。",
+      "group": "EVE_030",
+      "phase": null,
+      "sentence": "060",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_040_000",
+      "zh": "亲爱的，我注意到了哦。\n你的灵魂变得越来越强大，越来越坚韧了呢。",
+      "group": "EVE_040",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_040_010",
+      "zh": "……所以说啊……",
+      "group": "EVE_040",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_040_020",
+      "zh": "只要能让亲爱的尽情享受直到心满意足，\n我，哪怕再放荡失控一点也没关系的，对吧？",
+      "group": "EVE_040",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_040_030",
+      "zh": "正因为这是弥留之际——一生仅有一次的夜晚。\n必须要度过一个足够刺激、铭心刻骨的惊艳之夜才行哦。",
+      "group": "EVE_040",
+      "phase": null,
+      "sentence": "030",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_050_000",
+      "zh": "……连黄金之钥，也被你找到了啊……？",
+      "group": "EVE_050",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_050_010",
+      "zh": "对亲爱的你来说，钥匙是开启命运之物呢？\n还是关闭命运之物呢？",
+      "group": "EVE_050",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_050_013",
+      "zh": "是用于开启之物",
+      "group": "EVE_050",
+      "phase": null,
+      "sentence": "013",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_050_015",
+      "zh": "是用于关闭之物",
+      "group": "EVE_050",
+      "phase": null,
+      "sentence": "015",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_050_020",
+      "zh": "不对哦。\n亲爱的，你的命运既不会被开启，也不会被关闭。",
+      "group": "EVE_050",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_050_030",
+      "zh": "因为你命中注定要在这地狱里，\n永远和我厮守在一起。",
+      "group": "EVE_050",
+      "phase": null,
+      "sentence": "030",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_060_000",
+      "zh": "亲爱的，等不及想要继续了吗？\n还是说，心里有什么顾虑吗？",
+      "group": "EVE_060",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_060_005",
+      "zh": "想和梵那个",
+      "group": "EVE_060",
+      "phase": null,
+      "sentence": "005",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_060_010",
+      "zh": "啊啊啊……真不愧是我的亲爱的。\n但是……！要是这样的话……！嗯！！！",
+      "group": "EVE_060",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_060_020",
+      "zh": "——这种钥匙，压根就不需要对吧？",
+      "group": "EVE_060",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_060_025",
+      "zh": "想要钥匙",
+      "group": "EVE_060",
+      "phase": null,
+      "sentence": "025",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_060_030",
+      "zh": "咦？奇怪，奇怪，太奇怪了呀？\n亲爱的你应该要留在地狱里，永远和我在一起的呀？",
+      "group": "EVE_060",
+      "phase": null,
+      "sentence": "030",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_060_040",
+      "zh": "我——可没打算让你活着回去。",
+      "group": "EVE_060",
+      "phase": null,
+      "sentence": "040",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_060_050",
+      "zh": "嘻嘻。哈哈。啊哈哈哈哈哈！\n——亲爱的，你的钥匙，不小心被我吞下去了呢。",
+      "group": "EVE_060",
+      "phase": null,
+      "sentence": "050",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_070_000",
+      "zh": "亲爱的，亲爱的，亲爱的，亲爱的，亲爱的！\n我会让你幸福的，我会拯救你的，所以。",
+      "group": "EVE_070",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_070_010",
+      "zh": "——在只属于我们两人的地狱里，一起获得幸福吧。",
+      "group": "EVE_070",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_080_000",
+      "zh": "呜……这次好像真的有点喝多了。\n我就在里面的房间，准备好了就来叫我吧……",
+      "group": "EVE_080",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_090_000",
+      "zh": "咦……？亲爱的在我房间里……？",
+      "group": "EVE_090",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_090_010",
+      "zh": "咦，难道说……我在做梦？",
+      "group": "EVE_090",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_090_020",
+      "zh": "不过，如果是梦的话……\n做什么都行吧？",
+      "group": "EVE_090",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_090_030",
+      "zh": "……",
+      "group": "EVE_090",
+      "phase": null,
+      "sentence": "030",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_090_035",
+      "zh": "嘿嘿嘿。\n你犯下了“色欲之罪”呢……",
+      "group": "EVE_090",
+      "phase": null,
+      "sentence": "035",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_090_033",
+      "zh": "返回酒吧",
+      "group": "EVE_090",
+      "phase": null,
+      "sentence": "033",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_090_036",
+      "zh": "继续留在这里",
+      "group": "EVE_090",
+      "phase": null,
+      "sentence": "036",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_090_040",
+      "zh": "亲爱的，做了个好梦吗？",
+      "group": "EVE_090",
+      "phase": null,
+      "sentence": "040",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_090_050",
+      "zh": "……不过，可不能太沉醉于梦境哦。\n说不定会再也醒不过来的……",
+      "group": "EVE_090",
+      "phase": null,
+      "sentence": "050",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_090_060",
+      "zh": "为了不沉溺在美梦里，可要多加小心哦。",
+      "group": "EVE_090",
+      "phase": null,
+      "sentence": "060",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_100_000",
+      "zh": "早上好。",
+      "group": "EVE_100",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_100_010",
+      "zh": "嘻嘻。亲爱的，我提醒过你了吧？",
+      "group": "EVE_100",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_100_020",
+      "zh": "你太沉醉于梦境，陷得太深了。",
+      "group": "EVE_100",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_100_030",
+      "zh": "你再也无法从这个梦里醒来了。\n我们要永远在一起啦。",
+      "group": "EVE_100",
+      "phase": null,
+      "sentence": "030",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_110_000",
+      "zh": "唔……不行……忍不住了……",
+      "group": "EVE_110",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_110_010",
+      "zh": "……呕……哇呕呕呕呕……",
+      "group": "EVE_110",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_110_020",
+      "zh": "……我输了……",
+      "group": "EVE_110",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_110_030",
+      "zh": "……呐，亲爱的。其实你已经察觉到了吧？\n在现实里，你是没法获得幸福的……",
+      "group": "EVE_110",
+      "phase": null,
+      "sentence": "030",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_110_040",
+      "zh": "……你需要的吧。\n有我在的这个地狱所带来的安宁……",
+      "group": "EVE_110",
+      "phase": null,
+      "sentence": "040",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_120_000",
+      "zh": "亲爱的，还要继续吗？\n还是说——你想离开这里了？",
+      "group": "EVE_120",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_120_010",
+      "zh": "放心吧，我不会再妨碍你了。",
+      "group": "EVE_120",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_120_020",
+      "zh": "只是，现实比地狱更像地狱哦。与其活着受苦，\n我觉得还是和我在一起更幸福呢，对吧。",
+      "group": "EVE_120",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_120_CHOICE_CONTINUE",
+      "zh": "想继续",
+      "group": "EVE_120_CHOICE_CONTINUE",
+      "phase": null,
+      "sentence": null,
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_120_030",
+      "zh": "嘻嘻，亲爱的你果然很棒呢。\n不会让你后悔的，这次一定要用地狱之酒让你升天。",
+      "group": "EVE_120",
+      "phase": null,
+      "sentence": "030",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_120_CHOICE_DOOR",
+      "zh": "想开门",
+      "group": "EVE_120_CHOICE_DOOR",
+      "phase": null,
+      "sentence": null,
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_120_040",
+      "zh": "……哦……？这样啊……\n……那你就用这把钥匙吧……",
+      "group": "EVE_120",
+      "phase": null,
+      "sentence": "040",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_120_CHOICE_CLOSE",
+      "zh": "想封闭地狱",
+      "group": "EVE_120_CHOICE_CLOSE",
+      "phase": null,
+      "sentence": null,
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_120_050",
+      "zh": "啊哈哈，亲爱的真是的……",
+      "group": "EVE_120",
+      "phase": null,
+      "sentence": "050",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_120_060",
+      "zh": "——唯独这件事，绝对无法饶恕哦。",
+      "group": "EVE_120",
+      "phase": null,
+      "sentence": "060",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END02_000",
+      "zh": "……呐……",
+      "group": "EVE_END02",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END02_010",
+      "zh": "亲爱的，没用的哦。",
+      "group": "EVE_END02",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END02_020",
+      "zh": "能让你幸福的只有我。\n所以……",
+      "group": "EVE_END02",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END02_030",
+      "zh": "你一定，会回到这里来的。绝对会的。",
+      "group": "EVE_END02",
+      "phase": null,
+      "sentence": "030",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END02_040",
+      "zh": "因为现实，可是比地狱还要荒谬、还要痛苦的啊。",
+      "group": "EVE_END02",
+      "phase": null,
+      "sentence": "040",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END02_045",
+      "zh": "我逃不出这个地狱。\n无论多少次，我终究还会回到这里。",
+      "group": "EVE_END02",
+      "phase": null,
+      "sentence": "045",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END02_050",
+      "zh": "人类可以死两次。",
+      "group": "EVE_END02",
+      "phase": null,
+      "sentence": "050",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END02_060",
+      "zh": "第一次是放弃活下去的时候，\n第二次是当存在消失的时候。",
+      "group": "EVE_END02",
+      "phase": null,
+      "sentence": "060",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END02_070",
+      "zh": "亲爱的——如果你不想活下去了，\n随时都可以来见我哦。",
+      "group": "EVE_END02",
+      "phase": null,
+      "sentence": "070",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END03_000",
+      "zh": "咦，等一下——\n你，真的是亲爱的吗？",
+      "group": "EVE_END03",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END03_010",
+      "zh": "……我感觉到了别人的灵魂……",
+      "group": "EVE_END03",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END03_020",
+      "zh": "进来了进来了进来了进来了进来了进来了。\n进来了进来了进来了进来了进来了进来了。",
+      "group": "EVE_END03",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END03_030",
+      "zh": "……唉。\n你被无可救药的灵魂附身了呢……",
+      "group": "EVE_END03",
+      "phase": null,
+      "sentence": "030",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END03_040",
+      "zh": "……真是的。亲爱的啊，\n太贪心也是很让人头疼的……",
+      "group": "EVE_END03",
+      "phase": null,
+      "sentence": "040",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END03_050",
+      "zh": "真拿你没办法。",
+      "group": "EVE_END03",
+      "phase": null,
+      "sentence": "050",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END03_060",
+      "zh": "我会用我的爱，好～好帮你消毒的～\n快醒过来吧。",
+      "group": "EVE_END03",
+      "phase": null,
+      "sentence": "060",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END04_000",
+      "zh": "哇呕呕呕呕呕呕呕呕……",
+      "group": "EVE_END04",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END04_010",
+      "zh": "呼。",
+      "group": "EVE_END04",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END04_020",
+      "zh": "亲爱的，早安要从干杯开始哦。",
+      "group": "EVE_END04",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END05_000",
+      "zh": "诶？！亲爱的，骗人的吧？！",
+      "group": "EVE_END05",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END05_010",
+      "zh": "……是、是我让你喝太多了……吗……？",
+      "group": "EVE_END05",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END06_000",
+      "zh": "诶！亲爱的？！",
+      "group": "EVE_END06",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END06_010",
+      "zh": "……你愿意为我而死，我是很开心啦，\n但自己一个人先升天，未免有点太逊了吧……？",
+      "group": "EVE_END06",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END07_000",
+      "zh": "不可以哦，亲爱的。\n擅自翻看少女的秘密什么的。",
+      "group": "EVE_END07",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END07_010",
+      "zh": "就算是亲爱的，我也不能原谅。\n既然不能原谅……",
+      "group": "EVE_END07",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END07_020",
+      "zh": "不如，你就先死一次吧？",
+      "group": "EVE_END07",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_200_000",
+      "zh": "亲爱的，不可以哦。要是地狱消失了，\n就没有可以让你获得救赎的地方了。",
+      "group": "EVE_200",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_200_010",
+      "zh": "你想逃离现实对吧？\n活得很辛苦对吧？",
+      "group": "EVE_200",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_200_020",
+      "zh": "人类会出生两次。\n第一次是为了存在，第二次是为了活着。",
+      "group": "EVE_200",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_200_030",
+      "zh": "既然这样，只要灵魂还存在，不就足够了吗？\n死后堕入地狱也无所谓吧？",
+      "group": "EVE_200",
+      "phase": null,
+      "sentence": "030",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_200_040",
+      "zh": "只有这个地狱会否定你的存活，\n而只肯定你的存在。",
+      "group": "EVE_200",
+      "phase": null,
+      "sentence": "040",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_200_050",
+      "zh": "所以，即便你借着酒意盼望地狱的终结，\n那个选择也拯救不了你的灵魂。",
+      "group": "EVE_200",
+      "phase": null,
+      "sentence": "050",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_200_060",
+      "zh": "——亲爱的。这一次，我要动真格地让你堕入深渊了哦。",
+      "group": "EVE_200",
+      "phase": null,
+      "sentence": "060",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_200_070",
+      "zh": "哇呕呕呕呕呕……",
+      "group": "EVE_200",
+      "phase": null,
+      "sentence": "070",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_200_080",
+      "zh": "这些，全都是我曾替你咽下的，属于你的现实。\n是在酒精的力量下被你遗忘的，你全部的灵魂。",
+      "group": "EVE_200",
+      "phase": null,
+      "sentence": "080",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_200_090",
+      "zh": "那些比地狱还要令人痛苦的，现实的记忆。",
+      "group": "EVE_200",
+      "phase": null,
+      "sentence": "090",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_200_100",
+      "zh": "嘻嘻，你之所以需要地狱的理由，这下明白了吧？",
+      "group": "EVE_200",
+      "phase": null,
+      "sentence": "100",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_200_110",
+      "zh": "你的灵魂回想起了现实的痛苦。",
+      "group": "EVE_200",
+      "phase": null,
+      "sentence": "110",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END08_000",
+      "zh": "啊啊，亲爱的，真可怜。\n不要紧，没关系的。肯定会没事的。",
+      "group": "EVE_END08",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END08_010",
+      "zh": "活着也好，死去也罢，都无所谓的。\n不过，我只要你能存在于这世上就够了。",
+      "group": "EVE_END08",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END08_020",
+      "zh": "不要消失。留在这里吧。\n别丢下我一个人。",
+      "group": "EVE_END08",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END08_030",
+      "zh": "我只希望你能留在我身边。\n我不想你的灵魂消失。",
+      "group": "EVE_END08",
+      "phase": null,
+      "sentence": "030",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END08_040",
+      "zh": "亲爱的，因为我最喜欢你了。",
+      "group": "EVE_END08",
+      "phase": null,
+      "sentence": "040",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END08_050",
+      "zh": "用地狱之酒忘掉现实吧。\n死掉吧——在这个地狱里，永远和我在一起吧。",
+      "group": "EVE_END08",
+      "phase": null,
+      "sentence": "050",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_220_000_00",
+      "zh": "然而，你的灵魂已在地狱中变得强大。",
+      "group": "EVE_220_000_00",
+      "phase": null,
+      "sentence": null,
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_220_000_01",
+      "zh": "你克服了重重苦难，拿到了所有「钥匙」。",
+      "group": "EVE_220_000_01",
+      "phase": null,
+      "sentence": null,
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_220_000_02",
+      "zh": "就连地狱都能从中找到乐趣的灵魂，还有什么好惧怕的呢。",
+      "group": "EVE_220_000_02",
+      "phase": null,
+      "sentence": null,
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_220_CHOICE_CONTINUE",
+      "zh": "吞下现实的痛苦",
+      "group": "EVE_220_CHOICE_CONTINUE",
+      "phase": null,
+      "sentence": null,
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_220_CHOICE_END08",
+      "zh": "畏惧现实的痛苦",
+      "group": "EVE_220_CHOICE_END08",
+      "phase": null,
+      "sentence": null,
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_220_000",
+      "zh": "咦，骗人的吧。为什么？亲爱的，你的灵魂，\n明明应该根本无法承受现实记忆的冲击才对。",
+      "group": "EVE_220",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_220_010",
+      "zh": "……亲爱的居然硬撑着捱过来了，\n你变得有点太坚强了呢……",
+      "group": "EVE_220",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_220_020",
+      "zh": "不过，嗯，我懂的。你的苦楚和伤痛，我都懂。\n就算是现在，光是想到现实，你也一定难受得想吐吧。",
+      "group": "EVE_220",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_220_025",
+      "zh": "我没事",
+      "group": "EVE_220",
+      "phase": null,
+      "sentence": "025",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_220_030",
+      "zh": "骗子。\n明明痛苦到不借酒逃避就撑不下去。",
+      "group": "EVE_220",
+      "phase": null,
+      "sentence": "030",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_220_035",
+      "zh": "是在硬撑",
+      "group": "EVE_220",
+      "phase": null,
+      "sentence": "035",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_220_040",
+      "zh": "嗯，我就知道。",
+      "group": "EVE_220",
+      "phase": null,
+      "sentence": "040",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_220_050",
+      "zh": "坚强的你我也喜欢，\n但我讨厌看到你勉强自己。",
+      "group": "EVE_220",
+      "phase": null,
+      "sentence": "050",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_220_060",
+      "zh": "所以……",
+      "group": "EVE_220",
+      "phase": null,
+      "sentence": "060",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_220_070",
+      "zh": "包括刚才让你喝下的那个，\n全～部都用地狱之酒冲掉吧。",
+      "group": "EVE_220",
+      "phase": null,
+      "sentence": "070",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_220_080",
+      "zh": "来吧，亲爱的。让地狱之酒来拯救你吧？",
+      "group": "EVE_220",
+      "phase": null,
+      "sentence": "080",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_230_000",
+      "zh": "……咕……呃……",
+      "group": "EVE_230",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_230_010",
+      "zh": "……哇呕……呕呕……",
+      "group": "EVE_230",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_230_020",
+      "zh": "呕…………",
+      "group": "EVE_230",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_230_030",
+      "zh": "不行。好像已经……没有东西可以吐了。",
+      "group": "EVE_230",
+      "phase": null,
+      "sentence": "030",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_230_040",
+      "zh": "……我……赢不了……你……",
+      "group": "EVE_230",
+      "phase": null,
+      "sentence": "040",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_230_050",
+      "zh": "看来恶魔的力量——地狱之酒，\n已经无法让你的灵魂死去，也无法拯救它了。",
+      "group": "EVE_230",
+      "phase": null,
+      "sentence": "050",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_240_000",
+      "zh": "亲爱的，你的灵魂变强了。",
+      "group": "EVE_240",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_240_010",
+      "zh": "强到足以对抗现实的痛苦。\n强到地狱之酒也无法让你醉死。",
+      "group": "EVE_240",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_240_020",
+      "zh": "你已经，\n就算没有我在，也能活下去了。",
+      "group": "EVE_240",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_240_030",
+      "zh": "不。没有我这种人在身边，\n你才能健健康康地活下去。",
+      "group": "EVE_240",
+      "phase": null,
+      "sentence": "030",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_240_040",
+      "zh": "……",
+      "group": "EVE_240",
+      "phase": null,
+      "sentence": "040",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_240_050",
+      "zh": "你的命运属于你自己。\n因为恶魔会尊重人类的自由意志。",
+      "group": "EVE_240",
+      "phase": null,
+      "sentence": "050",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_240_060",
+      "zh": "万魔殿，我们的地狱。",
+      "group": "EVE_240",
+      "phase": null,
+      "sentence": "060",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_240_070",
+      "zh": "故事的结局——以及我们俩的命运，\n难得走到了这一步，干脆用眼前的酒杯来做个选择吧？",
+      "group": "EVE_240",
+      "phase": null,
+      "sentence": "070",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_240_CHOICE_CLOSE",
+      "zh": "封闭地狱",
+      "group": "EVE_240_CHOICE_CLOSE",
+      "phase": null,
+      "sentence": null,
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_240_CHOICE_CONTINUE",
+      "zh": "继续干杯",
+      "group": "EVE_240_CHOICE_CONTINUE",
+      "phase": null,
+      "sentence": null,
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_240_080",
+      "zh": "真的要这样选择吗？",
+      "group": "EVE_240",
+      "phase": null,
+      "sentence": "080",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_240_CHOICE_YES",
+      "zh": "没问题",
+      "group": "EVE_240_CHOICE_YES",
+      "phase": null,
+      "sentence": null,
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_240_CHOICE_NO",
+      "zh": "重新考虑",
+      "group": "EVE_240_CHOICE_NO",
+      "phase": null,
+      "sentence": null,
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END09_000",
+      "zh": "亲爱的。我啊……",
+      "group": "EVE_END09",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END09_010",
+      "zh": "我一直想要相信……能拯救你的人，\n只有我……",
+      "group": "EVE_END09",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END10_000",
+      "zh": "为什么？",
+      "group": "EVE_END10",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END10_001",
+      "zh": "你早已明白。",
+      "group": "EVE_END10",
+      "phase": null,
+      "sentence": "001",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END10_002",
+      "zh": "在举杯共饮的那一刻，灵魂的确就在这里。",
+      "group": "EVE_END10",
+      "phase": null,
+      "sentence": "002",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END10_003",
+      "zh": "哪怕这里是地狱，对面坐着的是恶魔。",
+      "group": "EVE_END10",
+      "phase": null,
+      "sentence": "003",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END10_004",
+      "zh": "你，存在于这个世界。",
+      "group": "EVE_END10",
+      "phase": null,
+      "sentence": "004",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_END10_010",
+      "zh": "那，我们来干一杯吧？",
+      "group": "EVE_END10",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_CHALLENGE_000_000",
+      "zh": "呐，亲爱的。\n在只属于我们两人的地狱里，尽情享受吧？",
+      "group": "EVE_CHALLENGE_000",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_CHALLENGE_000_010",
+      "zh": "——我们是永恒的。\n我会一直陪着亲爱的，直到你满足为止。",
+      "group": "EVE_CHALLENGE_000",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_CHALLENGE_100_000",
+      "zh": "啊哈哈，恭喜你啊，亲爱的。\n我们好像玩得有点太过火了。",
+      "group": "EVE_CHALLENGE_100",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_CHALLENGE_100_010",
+      "zh": "——就连地狱之酒也都售罄了。",
+      "group": "EVE_CHALLENGE_100",
+      "phase": null,
+      "sentence": "010",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_CHALLENGE_100_020",
+      "zh": "……我们的地狱，让你尽兴了吗……？",
+      "group": "EVE_CHALLENGE_100",
+      "phase": null,
+      "sentence": "020",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "EVE_DEMO_END_000",
+      "zh": "请狠狠溺爱我，好吗？",
+      "group": "EVE_DEMO_END",
+      "phase": null,
+      "sentence": "000",
+      "table": "event",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_000_000",
+      "zh": "人类是不幸的。",
+      "group": "PAST_000",
+      "phase": null,
+      "sentence": "000",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_000_010",
+      "zh": "荒谬地开始，荒谬地受苦，荒谬地结束。\n那就是他们的现实。",
+      "group": "PAST_000",
+      "phase": null,
+      "sentence": "010",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_000_020",
+      "zh": "即便尝试反抗现实，也只会在绝望与遗忘中腐烂，\n最终诅咒一切，向恶魔寻求救赎。\n哪怕只为片刻慰藉，也甘愿献出灵魂。",
+      "group": "PAST_000",
+      "phase": null,
+      "sentence": "020",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_000_030",
+      "zh": "——你要拣选生命？\n——罪的工价乃是死？\n——务要抵挡魔鬼？",
+      "group": "PAST_000",
+      "phase": null,
+      "sentence": "030",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_000_040",
+      "zh": "世人宣讲着正道。\n但有些灵魂是正道无法拯救的。",
+      "group": "PAST_000",
+      "phase": null,
+      "sentence": "040",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_000_050",
+      "zh": "人类会出生两次。\n第一次是为了存在，第二次是为了活着。",
+      "group": "PAST_000",
+      "phase": null,
+      "sentence": "050",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_000_060",
+      "zh": "那么，只要存在不就够了吗？\n即便否定正当的生，堕入地狱。",
+      "group": "PAST_000",
+      "phase": null,
+      "sentence": "060",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_000_070",
+      "zh": "我是恶魔。\n但有些灵魂，只有我才能拯救。",
+      "group": "PAST_000",
+      "phase": null,
+      "sentence": "070",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_000_080",
+      "zh": "对吧，亲爱的？",
+      "group": "PAST_000",
+      "phase": null,
+      "sentence": "080",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_010_000",
+      "zh": "人类是难以理解的。",
+      "group": "PAST_010",
+      "phase": null,
+      "sentence": "000",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_010_010",
+      "zh": "荒谬地孕育，荒谬地祈祷，荒谬地诅咒。\n那就是他们的信仰。",
+      "group": "PAST_010",
+      "phase": null,
+      "sentence": "010",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_010_020",
+      "zh": "人类的希望孕育了我。\n但希望会腐烂，化作绝望。",
+      "group": "PAST_010",
+      "phase": null,
+      "sentence": "020",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_010_030",
+      "zh": "祝福化为诅咒，\n对我的信仰成了禁忌。",
+      "group": "PAST_010",
+      "phase": null,
+      "sentence": "030",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_010_040",
+      "zh": "——丰饶、爱、生命。\n崇拜与赞颂的力量腐败变质，挥发殆尽。",
+      "group": "PAST_010",
+      "phase": null,
+      "sentence": "040",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_010_050",
+      "zh": "——酩酊、梦、死亡。\n唯有俗欲与诱惑的力量被蒸馏出来。",
+      "group": "PAST_010",
+      "phase": null,
+      "sentence": "050",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_010_060",
+      "zh": "曾让伸出的双手结出硕果的光芒，\n堕入了令那双手逐渐腐烂的黑暗。",
+      "group": "PAST_010",
+      "phase": null,
+      "sentence": "060",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_010_070",
+      "zh": "曾环绕着我的欢喜与赞美，\n翻转成了无休止的疯狂与侮蔑。",
+      "group": "PAST_010",
+      "phase": null,
+      "sentence": "070",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_010_080",
+      "zh": "曾以丰饶的恩惠使人类繁荣昌盛的■■消失了，\n只剩下以酩酊的快感使人类堕落的魔性。",
+      "group": "PAST_010",
+      "phase": null,
+      "sentence": "080",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_010_090",
+      "zh": "我已不再是■■。\n不过是个微不足道的恶魔。",
+      "group": "PAST_010",
+      "phase": null,
+      "sentence": "090",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_020_000",
+      "zh": "人类是美丽的。",
+      "group": "PAST_020",
+      "phase": null,
+      "sentence": "000",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_020_010",
+      "zh": "生来脆弱，拼命活着，一心去爱。\n那就是他们的灵魂。",
+      "group": "PAST_020",
+      "phase": null,
+      "sentence": "010",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_020_020",
+      "zh": "那些美丽灵魂的崇拜孕育了我。\n那么，就让我以硕果回应他们的心愿吧。",
+      "group": "PAST_020",
+      "phase": null,
+      "sentence": "020",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_020_030",
+      "zh": "以祝福回应祈祷。\n以奇迹回应信仰。",
+      "group": "PAST_020",
+      "phase": null,
+      "sentence": "030",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_020_040",
+      "zh": "——丰饶、爱、生命。\n崇拜与赞颂的力量渐渐充盈着我。",
+      "group": "PAST_020",
+      "phase": null,
+      "sentence": "040",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_020_050",
+      "zh": "为伸出的双手赐予光明。\n为那双手培育的一切赐予丰收。",
+      "group": "PAST_020",
+      "phase": null,
+      "sentence": "050",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "PAST_020_060",
+      "zh": "我是女神。\n为爱护人类、养育人类、使人类繁荣而生。",
+      "group": "PAST_020",
+      "phase": null,
+      "sentence": "060",
+      "table": "past",
+      "hasAudio": false
+    },
+    {
+      "key": "END_000",
+      "zh": "永劫沉沦",
+      "group": "END",
+      "phase": null,
+      "sentence": "000",
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_000_VOICE",
+      "zh": "“这样就能永远在一起了吧？”",
+      "group": "END_000_VOICE",
+      "phase": null,
+      "sentence": null,
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_010",
+      "zh": "为你沉醉",
+      "group": "END",
+      "phase": null,
+      "sentence": "010",
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_010_VOICE",
+      "zh": "“你对我太沉醉了吧？”",
+      "group": "END_010_VOICE",
+      "phase": null,
+      "sentence": null,
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_020",
+      "zh": "重见繁星",
+      "group": "END",
+      "phase": null,
+      "sentence": "020",
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_020_VOICE",
+      "zh": "“地狱，可一直在等着你呢。”",
+      "group": "END_020_VOICE",
+      "phase": null,
+      "sentence": null,
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_030",
+      "zh": "极寒冰狱",
+      "group": "END",
+      "phase": null,
+      "sentence": "030",
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_030_VOICE",
+      "zh": "“没关系哦。用我的爱，将你涂抹覆盖掉吧。”",
+      "group": "END_030_VOICE",
+      "phase": null,
+      "sentence": null,
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_040",
+      "zh": "甜心已死",
+      "group": "END",
+      "phase": null,
+      "sentence": "040",
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_040_VOICE",
+      "zh": "“对不起哦。地板我会好好打扫干净的。”",
+      "group": "END_040_VOICE",
+      "phase": null,
+      "sentence": null,
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_050",
+      "zh": "自我亵渎",
+      "group": "END",
+      "phase": null,
+      "sentence": "050",
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_050_VOICE",
+      "zh": "“不许一个人先升天哦！”",
+      "group": "END_050_VOICE",
+      "phase": null,
+      "sentence": null,
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_060",
+      "zh": "潘多拉魔盒",
+      "group": "END",
+      "phase": null,
+      "sentence": "060",
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_060_VOICE",
+      "zh": "“死掉，然后把这一切都忘掉吧。”",
+      "group": "END_060_VOICE",
+      "phase": null,
+      "sentence": null,
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_070",
+      "zh": "心生地狱",
+      "group": "END",
+      "phase": null,
+      "sentence": "070",
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_070_VOICE",
+      "zh": "“是你需要地狱哦。”",
+      "group": "END_070_VOICE",
+      "phase": null,
+      "sentence": null,
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_080",
+      "zh": "女神重临",
+      "group": "END",
+      "phase": null,
+      "sentence": "080",
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_080_VOICE",
+      "zh": "“拜拜。”",
+      "group": "END_080_VOICE",
+      "phase": null,
+      "sentence": null,
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_090",
+      "zh": "失乐园",
+      "group": "END",
+      "phase": null,
+      "sentence": "090",
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_090_VOICE",
+      "zh": "“要一～直，一直～～在一起哦。”",
+      "group": "END_090_VOICE",
+      "phase": null,
+      "sentence": null,
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_100",
+      "zh": "为地狱干杯",
+      "group": "END",
+      "phase": null,
+      "sentence": "100",
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_100_VOICE",
+      "zh": "“地狱的滋味，可还算尽兴？”",
+      "group": "END_100_VOICE",
+      "phase": null,
+      "sentence": null,
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_HEADING_BAD",
+      "zh": "BAD END",
+      "group": "END_HEADING_BAD",
+      "phase": null,
+      "sentence": null,
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_HEADING_TRUE_Q",
+      "zh": "TRUE END?",
+      "group": "END_HEADING_TRUE_Q",
+      "phase": null,
+      "sentence": null,
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_HEADING_TRUE",
+      "zh": "TRUE END",
+      "group": "END_HEADING_TRUE",
+      "phase": null,
+      "sentence": null,
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "END_HEADING_HAPPY",
+      "zh": "HAPPY END",
+      "group": "END_HEADING_HAPPY",
+      "phase": null,
+      "sentence": null,
+      "table": "endingcall",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_START000_PHASE000_000",
+      "zh": "……亲爱的，刚才那一轮可真刺激呢……\n下一轮咱们也要玩得尽兴哦……",
+      "group": "BAR_F_START000_PHASE000",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_START000_PHASE000_010",
+      "zh": "……居然输掉了……不过只要是和亲爱的一起，\n不管多少次，感觉我都还能继续呢……",
+      "group": "BAR_F_START000_PHASE000",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_START000_PHASE000_020",
+      "zh": "……又输给亲爱的了呢……\n吐出来的感觉，搞不好会让人上瘾呢……",
+      "group": "BAR_F_START000_PHASE000",
+      "phase": "000",
+      "sentence": "020",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_START000_PHASE000_030",
+      "zh": "……哪怕输掉，哪怕丧命，哪怕堕入深渊。\n……只要能和亲爱的你在一起……",
+      "group": "BAR_F_START000_PHASE000",
+      "phase": "000",
+      "sentence": "030",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_START000_PHASE000_040",
+      "zh": "……是我输了……不过，在你死掉之前，\n我是绝对绝对不会让这一切结束的……",
+      "group": "BAR_F_START000_PHASE000",
+      "phase": "000",
+      "sentence": "040",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_START000_PHASE000_050",
+      "zh": "……输掉了。不过，今晚才刚刚开始……\n……我们来打造一个永生难忘的浪漫之夜吧……",
+      "group": "BAR_F_START000_PHASE000",
+      "phase": "000",
+      "sentence": "050",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_START000_PHASE000_060",
+      "zh": "……喝酒喝吐了会怎样……？\n……嘻嘻。只不过是新一轮干杯的开始罢了……",
+      "group": "BAR_F_START000_PHASE000",
+      "phase": "000",
+      "sentence": "060",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_START000_PHASE000_070",
+      "zh": "……下次我一定，\n会让亲爱的你彻底满足的……",
+      "group": "BAR_F_START000_PHASE000",
+      "phase": "000",
+      "sentence": "070",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_START000_PHASE000_080",
+      "zh": "……亲爱的，你也差不多想吐出来了吧？\n会舒服很多哦……连灵魂一起，统统吐出来……",
+      "group": "BAR_F_START000_PHASE000",
+      "phase": "000",
+      "sentence": "080",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_START000_PHASE000_090",
+      "zh": "……嘻嘻。这才刚开始哦。吐过之后才是重头戏呢……\n……直到亲爱的咽气之前，我都会陪你喝个够…………",
+      "group": "BAR_F_START000_PHASE000",
+      "phase": "000",
+      "sentence": "090",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_START000_PHASE000_100",
+      "zh": "再多一点……再多来点……再〜多喝一点。\n好想和亲爱的你，一起干杯到死为止……",
+      "group": "BAR_F_START000_PHASE000",
+      "phase": "000",
+      "sentence": "100",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_START010_PHASE000_000",
+      "zh": "要是——还想继续的话，记得叫我哦。",
+      "group": "BAR_F_START010_PHASE000",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_START010_PHASE000_010",
+      "zh": "亲爱的准备好了的话，要告诉我哦。",
+      "group": "BAR_F_START010_PHASE000",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_START010_PHASE000_020",
+      "zh": "我懂的啦〜你根本就还没尽兴对吧？\n我们再多喝点吧。",
+      "group": "BAR_F_START010_PHASE000",
+      "phase": "000",
+      "sentence": "020",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_START010_PHASE000_030",
+      "zh": "亲爱的，亲爱的，亲爱的。\n好想快点得到你——得到你的灵魂呀。",
+      "group": "BAR_F_START010_PHASE000",
+      "phase": "000",
+      "sentence": "030",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_START010_PHASE000_040",
+      "zh": "如果清醒时活不下去的话，\n直接喝到死不就好了嘛！！",
+      "group": "BAR_F_START010_PHASE000",
+      "phase": "000",
+      "sentence": "040",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_START010_PHASE000_050",
+      "zh": "比起沉重的现实，不用苟活的地狱可要体贴多了哦。\n所以呀，亲爱的也快点去死吧。我们一起堕落吧。",
+      "group": "BAR_F_START010_PHASE000",
+      "phase": "000",
+      "sentence": "050",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_START010_PHASE000_060",
+      "zh": "不用活着，光是存在于此就能拿满分哦。\n所以，我们就在地狱里尽情干杯吧。",
+      "group": "BAR_F_START010_PHASE000",
+      "phase": "000",
+      "sentence": "060",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_NEXTBATTLE_PHASE000_000",
+      "zh": "嘻嘻。那么，我们接着刚才的继续吧？",
+      "group": "BAR_F_NEXTBATTLE_PHASE000",
+      "phase": "000",
+      "sentence": "000",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_NEXTBATTLE_PHASE000_010",
+      "zh": "你想用这地狱的美酒，爽到欲仙欲死对吧？",
+      "group": "BAR_F_NEXTBATTLE_PHASE000",
+      "phase": "000",
+      "sentence": "010",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_NEXTBATTLE_PHASE000_020",
+      "zh": "亲爱的，准备好干杯了吗？",
+      "group": "BAR_F_NEXTBATTLE_PHASE000",
+      "phase": "000",
+      "sentence": "020",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_NEXTBATTLE_PHASE000_030",
+      "zh": "要喝了哦。",
+      "group": "BAR_F_NEXTBATTLE_PHASE000",
+      "phase": "000",
+      "sentence": "030",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_NEXTBATTLE_PHASE000_040",
+      "zh": "喝吧！ 喝吧！ 喝起来——！！",
+      "group": "BAR_F_NEXTBATTLE_PHASE000",
+      "phase": "000",
+      "sentence": "040",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_NEXTBATTLE_PHASE000_050",
+      "zh": "生存还是毁灭？当然是喝才对吧？",
+      "group": "BAR_F_NEXTBATTLE_PHASE000",
+      "phase": "000",
+      "sentence": "050",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_NEXTBATTLE_PHASE000_060",
+      "zh": "嘻嘻。想和我……那个了吗？",
+      "group": "BAR_F_NEXTBATTLE_PHASE000",
+      "phase": "000",
+      "sentence": "060",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_NEXTBATTLE_PHASE000_070",
+      "zh": "亲爱的。我要用地狱之酒，\n把你灌到醉死过去。",
+      "group": "BAR_F_NEXTBATTLE_PHASE000",
+      "phase": "000",
+      "sentence": "070",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_NEXTBATTLE_PHASE000_080",
+      "zh": "快一点，开始做吧。在这令人心跳加速与轻飘飘的感觉里，\n我会让你幸福地彻底解脱的。",
+      "group": "BAR_F_NEXTBATTLE_PHASE000",
+      "phase": "000",
+      "sentence": "080",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_NEXTBATTLE_PHASE000_090",
+      "zh": "上过洗手间了？向神明大人祈祷过了？\n做好被地狱之酒灌到吐得稀里哗啦的心理准备了吗？",
+      "group": "BAR_F_NEXTBATTLE_PHASE000",
+      "phase": "000",
+      "sentence": "090",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_NEXTBATTLE_PHASE000_100",
+      "zh": "钥匙，在这里哦。",
+      "group": "BAR_F_NEXTBATTLE_PHASE000",
+      "phase": "000",
+      "sentence": "100",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_NEXTBATTLE_PHASE000_110",
+      "zh": "……准备好了吗……？",
+      "group": "BAR_F_NEXTBATTLE_PHASE000",
+      "phase": "000",
+      "sentence": "110",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_NEXTBATTLE_PHASE000_115",
+      "zh": "准备好了",
+      "group": "BAR_F_NEXTBATTLE_PHASE000",
+      "phase": "000",
+      "sentence": "115",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_NEXTBATTLE_PHASE000_120",
+      "zh": "……知道了。那么，\n我们就来一起做很多很多伤风败俗的事吧……",
+      "group": "BAR_F_NEXTBATTLE_PHASE000",
+      "phase": "000",
+      "sentence": "120",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_NEXTBATTLE_PHASE000_125",
+      "zh": "还没",
+      "group": "BAR_F_NEXTBATTLE_PHASE000",
+      "phase": "000",
+      "sentence": "125",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_NEXTBATTLE_PHASE000_130",
+      "zh": "……哎～……故意吊我胃口，你真坏……",
+      "group": "BAR_F_NEXTBATTLE_PHASE000",
+      "phase": "000",
+      "sentence": "130",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_NEXTBATTLE_PHASE000_135",
+      "zh": "进入房间",
+      "group": "BAR_F_NEXTBATTLE_PHASE000",
+      "phase": "000",
+      "sentence": "135",
+      "table": "bar_femme",
+      "hasAudio": false
+    },
+    {
+      "key": "BAR_F_NEXTBATTLE_PHASE020_000",
+      "zh": "……亲爱的，门的钥匙就在这里哦……",
+      "group": "BAR_F_NEXTBATTLE_PHASE020",
+      "phase": "020",
+      "sentence": "000",
+      "table": "bar_femme",
+      "hasAudio": false
+    }
+  ],
+  "bartalkGroups": {
+    "BAR_TALK_CHALLENGE_000": [
+      "BAR_TALK_CHALLENGE_000_000",
+      "BAR_TALK_CHALLENGE_000_010"
+    ],
+    "BAR_TALK_CHALLENGE_010": [
+      "BAR_TALK_CHALLENGE_010_000",
+      "BAR_TALK_CHALLENGE_010_010"
+    ],
+    "BAR_TALK_CHALLENGE_020": [
+      "BAR_TALK_CHALLENGE_020_000",
+      "BAR_TALK_CHALLENGE_020_010"
+    ],
+    "BAR_TALK_CHALLENGE_030": [
+      "BAR_TALK_CHALLENGE_030_000",
+      "BAR_TALK_CHALLENGE_030_010"
+    ],
+    "BAR_TALK_CHALLENGE_040": [
+      "BAR_TALK_CHALLENGE_040_000",
+      "BAR_TALK_CHALLENGE_040_010"
+    ],
+    "BAR_TALK_CHALLENGE_080": [
+      "BAR_TALK_CHALLENGE_080_000",
+      "BAR_TALK_CHALLENGE_080_010"
+    ],
+    "BAR_TALK_CHALLENGE_081": [
+      "BAR_TALK_CHALLENGE_081_000",
+      "BAR_TALK_CHALLENGE_081_010"
+    ],
+    "BAR_TALK_CHALLENGE_082": [
+      "BAR_TALK_CHALLENGE_082_000",
+      "BAR_TALK_CHALLENGE_082_010"
+    ],
+    "BAR_TALK_CHALLENGE_083": [
+      "BAR_TALK_CHALLENGE_083_000",
+      "BAR_TALK_CHALLENGE_083_010"
+    ],
+    "BAR_TALK_CHALLENGE_084": [
+      "BAR_TALK_CHALLENGE_084_000",
+      "BAR_TALK_CHALLENGE_084_010"
+    ],
+    "BAR_TALK_CHALLENGE_085": [
+      "BAR_TALK_CHALLENGE_085_000",
+      "BAR_TALK_CHALLENGE_085_010"
+    ],
+    "BAR_TALK_CHALLENGE_086": [
+      "BAR_TALK_CHALLENGE_086_000",
+      "BAR_TALK_CHALLENGE_086_010"
+    ],
+    "BAR_TALK_CHALLENGE_087": [
+      "BAR_TALK_CHALLENGE_087_000",
+      "BAR_TALK_CHALLENGE_087_010"
+    ],
+    "BAR_TALK_CHALLENGE_088": [
+      "BAR_TALK_CHALLENGE_088_000",
+      "BAR_TALK_CHALLENGE_088_010"
+    ],
+    "BAR_TALK_CHALLENGE_089": [
+      "BAR_TALK_CHALLENGE_089_000",
+      "BAR_TALK_CHALLENGE_089_010"
+    ],
+    "BAR_TALK_CHALLENGE_090": [
+      "BAR_TALK_CHALLENGE_090_000",
+      "BAR_TALK_CHALLENGE_090_010"
+    ],
+    "BAR_TALK_CHALLENGE_091": [
+      "BAR_TALK_CHALLENGE_091_000",
+      "BAR_TALK_CHALLENGE_091_010"
+    ],
+    "BAR_TALK_CHALLENGE_092": [
+      "BAR_TALK_CHALLENGE_092_000",
+      "BAR_TALK_CHALLENGE_092_010"
+    ],
+    "BAR_TALK_CHALLENGE_093": [
+      "BAR_TALK_CHALLENGE_093_000",
+      "BAR_TALK_CHALLENGE_093_010"
+    ],
+    "BAR_TALK_CHALLENGE_094": [
+      "BAR_TALK_CHALLENGE_094_000",
+      "BAR_TALK_CHALLENGE_094_010"
+    ],
+    "BAR_TALK_CHALLENGE_095": [
+      "BAR_TALK_CHALLENGE_095_000",
+      "BAR_TALK_CHALLENGE_095_010"
+    ],
+    "BAR_TALK_CHALLENGE_096": [
+      "BAR_TALK_CHALLENGE_096_000",
+      "BAR_TALK_CHALLENGE_096_010"
+    ],
+    "BAR_TALK_CHALLENGE_097": [
+      "BAR_TALK_CHALLENGE_097_000",
+      "BAR_TALK_CHALLENGE_097_010"
+    ],
+    "BAR_TALK_CHALLENGE_099": [
+      "BAR_TALK_CHALLENGE_099_000",
+      "BAR_TALK_CHALLENGE_099_010"
+    ],
+    "BAR_TALK_CHALLENGE_100": [
+      "BAR_TALK_CHALLENGE_100_000",
+      "BAR_TALK_CHALLENGE_100_010"
+    ],
+    "BAR_TALK_CHALLENGE_101": [
+      "BAR_TALK_CHALLENGE_101_000",
+      "BAR_TALK_CHALLENGE_101_010"
+    ],
+    "BAR_TALK_CHALLENGE_103": [
+      "BAR_TALK_CHALLENGE_103_000",
+      "BAR_TALK_CHALLENGE_103_010"
+    ],
+    "BAR_TALK_PHASE000_000": [
+      "BAR_TALK_PHASE000_000_000",
+      "BAR_TALK_PHASE000_000_010"
+    ],
+    "BAR_TALK_PHASE000_010": [
+      "BAR_TALK_PHASE000_010_000",
+      "BAR_TALK_PHASE000_010_010"
+    ],
+    "BAR_TALK_PHASE000_020": [
+      "BAR_TALK_PHASE000_020_000",
+      "BAR_TALK_PHASE000_020_010"
+    ],
+    "BAR_TALK_PHASE000_030": [
+      "BAR_TALK_PHASE000_030_000",
+      "BAR_TALK_PHASE000_030_010"
+    ],
+    "BAR_TALK_PHASE000_040": [
+      "BAR_TALK_PHASE000_040_000",
+      "BAR_TALK_PHASE000_040_010"
+    ],
+    "BAR_TALK_PHASE000_050": [
+      "BAR_TALK_PHASE000_050_000",
+      "BAR_TALK_PHASE000_050_010"
+    ],
+    "BAR_TALK_PHASE000_060": [
+      "BAR_TALK_PHASE000_060_000",
+      "BAR_TALK_PHASE000_060_010"
+    ],
+    "BAR_TALK_PHASE000_070": [
+      "BAR_TALK_PHASE000_070_000",
+      "BAR_TALK_PHASE000_070_010"
+    ],
+    "BAR_TALK_PHASE000_080": [
+      "BAR_TALK_PHASE000_080_000",
+      "BAR_TALK_PHASE000_080_010"
+    ],
+    "BAR_TALK_PHASE000_090": [
+      "BAR_TALK_PHASE000_090_000",
+      "BAR_TALK_PHASE000_090_010"
+    ],
+    "BAR_TALK_PHASE000_100": [
+      "BAR_TALK_PHASE000_100_000",
+      "BAR_TALK_PHASE000_100_010"
+    ],
+    "BAR_TALK_PHASE000_110": [
+      "BAR_TALK_PHASE000_110_000",
+      "BAR_TALK_PHASE000_110_010"
+    ],
+    "BAR_TALK_PHASE000_120": [
+      "BAR_TALK_PHASE000_120_000",
+      "BAR_TALK_PHASE000_120_010"
+    ],
+    "BAR_TALK_PHASE000_130": [
+      "BAR_TALK_PHASE000_130_000",
+      "BAR_TALK_PHASE000_130_010"
+    ],
+    "BAR_TALK_PHASE000_140": [
+      "BAR_TALK_PHASE000_140_000",
+      "BAR_TALK_PHASE000_140_010"
+    ],
+    "BAR_TALK_PHASE000_150": [
+      "BAR_TALK_PHASE000_150_000",
+      "BAR_TALK_PHASE000_150_010"
+    ],
+    "BAR_TALK_PHASE000_160": [
+      "BAR_TALK_PHASE000_160_000",
+      "BAR_TALK_PHASE000_160_010"
+    ],
+    "BAR_TALK_PHASE000_170": [
+      "BAR_TALK_PHASE000_170_000",
+      "BAR_TALK_PHASE000_170_010"
+    ],
+    "BAR_TALK_PHASE000_180": [
+      "BAR_TALK_PHASE000_180_000",
+      "BAR_TALK_PHASE000_180_010"
+    ],
+    "BAR_TALK_PHASE000_190": [
+      "BAR_TALK_PHASE000_190_000",
+      "BAR_TALK_PHASE000_190_010"
+    ],
+    "BAR_TALK_PHASE000_200": [
+      "BAR_TALK_PHASE000_200_000",
+      "BAR_TALK_PHASE000_200_010"
+    ],
+    "BAR_TALK_PHASE000_210": [
+      "BAR_TALK_PHASE000_210_000",
+      "BAR_TALK_PHASE000_210_010"
+    ],
+    "BAR_TALK_PHASE000_220": [
+      "BAR_TALK_PHASE000_220_000",
+      "BAR_TALK_PHASE000_220_010"
+    ],
+    "BAR_TALK_PHASE000_230": [
+      "BAR_TALK_PHASE000_230_000",
+      "BAR_TALK_PHASE000_230_010"
+    ],
+    "BAR_TALK_PHASE000_240": [
+      "BAR_TALK_PHASE000_240_000",
+      "BAR_TALK_PHASE000_240_010"
+    ],
+    "BAR_TALK_PHASE000_250": [
+      "BAR_TALK_PHASE000_250_000",
+      "BAR_TALK_PHASE000_250_010"
+    ],
+    "BAR_TALK_PHASE010_000": [
+      "BAR_TALK_PHASE010_000_000",
+      "BAR_TALK_PHASE010_000_010"
+    ],
+    "BAR_TALK_PHASE010_010": [
+      "BAR_TALK_PHASE010_010_000",
+      "BAR_TALK_PHASE010_010_010"
+    ],
+    "BAR_TALK_PHASE010_020": [
+      "BAR_TALK_PHASE010_020_000",
+      "BAR_TALK_PHASE010_020_010"
+    ],
+    "BAR_TALK_PHASE010_030": [
+      "BAR_TALK_PHASE010_030_000",
+      "BAR_TALK_PHASE010_030_010"
+    ],
+    "BAR_TALK_PHASE010_040": [
+      "BAR_TALK_PHASE010_040_000",
+      "BAR_TALK_PHASE010_040_010"
+    ],
+    "BAR_TALK_PHASE010_050": [
+      "BAR_TALK_PHASE010_050_000",
+      "BAR_TALK_PHASE010_050_010"
+    ],
+    "BAR_TALK_PHASE010_060": [
+      "BAR_TALK_PHASE010_060_000",
+      "BAR_TALK_PHASE010_060_010"
+    ],
+    "BAR_TALK_PHASE010_070": [
+      "BAR_TALK_PHASE010_070_000",
+      "BAR_TALK_PHASE010_070_010"
+    ],
+    "BAR_TALK_PHASE010_080": [
+      "BAR_TALK_PHASE010_080_000",
+      "BAR_TALK_PHASE010_080_010"
+    ],
+    "BAR_TALK_PHASE010_090": [
+      "BAR_TALK_PHASE010_090_000",
+      "BAR_TALK_PHASE010_090_010"
+    ],
+    "BAR_TALK_PHASE010_100": [
+      "BAR_TALK_PHASE010_100_000",
+      "BAR_TALK_PHASE010_100_010"
+    ],
+    "BAR_TALK_PHASE010_110": [
+      "BAR_TALK_PHASE010_110_000",
+      "BAR_TALK_PHASE010_110_010"
+    ],
+    "BAR_TALK_PHASE010_120": [
+      "BAR_TALK_PHASE010_120_000",
+      "BAR_TALK_PHASE010_120_010"
+    ],
+    "BAR_TALK_PHASE010_130": [
+      "BAR_TALK_PHASE010_130_000",
+      "BAR_TALK_PHASE010_130_010"
+    ],
+    "BAR_TALK_PHASE010_140": [
+      "BAR_TALK_PHASE010_140_000",
+      "BAR_TALK_PHASE010_140_010"
+    ],
+    "BAR_TALK_PHASE010_150": [
+      "BAR_TALK_PHASE010_150_000",
+      "BAR_TALK_PHASE010_150_010"
+    ],
+    "BAR_TALK_PHASE010_160": [
+      "BAR_TALK_PHASE010_160_000",
+      "BAR_TALK_PHASE010_160_010"
+    ],
+    "BAR_TALK_PHASE010_170": [
+      "BAR_TALK_PHASE010_170_000",
+      "BAR_TALK_PHASE010_170_010"
+    ],
+    "BAR_TALK_PHASE010_180": [
+      "BAR_TALK_PHASE010_180_000",
+      "BAR_TALK_PHASE010_180_010"
+    ],
+    "BAR_TALK_PHASE020_000": [
+      "BAR_TALK_PHASE020_000_000",
+      "BAR_TALK_PHASE020_000_010"
+    ],
+    "BAR_TALK_PHASE020_010": [
+      "BAR_TALK_PHASE020_010_000",
+      "BAR_TALK_PHASE020_010_010"
+    ],
+    "BAR_TALK_PHASE020_020": [
+      "BAR_TALK_PHASE020_020_000",
+      "BAR_TALK_PHASE020_020_010"
+    ],
+    "BAR_TALK_PHASE020_030": [
+      "BAR_TALK_PHASE020_030_000",
+      "BAR_TALK_PHASE020_030_010"
+    ],
+    "BAR_TALK_PHASE020_040": [
+      "BAR_TALK_PHASE020_040_000",
+      "BAR_TALK_PHASE020_040_010"
+    ],
+    "BAR_TALK_PHASE020_050": [
+      "BAR_TALK_PHASE020_050_000",
+      "BAR_TALK_PHASE020_050_010"
+    ],
+    "BAR_TALK_PHASE020_060": [
+      "BAR_TALK_PHASE020_060_000",
+      "BAR_TALK_PHASE020_060_010"
+    ],
+    "BAR_TALK_PHASE020_070": [
+      "BAR_TALK_PHASE020_070_000",
+      "BAR_TALK_PHASE020_070_010"
+    ],
+    "BAR_TALK_PHASE020_080": [
+      "BAR_TALK_PHASE020_080_000",
+      "BAR_TALK_PHASE020_080_010"
+    ],
+    "BAR_TALK_PHASE020_090": [
+      "BAR_TALK_PHASE020_090_000",
+      "BAR_TALK_PHASE020_090_010"
+    ],
+    "BAR_TALK_PHASE020_100": [
+      "BAR_TALK_PHASE020_100_000",
+      "BAR_TALK_PHASE020_100_010"
+    ],
+    "BAR_TALK_PHASE020_110": [
+      "BAR_TALK_PHASE020_110_000",
+      "BAR_TALK_PHASE020_110_010"
+    ],
+    "BAR_TALK_PHASE020_120": [
+      "BAR_TALK_PHASE020_120_000",
+      "BAR_TALK_PHASE020_120_010"
+    ],
+    "BAR_TALK_PHASE020_130": [
+      "BAR_TALK_PHASE020_130_000",
+      "BAR_TALK_PHASE020_130_010"
+    ],
+    "BAR_TALK_PHASE020_140": [
+      "BAR_TALK_PHASE020_140_000",
+      "BAR_TALK_PHASE020_140_010"
+    ],
+    "BAR_TALK_PHASE030_000": [
+      "BAR_TALK_PHASE030_000_000",
+      "BAR_TALK_PHASE030_000_010"
+    ],
+    "BAR_TALK_PHASE030_010": [
+      "BAR_TALK_PHASE030_010_000",
+      "BAR_TALK_PHASE030_010_010"
+    ],
+    "BAR_TALK_PHASE030_020": [
+      "BAR_TALK_PHASE030_020_000",
+      "BAR_TALK_PHASE030_020_010"
+    ],
+    "BAR_TALK_PHASE030_030": [
+      "BAR_TALK_PHASE030_030_000",
+      "BAR_TALK_PHASE030_030_010"
+    ],
+    "BAR_TALK_PHASE030_040": [
+      "BAR_TALK_PHASE030_040_000",
+      "BAR_TALK_PHASE030_040_010"
+    ],
+    "BAR_TALK_PHASE030_050": [
+      "BAR_TALK_PHASE030_050_000",
+      "BAR_TALK_PHASE030_050_010"
+    ],
+    "BAR_TALK_PHASE030_060": [
+      "BAR_TALK_PHASE030_060_000",
+      "BAR_TALK_PHASE030_060_010"
+    ],
+    "BAR_TALK_PHASE030_070": [
+      "BAR_TALK_PHASE030_070_000",
+      "BAR_TALK_PHASE030_070_010"
+    ],
+    "BAR_TALK_PHASE030_080": [
+      "BAR_TALK_PHASE030_080_000",
+      "BAR_TALK_PHASE030_080_010"
+    ],
+    "BAR_TALK_PHASE030_090": [
+      "BAR_TALK_PHASE030_090_000",
+      "BAR_TALK_PHASE030_090_010"
+    ],
+    "BAR_TALK_PHASE030_100": [
+      "BAR_TALK_PHASE030_100_000",
+      "BAR_TALK_PHASE030_100_010"
+    ],
+    "BAR_TALK_PHASE030_110": [
+      "BAR_TALK_PHASE030_110_000",
+      "BAR_TALK_PHASE030_110_010"
+    ],
+    "BAR_TALK_PHASE030_120": [
+      "BAR_TALK_PHASE030_120_000",
+      "BAR_TALK_PHASE030_120_010"
+    ]
+  },
+  "phaseSuffixes": [
+    "000",
+    "010",
+    "020",
+    "030",
+    "040"
+  ],
+  "trickVoiceBySkillAsset": {
+    "DA_SkillItemV2_0001": "BATTLE_TRICK_CHECK",
+    "DA_SkillItemV2_0002": "BATTLE_TRICK_TWOHAND",
+    "DA_SkillItemV2_0003": "BATTLE_TRICK_COOLDOWN",
+    "DA_SkillItemV2_0004": "BATTLE_TRICK_DEMONBLESSING",
+    "DA_SkillItemV2_0005": "BATTLE_TRICK_MADNESSBELL",
+    "DA_SkillItemV2_0006": "BATTLE_TRICK_BREAKTHROUGH",
+    "DA_SkillItemV2_0007": "BATTLE_TRICK_DOPING",
+    "DA_SkillItemV2_0008": "BATTLE_TRICK_HEAVENHELL",
+    "DA_SkillItemV2_0009": "BATTLE_TRICK_PUKEYKISS",
+    "DA_SkillItemV2_0010": "BATTLE_TRICK_RESETSHOT"
+  }
+}

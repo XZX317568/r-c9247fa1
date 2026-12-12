@@ -16,6 +16,7 @@ targets:
       - path: Sources/MediaCore
       - path: Resources/gameRules.json
       - path: Resources/semanticsCatalog.json
+      - path: Resources/dialogueData.json
     settings:
       base:
         INFOPLIST_FILE: Info.plist
@@ -39,6 +40,7 @@ targets:
       - path: Sources/MediaCore
       - path: Resources/gameRules.json
       - path: Resources/semanticsCatalog.json
+      - path: Resources/dialogueData.json
     settings:
       base:
         SWIFT_VERSION: "5.9"

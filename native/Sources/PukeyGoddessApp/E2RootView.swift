@@ -61,6 +61,7 @@ struct E2RootView: View {
                     VStack(spacing: 12) {
                         hud
                         goddessBanner
+                        E2DialogueOverlay()
                         diceBanner
                         glassesGrid(columns: 3)
                         actionPanel
@@ -903,6 +904,7 @@ struct E2RootView: View {
             E2GoddessView(mood: vm.goddessMood, height: 170)
                 .background(E2Theme.cardFill, in: RoundedRectangle(cornerRadius: 12))
                 .accessibilityIdentifier("goddessPanel")
+            E2DialogueOverlay()
             actionPanel
             Spacer(minLength: 4)
             handPanel(vertical: true)
