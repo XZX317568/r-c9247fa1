@@ -39,7 +39,7 @@ import {
   trickUseError,
   victoryReward,
 } from './engine';
-import { drinkByAsset, DRINK_HELL_SPIRITUS, DRINK_WATER, playerSkillByAsset, soulByAsset } from './data';
+import { drinkByAsset, DRINK_HELL_SPIRITUS, DRINK_WATER, levels as levelsForTest, playerSkillByAsset, soulByAsset } from './data';
 import { emptyModifiers, type EngineState, type Glass } from './types';
 
 /** 确定性随机：恒定值 */
@@ -1086,5 +1086,124 @@ describe('spec §2 · 回合循环集成', () => {
     expect(s.coins).toBe(100 - 20 - 40);
     s = acceptBoard(s, rng(0.5));
     expect(s.phase).toBe('selectTrickCard');
+  });
+});
+
+describe('数据已证实 · 钥匙没收与归还（KeyItemsLostOnLevelStart / KeyItemsReturnedOnWin）', () => {
+  /** 构造一场可直接爆梵获胜的选杯状态（沿用 §7 模式） */
+  const winnableAtLevel = (levelIndex: number, roundIndex: number, extra: Partial<EngineState> = {}): EngineState => {
+    let s = battleAtSelect();
+    const glasses = [glassWith(0, 'DA_Drink_0010'), glassWith(1, 'DA_Drink_0020'), glassWith(2, 'DA_Drink_0010')];
+    return atPlayerPick({
+      ...s,
+      glasses,
+      levelIndex,
+      roundIndex,
+      playerAlcohol: 0,
+      bartenderAlcohol: 2,
+      bartenderLimit: 6,
+      tpTrack: 0,
+      bartenderGlassIds: [1],
+      ...extra,
+    });
+  };
+  const winOnce = (s: EngineState) => selectGlass(s, 0, rng(0.99));
+
+  it('L3 数据已提取：没收 Silver+Gold，3 胜归还', () => {
+    const l3 = levelsForTest[2];
+    expect(l3.keyItemsLostOnLevelStart).toEqual(['DA_KeyItem_Silver', 'DA_KeyItem_Gold']);
+    expect(l3.keyItemsReturnedOnWin).toEqual([
+      { levelWinCount: 3, keyItems: ['DA_KeyItem_Silver', 'DA_KeyItem_Gold'] },
+    ]);
+  });
+
+  it('晋级进 L3 首场：银金钥匙被没收并记录日志', () => {
+    // 在 L2（index 1）最后一轮离开灵魂酒吧，持金钥匙 → 晋级 L3
+    let s = newBattle(1, 2, 'normal', rng(0.5));
+    s = {
+      ...s,
+      phase: 'soulBar',
+      soulOffers: [],
+      keyItems: ['DA_KeyItem_Silver', 'DA_KeyItem_Gold', 'DA_KeyItem_GoddessFragment'],
+      levelWinCount: 3, // L3 晋级门槛 RequiredLevelWinCount=3
+    };
+    const after = leaveSoulBar(s, rng(0.5));
+    expect(after.levelIndex).toBe(2); // 进入 L3
+    expect(after.keyItems).toEqual(['DA_KeyItem_GoddessFragment']); // 银金被没收，女神碎片保留
+    expect(after.confiscatedKeys).toEqual(['DA_KeyItem_Silver', 'DA_KeyItem_Gold']);
+    expect(after.log.some((l) => l.includes('钥匙被没收'))).toBe(true);
+  });
+
+  it('晋级后 levelWinCount 归零（本关胜场门槛语义）', () => {
+    let s = newBattle(1, 2, 'normal', rng(0.5));
+    s = {
+      ...s,
+      phase: 'soulBar',
+      soulOffers: [],
+      keyItems: ['DA_KeyItem_Silver', 'DA_KeyItem_Gold', 'DA_KeyItem_GoddessFragment'],
+      levelWinCount: 3,
+    };
+    const after = leaveSoulBar(s, rng(0.5));
+    expect(after.levelIndex).toBe(2);
+    expect(after.levelWinCount).toBe(0);
+  });
+
+  it('同关下一轮不收钥匙也不清零胜场', () => {
+    let s = newBattle(1, 0, 'normal', rng(0.5));
+    s = { ...s, phase: 'soulBar', soulOffers: [], keyItems: ['DA_KeyItem_Gold'], levelWinCount: 2, confiscatedKeys: [] };
+    const after = leaveSoulBar(s, rng(0.5));
+    expect(after.levelIndex).toBe(1);
+    expect(after.levelWinCount).toBe(2);
+    expect(after.keyItems).toEqual(['DA_KeyItem_Gold']);
+  });
+
+  it('L3 胜利 3 场后归还没收的钥匙', () => {
+    // 已进 L3，钥匙已被没收
+    let s = winnableAtLevel(2, 0, {
+      keyItems: ['DA_KeyItem_GoddessFragment'],
+      confiscatedKeys: ['DA_KeyItem_Silver', 'DA_KeyItem_Gold'],
+      levelWinCount: 2, // 本场胜 → 3
+    });
+    const after = winOnce(s);
+    expect(after.winner).toBe('player');
+    expect(after.levelWinCount).toBe(3);
+    expect(after.keyItems).toContain('DA_KeyItem_Silver');
+    expect(after.keyItems).toContain('DA_KeyItem_Gold');
+    expect(after.confiscatedKeys).toEqual([]);
+    expect(after.log.some((l) => l.includes('钥匙归还'))).toBe(true);
+  });
+
+  it('胜场未达标不归还', () => {
+    const s = winnableAtLevel(2, 0, {
+      keyItems: ['DA_KeyItem_GoddessFragment'],
+      confiscatedKeys: ['DA_KeyItem_Silver', 'DA_KeyItem_Gold'],
+      levelWinCount: 1, // 本场胜 → 2 < 3
+    });
+    const after = winOnce(s);
+    expect(after.levelWinCount).toBe(2);
+    expect(after.keyItems).not.toContain('DA_KeyItem_Silver');
+    expect(after.confiscatedKeys).toEqual(['DA_KeyItem_Silver', 'DA_KeyItem_Gold']);
+  });
+
+  it('从未被没收（从未拥有）的钥匙不凭空发放', () => {
+    const s = winnableAtLevel(2, 0, {
+      keyItems: [],
+      confiscatedKeys: [], // 没有任何没收记录
+      levelWinCount: 2,
+    });
+    const after = winOnce(s);
+    expect(after.levelWinCount).toBe(3);
+    expect(after.keyItems).not.toContain('DA_KeyItem_Silver');
+    expect(after.keyItems).not.toContain('DA_KeyItem_Gold');
+    expect(after.log.some((l) => l.includes('钥匙归还'))).toBe(false);
+  });
+
+  it('rerollCostBaseOverride 覆盖关卡级 base（L5 round11+ 为 60，round1-10 用 50）', () => {
+    // round 10（index 9）无覆写 → 关卡 base 50
+    expect(rerollCostBase(newBattle(4, 9, 'normal', rng(0.5)))).toBe(50);
+    // round 11（index 10）覆写 60 → 覆盖关卡级
+    expect(rerollCostBase(newBattle(4, 10, 'normal', rng(0.5)))).toBe(60);
+    // 0 表示用默认值（不视为覆写）
+    expect(rerollCostBase(newBattle(4, 0, 'normal', rng(0.5)))).toBe(50);
   });
 });

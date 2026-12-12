@@ -84,6 +84,8 @@ export type LevelRound = {
 export type FamSkillEntry = { skill: string; weight: number; changeCost: number };
 export type FamSkillCombo = { skillA: string | null; skillB: string | null; weight: number; randomPair: boolean };
 
+export type KeyItemsReturnedOnWin = { levelWinCount: number; keyItems: string[] };
+
 export type LevelDef = {
   asset: string;
   rounds: LevelRound[];
@@ -94,6 +96,10 @@ export type LevelDef = {
   famSkillItems: FamSkillEntry[];
   famSkillComboBaseChance: number | null;
   famSkillCombos: FamSkillCombo[];
+  /** 进入该关时没收的钥匙（数据已证实：L3 没收 Silver+Gold） */
+  keyItemsLostOnLevelStart: string[];
+  /** 本关胜利场数达标后归还的钥匙（数据已证实：L3 胜 3 场归还） */
+  keyItemsReturnedOnWin: KeyItemsReturnedOnWin[];
 };
 
 export type SoulDef = {
@@ -250,6 +256,8 @@ export type EngineState = {
   skillRankUps: Record<string, number>;
   ownedSouls: string[];
   keyItems: string[];
+  /** 进入关卡时被没收、待归还的钥匙（数据已证实：KeyItemsLostOnLevelStart/KeyItemsReturnedOnWin） */
+  confiscatedKeys: string[];
   levelWinCount: number;
   /** spec §3 (A8): TP 轨道，仅记录 */
   tpTrack: number;

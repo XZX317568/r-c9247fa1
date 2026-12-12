@@ -1020,6 +1020,17 @@ public enum Engine2 {
             next.levelWinCount = state.levelWinCount + 1
             next.lastBattleLost = false
             next.log.append("梵醉倒！胜利奖励 +\(formatNumber(reward)) 硬币（CalcVictoryCoinReward 占位）")
+            // 数据已证实（KeyItemsReturnedOnWin）：本关胜场达标后归还被没收的钥匙。
+            // 只从 confiscatedKeys 恢复 —— 从未被没收（即从未拥有过）的钥匙不凭空发放。
+            let curLevel = data.levels.indices.contains(state.levelIndex) ? data.levels[state.levelIndex] : data.levels[0]
+            for entry in curLevel.keyItemsReturnedOnWin where next.levelWinCount >= entry.levelWinCount {
+                let returned = entry.keyItems.filter { next.confiscatedKeys.contains($0) && !next.keyItems.contains($0) }
+                if !returned.isEmpty {
+                    next.keyItems.append(contentsOf: returned)
+                    next.confiscatedKeys.removeAll { returned.contains($0) }
+                    next.log.append("钥匙归还：\(returned.joined(separator: "、"))（本关胜利 \(next.levelWinCount) 场）")
+                }
+            }
             // spec §2.8（A8 证实并精确化）：ChoiseSkillItem 检查 TotalTP==3 → 清零 + 免费 3 选 1 技能卡
             // 存疑点：字节码仅此一处检查，推测 TP 仅在胜利结算时结算（spec §2.8）
             if next.tpTrack >= 3 {
@@ -1339,6 +1350,22 @@ public enum Engine2 {
         next.phase = .playDrinkToBoard
         next.levelIndex = levelIndex
         next.roundIndex = roundIndex
+
+        // 数据已证实（KeyItemsLostOnLevelStart）：进入新关卡首场没收该关列出的钥匙，记入 confiscatedKeys 待归还。
+        // 该关胜场计数同步归零 —— KeyItemsReturnedOnWin 的 LevelWinCount 是本关门槛（L3 需 3 胜才还钥匙，
+        // 若跨关累计则未进门已达标，语义不成立）。
+        var confiscateLogs: [String] = []
+        if levelIndex != state.levelIndex {
+            next.levelWinCount = 0
+            let lostKeys = (data.levels.indices.contains(levelIndex) ? data.levels[levelIndex] : data.levels[0]).keyItemsLostOnLevelStart
+            let confiscatedNow = lostKeys.filter { next.keyItems.contains($0) }
+            if !confiscatedNow.isEmpty {
+                next.keyItems.removeAll { lostKeys.contains($0) }
+                next.confiscatedKeys.append(contentsOf: confiscatedNow)
+                confiscateLogs.append("钥匙被没收：\(confiscatedNow.joined(separator: "、"))")
+            }
+        }
+
         next.turnCount = 1
         next.playerAlcohol = 0 // spec §2.9：玩家醉意每场清零（字节码证实）
         next.bartenderAlcohol = bartenderAlcohol
@@ -1361,6 +1388,7 @@ public enum Engine2 {
         next.pendingTrick = .empty()
         next.winner = nil
         next.log.append(logMsg)
+        next.log.append(contentsOf: confiscateLogs)
         next.log.append("ダイスの目：\(diceRoll)（\(roundStarter == .player ? "玩家" : "梵")先手）")
         return next
     }
@@ -1503,7 +1531,7 @@ public enum Engine2 {
             if data.levels.indices.contains(state.levelIndex + 1) {
                 let nextLevel = data.levels[state.levelIndex + 1]
                 let hasKeys = nextLevel.advanceKeyItems.allSatisfy { state.keyItems.contains($0) }
-                let scriptOk = !nextLevel.requireScriptApproval // 实现注：脚本批准属剧情层，默认放行
+                let scriptOk = true // 实现注：脚本批准属剧情层（bRequireScriptApproval 如 L3），引擎默认放行，剧情层自行把关
                 let winCountOk = nextLevel.requiredLevelWinCount == nil || state.levelWinCount >= (nextLevel.requiredLevelWinCount ?? 0)
                 if hasKeys && scriptOk && winCountOk {
                     nextLevelIndex = state.levelIndex + 1

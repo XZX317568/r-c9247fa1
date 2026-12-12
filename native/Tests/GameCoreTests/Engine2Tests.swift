@@ -1244,4 +1244,122 @@ final class Engine2Tests: XCTestCase {
         s = Engine2.acceptBoard(data: data, state: s, random: rng(0.5))
         XCTAssertEqual(s.phase, .selectTrickCard)
     }
+
+    // MARK: - 数据已证实 · 钥匙没收与归还（KeyItemsLostOnLevelStart / KeyItemsReturnedOnWin）
+
+    /// 构造一场可直接爆梵获胜的选杯状态（mirror of TS winnableAtLevel）
+    private func winnableAtLevel(_ levelIndex: Int, roundIndex: Int,
+                                 keyItems: [String], confiscatedKeys: [String], levelWinCount: Int) -> E2EngineState {
+        var s = battleAtSelect()
+        s.glasses = [glassWith(0, asset: "DA_Drink_0010"), glassWith(1, asset: "DA_Drink_0020"), glassWith(2, asset: "DA_Drink_0010")]
+        s.levelIndex = levelIndex
+        s.roundIndex = roundIndex
+        s.playerAlcohol = 0
+        s.bartenderAlcohol = 2
+        s.bartenderLimit = 6
+        s.tpTrack = 0
+        s.bartenderGlassIds = [1]
+        s.keyItems = keyItems
+        s.confiscatedKeys = confiscatedKeys
+        s.levelWinCount = levelWinCount
+        return atPlayerPick(s)
+    }
+
+    /// TS: L3 数据已提取：没收 Silver+Gold，3 胜归还
+    func testLevel3KeyItemDataExtracted() {
+        let l3 = data.levels[2]
+        XCTAssertEqual(l3.keyItemsLostOnLevelStart, ["DA_KeyItem_Silver", "DA_KeyItem_Gold"])
+        XCTAssertEqual(l3.keyItemsReturnedOnWin.count, 1)
+        XCTAssertEqual(l3.keyItemsReturnedOnWin[0].levelWinCount, 3)
+        XCTAssertEqual(l3.keyItemsReturnedOnWin[0].keyItems, ["DA_KeyItem_Silver", "DA_KeyItem_Gold"])
+    }
+
+    /// TS: 晋级进 L3 首场：银金钥匙被没收并记录日志
+    func testLevel3EntryConfiscatesKeys() {
+        var s = Engine2.newBattle(data: data, levelIndex: 1, roundIndex: 2, random: rng(0.5))
+        s.phase = .soulBar
+        s.soulOffers = []
+        s.keyItems = ["DA_KeyItem_Silver", "DA_KeyItem_Gold", "DA_KeyItem_GoddessFragment"]
+        s.levelWinCount = 3 // L3 晋级门槛 RequiredLevelWinCount=3
+        let after = Engine2.leaveSoulBar(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(after.levelIndex, 2) // 进入 L3
+        XCTAssertEqual(after.keyItems, ["DA_KeyItem_GoddessFragment"]) // 银金被没收，女神碎片保留
+        XCTAssertEqual(after.confiscatedKeys, ["DA_KeyItem_Silver", "DA_KeyItem_Gold"])
+        XCTAssertTrue(after.log.contains { $0.contains("钥匙被没收") })
+    }
+
+    /// TS: 晋级后 levelWinCount 归零（本关胜场门槛语义）
+    func testLevelAdvanceResetsWinCount() {
+        var s = Engine2.newBattle(data: data, levelIndex: 1, roundIndex: 2, random: rng(0.5))
+        s.phase = .soulBar
+        s.soulOffers = []
+        s.keyItems = ["DA_KeyItem_Silver", "DA_KeyItem_Gold", "DA_KeyItem_GoddessFragment"]
+        s.levelWinCount = 3
+        let after = Engine2.leaveSoulBar(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(after.levelIndex, 2)
+        XCTAssertEqual(after.levelWinCount, 0)
+    }
+
+    /// TS: 同关下一轮不收钥匙也不清零胜场
+    func testSameLevelNextRoundKeepsKeysAndWinCount() {
+        var s = Engine2.newBattle(data: data, levelIndex: 1, random: rng(0.5))
+        s.phase = .soulBar
+        s.soulOffers = []
+        s.keyItems = ["DA_KeyItem_Gold"]
+        s.levelWinCount = 2
+        let after = Engine2.leaveSoulBar(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(after.levelIndex, 1)
+        XCTAssertEqual(after.levelWinCount, 2)
+        XCTAssertEqual(after.keyItems, ["DA_KeyItem_Gold"])
+    }
+
+    /// TS: L3 胜利 3 场后归还没收的钥匙
+    func testLevel3ThirdWinReturnsKeys() {
+        let s = winnableAtLevel(2, roundIndex: 0,
+                                keyItems: ["DA_KeyItem_GoddessFragment"],
+                                confiscatedKeys: ["DA_KeyItem_Silver", "DA_KeyItem_Gold"],
+                                levelWinCount: 2) // 本场胜 → 3
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.99))
+        XCTAssertEqual(after.winner, .player)
+        XCTAssertEqual(after.levelWinCount, 3)
+        XCTAssertTrue(after.keyItems.contains("DA_KeyItem_Silver"))
+        XCTAssertTrue(after.keyItems.contains("DA_KeyItem_Gold"))
+        XCTAssertEqual(after.confiscatedKeys, [])
+        XCTAssertTrue(after.log.contains { $0.contains("钥匙归还") })
+    }
+
+    /// TS: 胜场未达标不归还
+    func testKeysNotReturnedBelowThreshold() {
+        let s = winnableAtLevel(2, roundIndex: 0,
+                                keyItems: ["DA_KeyItem_GoddessFragment"],
+                                confiscatedKeys: ["DA_KeyItem_Silver", "DA_KeyItem_Gold"],
+                                levelWinCount: 1) // 本场胜 → 2 < 3
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.99))
+        XCTAssertEqual(after.levelWinCount, 2)
+        XCTAssertFalse(after.keyItems.contains("DA_KeyItem_Silver"))
+        XCTAssertEqual(after.confiscatedKeys, ["DA_KeyItem_Silver", "DA_KeyItem_Gold"])
+    }
+
+    /// TS: 从未被没收（从未拥有）的钥匙不凭空发放
+    func testKeysNeverConfiscatedNotGranted() {
+        let s = winnableAtLevel(2, roundIndex: 0,
+                                keyItems: [],
+                                confiscatedKeys: [], // 没有任何没收记录
+                                levelWinCount: 2)
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.99))
+        XCTAssertEqual(after.levelWinCount, 3)
+        XCTAssertFalse(after.keyItems.contains("DA_KeyItem_Silver"))
+        XCTAssertFalse(after.keyItems.contains("DA_KeyItem_Gold"))
+        XCTAssertFalse(after.log.contains { $0.contains("钥匙归还") })
+    }
+
+    /// TS: rerollCostBaseOverride 覆盖关卡级 base（L5 round11+ 为 60，round1-10 用 50）
+    func testRerollCostBaseOverrideSemantics() {
+        // round 10（index 9）无覆写 → 关卡 base 50
+        XCTAssertEqual(Engine2.rerollCostBase(data: data, state: Engine2.newBattle(data: data, levelIndex: 4, roundIndex: 9, random: rng(0.5))), 50)
+        // round 11（index 10）覆写 60 → 覆盖关卡级
+        XCTAssertEqual(Engine2.rerollCostBase(data: data, state: Engine2.newBattle(data: data, levelIndex: 4, roundIndex: 10, random: rng(0.5))), 60)
+        // 0 表示用默认值（不视为覆写）
+        XCTAssertEqual(Engine2.rerollCostBase(data: data, state: Engine2.newBattle(data: data, levelIndex: 4, roundIndex: 0, random: rng(0.5))), 50)
+    }
 }

@@ -143,6 +143,14 @@ private struct RawLevel: Decodable {
     let famSkillCombos: [RawCombo]?
     let battleBgmByAlcohol: [RawBgmRule]?
     let searchBgm: String?
+    // 语义目录已扁平化为资产名数组 / struct 数组（数据已证实：L3 没收/3胜归还 Silver+Gold）
+    let keyItemsLostOnLevelStart: [String]?
+    let keyItemsReturnedOnWin: [RawKeyItemsReturned]?
+
+    struct RawKeyItemsReturned: Decodable {
+        let levelWinCount: Int?
+        let keyItems: [String]?
+    }
 
     struct RawBgmRule: Decodable {
         let minAlcohol: Double?
@@ -352,7 +360,12 @@ public final class E2GameData {
                     guard let sound = b.sound else { return nil }
                     return E2BgmRule(minAlcohol: b.minAlcohol ?? 0, sound: sound)
                 },
-                searchBgm: l.searchBgm
+                searchBgm: l.searchBgm,
+                keyItemsLostOnLevelStart: l.keyItemsLostOnLevelStart ?? [],
+                keyItemsReturnedOnWin: (l.keyItemsReturnedOnWin ?? []).compactMap { e in
+                    guard let count = e.levelWinCount, let items = e.keyItems, !items.isEmpty else { return nil }
+                    return E2KeyItemsReturnedOnWin(levelWinCount: count, keyItems: items)
+                }
             )
         }
 

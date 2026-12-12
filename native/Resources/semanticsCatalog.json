@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T18:24:50.616Z",
+  "generatedAt": "2026-12-12T00:50:33.614Z",
   "source": "UE5.8 cooked DataAssets parsed via CUE4Parse + Mappings.usmap (extraction only, semantics not interpreted)",
   "playerSkills": [
     {
@@ -5971,7 +5971,15 @@
         "DA_KeyItem_Silver",
         "DA_KeyItem_Gold"
       ],
-      "keyItemsReturnedOnWin": [],
+      "keyItemsReturnedOnWin": [
+        {
+          "levelWinCount": 3,
+          "keyItems": [
+            "DA_KeyItem_Silver",
+            "DA_KeyItem_Gold"
+          ]
+        }
+      ],
       "levelLook": "DA_LevelLook_L3",
       "searchFamTexture": null
     },

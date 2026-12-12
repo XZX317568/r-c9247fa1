@@ -228,6 +228,17 @@ public struct E2BgmRule: Equatable {
     }
 }
 
+/// 本关胜利场数达标后归还的钥匙（数据已证实：KeyItemsReturnedOnWin，L3 为 3 胜归还 Silver+Gold）
+public struct E2KeyItemsReturnedOnWin: Equatable {
+    public var levelWinCount: Int
+    public var keyItems: [String]
+
+    public init(levelWinCount: Int, keyItems: [String]) {
+        self.levelWinCount = levelWinCount
+        self.keyItems = keyItems
+    }
+}
+
 public struct E2LevelDef: Equatable {
     public var asset: String
     public var rounds: [E2LevelRound]
@@ -242,12 +253,18 @@ public struct E2LevelDef: Equatable {
     public var battleBgmByAlcohol: [E2BgmRule]
     /// 灵魂酒吧（探索）BGM
     public var searchBgm: String?
+    /// 进入该关时没收的钥匙（数据已证实：KeyItemsLostOnLevelStart，L3 没收 Silver+Gold）
+    public var keyItemsLostOnLevelStart: [String]
+    /// 本关胜场达标后归还的钥匙（数据已证实：KeyItemsReturnedOnWin）
+    public var keyItemsReturnedOnWin: [E2KeyItemsReturnedOnWin]
 
     public init(asset: String, rounds: [E2LevelRound], rerollCostBase: Double?,
                 advanceKeyItems: [String], requireScriptApproval: Bool,
                 requiredLevelWinCount: Int?, famSkillItems: [E2FamSkillEntry],
                 famSkillComboBaseChance: Double?, famSkillCombos: [E2FamSkillCombo],
-                battleBgmByAlcohol: [E2BgmRule] = [], searchBgm: String? = nil) {
+                battleBgmByAlcohol: [E2BgmRule] = [], searchBgm: String? = nil,
+                keyItemsLostOnLevelStart: [String] = [],
+                keyItemsReturnedOnWin: [E2KeyItemsReturnedOnWin] = []) {
         self.asset = asset
         self.rounds = rounds
         self.rerollCostBase = rerollCostBase
@@ -259,6 +276,8 @@ public struct E2LevelDef: Equatable {
         self.famSkillCombos = famSkillCombos
         self.battleBgmByAlcohol = battleBgmByAlcohol
         self.searchBgm = searchBgm
+        self.keyItemsLostOnLevelStart = keyItemsLostOnLevelStart
+        self.keyItemsReturnedOnWin = keyItemsReturnedOnWin
     }
 }
 
@@ -648,6 +667,8 @@ public struct E2EngineState: Equatable, Codable {
     public var skillRankUps: [String: Int]
     public var ownedSouls: [String]
     public var keyItems: [String]
+    /// 进入关卡时被没收、待归还的钥匙（数据已证实：KeyItemsLostOnLevelStart/KeyItemsReturnedOnWin）
+    public var confiscatedKeys: [String]
     public var levelWinCount: Int
     /// spec §3 (A8): TP 轨道，仅记录
     public var tpTrack: Double
@@ -689,7 +710,8 @@ public struct E2EngineState: Equatable, Codable {
                 playerLimitBase: Double, bartenderLimit: Double, coins: Int,
                 glasses: [E2Glass], playerGlassIds: [Int], bartenderGlassIds: [Int],
                 unlockedDrinks: [String], hand: [E2HandCard], skillRankUps: [String: Int],
-                ownedSouls: [String], keyItems: [String], levelWinCount: Int, tpTrack: Double,
+                ownedSouls: [String], keyItems: [String], confiscatedKeys: [String] = [],
+                levelWinCount: Int, tpTrack: Double,
                 modifiers: E2RoundModifiers, proposedRules: [String], proposedChangeCost: Double,
                 pendingTrick: E2PendingTrick, nextRoundBuffs: E2NextRoundBuffs, soulOffers: [String],
                 diceRoll: Int, roundStarter: E2RoundStarter, isFirstCheer: Bool,
@@ -715,6 +737,7 @@ public struct E2EngineState: Equatable, Codable {
         self.skillRankUps = skillRankUps
         self.ownedSouls = ownedSouls
         self.keyItems = keyItems
+        self.confiscatedKeys = confiscatedKeys
         self.levelWinCount = levelWinCount
         self.tpTrack = tpTrack
         self.modifiers = modifiers
@@ -737,5 +760,51 @@ public struct E2EngineState: Equatable, Codable {
         self.unlockedEndings = unlockedEndings
         self.messages = messages
         self.log = log
+    }
+
+    // 存档向后兼容：confiscatedKeys 为后加字段，旧存档缺失时解码为空数组而非整体失败
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        phase = try c.decode(E2Phase.self, forKey: .phase)
+        difficulty = try c.decode(E2Difficulty.self, forKey: .difficulty)
+        levelIndex = try c.decode(Int.self, forKey: .levelIndex)
+        roundIndex = try c.decode(Int.self, forKey: .roundIndex)
+        turnCount = try c.decode(Int.self, forKey: .turnCount)
+        playerAlcohol = try c.decode(Double.self, forKey: .playerAlcohol)
+        bartenderAlcohol = try c.decode(Double.self, forKey: .bartenderAlcohol)
+        playerLimitBase = try c.decode(Double.self, forKey: .playerLimitBase)
+        bartenderLimit = try c.decode(Double.self, forKey: .bartenderLimit)
+        coins = try c.decode(Int.self, forKey: .coins)
+        glasses = try c.decode([E2Glass].self, forKey: .glasses)
+        playerGlassIds = try c.decode([Int].self, forKey: .playerGlassIds)
+        bartenderGlassIds = try c.decode([Int].self, forKey: .bartenderGlassIds)
+        unlockedDrinks = try c.decode([String].self, forKey: .unlockedDrinks)
+        hand = try c.decode([E2HandCard].self, forKey: .hand)
+        skillRankUps = try c.decode([String: Int].self, forKey: .skillRankUps)
+        ownedSouls = try c.decode([String].self, forKey: .ownedSouls)
+        keyItems = try c.decode([String].self, forKey: .keyItems)
+        confiscatedKeys = try c.decodeIfPresent([String].self, forKey: .confiscatedKeys) ?? []
+        levelWinCount = try c.decode(Int.self, forKey: .levelWinCount)
+        tpTrack = try c.decode(Double.self, forKey: .tpTrack)
+        modifiers = try c.decode(E2RoundModifiers.self, forKey: .modifiers)
+        proposedRules = try c.decode([String].self, forKey: .proposedRules)
+        proposedChangeCost = try c.decode(Double.self, forKey: .proposedChangeCost)
+        pendingTrick = try c.decode(E2PendingTrick.self, forKey: .pendingTrick)
+        nextRoundBuffs = try c.decode(E2NextRoundBuffs.self, forKey: .nextRoundBuffs)
+        soulOffers = try c.decode([String].self, forKey: .soulOffers)
+        diceRoll = try c.decode(Int.self, forKey: .diceRoll)
+        roundStarter = try c.decode(E2RoundStarter.self, forKey: .roundStarter)
+        isFirstCheer = try c.decode(Bool.self, forKey: .isFirstCheer)
+        waitingOn = try c.decodeIfPresent(E2RoundStarter.self, forKey: .waitingOn)
+        drinkDeck = try c.decode([String].self, forKey: .drinkDeck)
+        rerollCount = try c.decode(Int.self, forKey: .rerollCount)
+        famRuleChangeCount = try c.decode(Int.self, forKey: .famRuleChangeCount)
+        tpCardOptions = try c.decode([String].self, forKey: .tpCardOptions)
+        discardReturnPhase = try c.decodeIfPresent(E2Phase.self, forKey: .discardReturnPhase)
+        lastBattleLost = try c.decode(Bool.self, forKey: .lastBattleLost)
+        winner = try c.decodeIfPresent(E2Winner.self, forKey: .winner)
+        unlockedEndings = try c.decode([String].self, forKey: .unlockedEndings)
+        messages = try c.decode([String].self, forKey: .messages)
+        log = try c.decode([String].self, forKey: .log)
     }
 }

@@ -136,6 +136,12 @@ export const levels: LevelDef[] = (catalog.levels as any[]).map((l) => ({
     weight: c.Weight ?? 1,
     randomPair: c.bRandomPair === true,
   })),
+  // 语义目录已扁平化为资产名数组（数据已证实：L3 没收/3胜归还 Silver+Gold）
+  keyItemsLostOnLevelStart: (l.keyItemsLostOnLevelStart ?? []) as string[],
+  keyItemsReturnedOnWin: ((l.keyItemsReturnedOnWin ?? []) as any[]).map((e: any) => ({
+    levelWinCount: e.levelWinCount as number,
+    keyItems: (e.keyItems ?? []) as string[],
+  })),
 }));
 
 export const souls: SoulDef[] = (catalog.souls as any[]).map((s) => {

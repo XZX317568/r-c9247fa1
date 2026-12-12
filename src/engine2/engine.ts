@@ -402,6 +402,7 @@ export function newBattle(
     skillRankUps: {},
     ownedSouls: [],
     keyItems: [],
+    confiscatedKeys: [],
     levelWinCount: 0,
     tpTrack: 0,
     modifiers: mods,
@@ -1100,6 +1101,22 @@ export function resolveCheer(state: EngineState, random: RandomFn = Math.random,
       lastBattleLost: false,
       log: [...base.log, `梵醉倒！胜利奖励 +${reward} 硬币（CalcVictoryCoinReward 占位）`],
     };
+    // 数据已证实（KeyItemsReturnedOnWin）：本关胜场达标后归还被没收的钥匙。
+    // 只从 confiscatedKeys 恢复 —— 从未被没收（即从未拥有过）的钥匙不凭空发放。
+    const curLevel = levels[state.levelIndex] ?? levels[0];
+    for (const entry of curLevel.keyItemsReturnedOnWin) {
+      if (next.levelWinCount >= entry.levelWinCount) {
+        const returned = entry.keyItems.filter((k) => next.confiscatedKeys.includes(k) && !next.keyItems.includes(k));
+        if (returned.length > 0) {
+          next = {
+            ...next,
+            keyItems: [...next.keyItems, ...returned],
+            confiscatedKeys: next.confiscatedKeys.filter((k) => !returned.includes(k)),
+            log: [...next.log, `钥匙归还：${returned.join('、')}（本关胜利 ${next.levelWinCount} 场）`],
+          };
+        }
+      }
+    }
     // spec §2.8（A8 证实并精确化）：ChoiseSkillItem 检查 TotalTP==3 → 清零 + 免费 3 选 1 技能卡
     // 存疑点：字节码仅此一处检查，推测 TP 仅在胜利结算时结算（spec §2.8）
     if (next.tpTrack >= 3) {
@@ -1401,11 +1418,34 @@ function openBattle(
   let deck = buildDeck(state.unlockedDrinks, mods, random, asm);
   const dealt = dealTable(deck, state.unlockedDrinks, mods, random, asm);
   deck = dealt.deck;
+
+  // 数据已证实（KeyItemsLostOnLevelStart）：进入新关卡首场没收该关列出的钥匙，记入 confiscatedKeys 待归还。
+  // 该关胜场计数同步归零 —— KeyItemsReturnedOnWin 的 LevelWinCount 是本关门槛（L3 需 3 胜才还钥匙，
+  // 若跨关累计则未进门已达标，语义不成立）。
+  const levelChanged = levelIndex !== state.levelIndex;
+  let keyItems = state.keyItems;
+  let confiscatedKeys = state.confiscatedKeys;
+  let levelWinCount = state.levelWinCount;
+  const confiscateLogs: string[] = [];
+  if (levelChanged) {
+    levelWinCount = 0;
+    const lostKeys = (levels[levelIndex] ?? levels[0]).keyItemsLostOnLevelStart;
+    const confiscatedNow = lostKeys.filter((k) => keyItems.includes(k));
+    if (confiscatedNow.length > 0) {
+      keyItems = keyItems.filter((k) => !lostKeys.includes(k));
+      confiscatedKeys = [...confiscatedKeys, ...confiscatedNow];
+      confiscateLogs.push(`钥匙被没收：${confiscatedNow.join('、')}`);
+    }
+  }
+
   return {
     ...state,
     phase: 'playDrinkToBoard',
     levelIndex,
     roundIndex,
+    keyItems,
+    confiscatedKeys,
+    levelWinCount,
     turnCount: 1,
     playerAlcohol: 0, // spec §2.9：玩家醉意每场清零（字节码证实）
     bartenderAlcohol,
@@ -1435,7 +1475,7 @@ function openBattle(
       pendingDrawBonuses: [],
     },
     winner: null,
-    log: [...state.log, logMsg, `ダイスの目：${diceRoll}（${roundStarter === 'player' ? '玩家' : '梵'}先手）`],
+    log: [...state.log, logMsg, ...confiscateLogs, `ダイスの目：${diceRoll}（${roundStarter === 'player' ? '玩家' : '梵'}先手）`],
   };
 }
 
@@ -1574,7 +1614,7 @@ export function leaveSoulBar(state: EngineState, random: RandomFn = Math.random,
     const nextLevel = levels[state.levelIndex + 1];
     if (nextLevel) {
       const hasKeys = nextLevel.advanceKeyItems.every((k) => state.keyItems.includes(k));
-      const scriptOk = !nextLevel.requireScriptApproval; // 实现注：脚本批准属剧情层，默认放行
+      const scriptOk = true; // 实现注：脚本批准属剧情层（bRequireScriptApproval 如 L3），引擎默认放行，剧情层自行把关
       const winCountOk = nextLevel.requiredLevelWinCount === null || state.levelWinCount >= nextLevel.requiredLevelWinCount;
       if (hasKeys && scriptOk && winCountOk) {
         nextLevelIndex = state.levelIndex + 1;
