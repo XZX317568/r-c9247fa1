@@ -128,6 +128,8 @@ export const levels: LevelDef[] = (catalog.levels as any[]).map((l) => ({
     skill: e.skill as string,
     weight: e.weight as number,
     changeCost: e.changeCost as number,
+    // reverse §13：WeightScaling 枚举（None / FamAlcoholHalfDouble —— 梵醉意过半权重 ×2）
+    weightScaling: (e.weightScaling === 'FamAlcoholHalfDouble' ? 'FamAlcoholHalfDouble' : 'None') as 'None' | 'FamAlcoholHalfDouble',
   })),
   famSkillComboBaseChance: l.famSkillComboBaseChance ?? null,
   famSkillCombos: (l.famSkillCombos ?? []).map((c: any) => ({
@@ -135,6 +137,8 @@ export const levels: LevelDef[] = (catalog.levels as any[]).map((l) => ({
     skillB: refAsset(c.PartnerSkillItem),
     weight: c.Weight ?? 1,
     randomPair: c.bRandomPair === true,
+    // reverse §15：combo 条目自带 ChangeCost（DA 实测 140-350，部分 0）
+    changeCost: c.ChangeCost ?? 0,
   })),
   // 语义目录已扁平化为资产名数组（数据已证实：L3 没收/3胜归还 Silver+Gold）
   keyItemsLostOnLevelStart: (l.keyItemsLostOnLevelStart ?? []) as string[],

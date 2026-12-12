@@ -239,29 +239,81 @@ final class Engine2Tests: XCTestCase {
 
     // MARK: - spec §2.2 · 重掷与上桌奖励
 
-    /// TS: 重掷费用 = base × (rerollCount+1) 线性递增（native 黑盒占位）
-    func testRerollCostLinearGrowth() {
+    /// reverse §3：免费次数内费用 0（默认免费 10 次），超出后线性递增
+    func testRerollCostFreeThenLinear() {
         var s = Engine2.newBattle(data: data, levelIndex: 1, random: rng(0.5)) // L2 base=20
         XCTAssertEqual(Engine2.rerollCostBase(data: data, state: s), 20)
-        XCTAssertEqual(Engine2.rerollCost(data: data, state: s), 20) // count 0 → ×1
-        s.coins = 200
-        let once = Engine2.rerollBoard(data: data, state: s, random: rng(0.5))
-        XCTAssertEqual(once.coins, 180)
-        XCTAssertEqual(once.rerollCount, 1)
-        XCTAssertEqual(Engine2.rerollCost(data: data, state: once), 40) // count 1 → ×2
+        // rerollCount 0..10 全部免费（freeN=10，count = max(0, n-10)）
+        for n in 0...10 {
+            s.rerollCount = n
+            XCTAssertEqual(Engine2.rerollCost(data: data, state: s), 0, "count (n) 应免费")
+        }
+        s.rerollCount = 11
+        XCTAssertEqual(Engine2.rerollCost(data: data, state: s), 20) // (11-10)×20
+        s.rerollCount = 12
+        XCTAssertEqual(Engine2.rerollCost(data: data, state: s), 40)
+        s.rerollCount = 13
+        XCTAssertEqual(Engine2.rerollCost(data: data, state: s), 60)
+    }
+
+    /// reverse §3 / A1 裁决：L1 RerollCostBase=0 → 乘法自然归零恒免费
+    func testLevel1RerollAlwaysFree() {
+        var s = Engine2.newBattle(data: data, levelIndex: 0, random: rng(0.5))
+        XCTAssertEqual(Engine2.rerollCostBase(data: data, state: s), 0)
+        s.rerollCount = 99
+        XCTAssertEqual(Engine2.rerollCost(data: data, state: s), 0) // 远超免费次数也是 0
+    }
+
+    /// reverse §3：免费次数内重掷不扣硬币
+    func testRerollFreeWithinFreeCount() {
+        var s = Engine2.newBattle(data: data, levelIndex: 1, random: rng(0.5))
+        s.coins = 100
+        let after = Engine2.rerollBoard(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(after.coins, 100) // count 1 ≤ freeN 10 → 免费
+        XCTAssertEqual(after.rerollCount, 1)
+    }
+
+    /// reverse §3：灵魂 FreeChangeCountBonus 在默认 10 次上累加免费次数
+    func testFreeChangeCountBonusStacks() {
+        var s = Engine2.newBattle(data: data, levelIndex: 1, random: rng(0.5))
+        s.nextRoundBuffs.freeChangeCountBonus = 2
+        // freeN = 10+2 = 12：count 12 免费，count 13 起收费
+        s.rerollCount = 12
+        XCTAssertEqual(Engine2.rerollCost(data: data, state: s), 0)
+        s.rerollCount = 13
+        XCTAssertEqual(Engine2.rerollCost(data: data, state: s), 20)
+    }
+
+    /// reverse §3：费用乘区 finite_or_1 —— 非有限/负值按 1.0 计
+    func testFiniteOrOneMultiplier() {
+        var s = Engine2.newBattle(data: data, levelIndex: 1, random: rng(0.5))
+        s.rerollCount = 11
+        let normalCost = Engine2.rerollCost(data: data, state: s)
+        var nanAsm = E2Assumptions.standard
+        nanAsm.coinMult1 = .nan
+        XCTAssertEqual(Engine2.rerollCost(data: data, state: s, asm: nanAsm), normalCost)
+        var negAsm = E2Assumptions.standard
+        negAsm.coinMult2 = -5
+        XCTAssertEqual(Engine2.rerollCost(data: data, state: s, asm: negAsm), normalCost)
+        var x2 = E2Assumptions.standard
+        x2.coinMult1 = 2
+        XCTAssertEqual(Engine2.rerollCost(data: data, state: s, asm: x2), normalCost * 2)
     }
 
     /// TS: 重掷一次一杯换杯（桌面仍是 3 杯），钱不够禁按
     func testRerollReplacesOneGlassAndDeniesWhenPoor() {
         var s = Engine2.newBattle(data: data, levelIndex: 1, random: rng(0.5))
-        s.coins = 5 // 不够 20
+        // 造出收费场景：rerollCount=11 → 费用 20
+        s.coins = 5
+        s.rerollCount = 11
         let denied = Engine2.rerollBoard(data: data, state: s, random: rng(0.5))
         XCTAssertEqual(denied.coins, 5)
-        XCTAssertEqual(denied.rerollCount, 0)
+        XCTAssertEqual(denied.rerollCount, 11)
         XCTAssertTrue(denied.log.contains(where: { $0.contains("硬币不足") }))
         s.coins = 100
         let ok = Engine2.rerollBoard(data: data, state: s, random: rng(0.5))
         XCTAssertEqual(ok.glasses.count, 3)
+        XCTAssertEqual(ok.coins, 80) // 扣 20
     }
 
     /// TS: L5 round11+ 重掷覆写为 60（数据已证实）
@@ -270,32 +322,32 @@ final class Engine2Tests: XCTestCase {
         XCTAssertEqual(Engine2.rerollCostBase(data: data, state: s), 60)
     }
 
-    /// TS: 免费重掷次数优先消耗（FreeChangeCountBonus）
-    func testFreeRerollConsumedFirst() {
-        var s = Engine2.newBattle(data: data, levelIndex: 1, random: rng(0.5))
-        s.coins = 100
-        s.nextRoundBuffs.freeChangeCountBonus = 1
-        XCTAssertEqual(Engine2.rerollCost(data: data, state: s), 0)
-        let after = Engine2.rerollBoard(data: data, state: s, random: rng(0.5))
-        XCTAssertEqual(after.coins, 100) // 不扣费
-        XCTAssertEqual(after.nextRoundBuffs.freeChangeCountBonus, 0)
-    }
 
-    /// TS: Accept 上桌结算桌面构成奖励（CalcDrinkDeckBonus 占位）：同度数对 + 特殊酒
-    func testAcceptBoardDeckBonus() {
+
+    /// reverse §6：桌面奖励 = Σ杯酒精 + 5×特殊杯数；同酒过半 ×1.5（trunc）
+    func testDeckBonusHalfSame() {
         let glasses = [
-            glassWith(0, asset: "DA_Drink_0020"), // 地狱龙舌兰 alc5
-            glassWith(1, asset: "DA_Drink_0020"), // 同度数对（0020 非特殊酒）
-            glassWith(2, asset: "DA_Drink_0050"), // 路西法苦艾酒 alc1 isSpecial
+            glassWith(0, asset: "DA_Drink_0020"), // alc5
+            glassWith(1, asset: "DA_Drink_0020"), // alc5 同度数
+            glassWith(2, asset: "DA_Drink_0050"), // 路西法苦艾酒 alc1 isSpecial → +5
         ]
-        let asm = E2Assumptions.standard
-        let bonus = Engine2.calcDrinkDeckBonus(data: data, glasses: glasses)
-        XCTAssertEqual(bonus, asm.drinkDeckBonusPerSameAlcoholPair + asm.drinkDeckBonusPerSpecialDrink)
+        // v = 5+5+1+5 = 16；maxSame=2 ×2=4 ≥ 3 → trunc(16×1.5)=24
+        XCTAssertEqual(Engine2.calcDrinkDeckBonus(data: data, glasses: glasses), 24)
         var s = battlePlayerFirst()
         s.glasses = glasses
         s.coins = 0
         let after = Engine2.acceptBoard(data: data, state: s, random: rng(0.5))
-        XCTAssertEqual(after.coins, Int(bonus))
+        XCTAssertEqual(after.coins, 24)
+    }
+
+    /// reverse §6：全同 ×2 且不与 ×1.5 叠加；异度数无倍乘
+    func testDeckBonusAllSameAndMixed() {
+        let allSame = [glassWith(0, asset: "DA_Drink_0010"), glassWith(1, asset: "DA_Drink_0010"), glassWith(2, asset: "DA_Drink_0010")]
+        // v = 3 → ×2 = 6
+        XCTAssertEqual(Engine2.calcDrinkDeckBonus(data: data, glasses: allSame), 6)
+        // 0010(1)/0020(5)/水0030(-3)：v = 1+5-3 = 3，全不同无倍乘
+        let mixed = [glassWith(0, asset: "DA_Drink_0010"), glassWith(1, asset: "DA_Drink_0020"), glassWith(2, asset: "DA_Drink_0030")]
+        XCTAssertEqual(Engine2.calcDrinkDeckBonus(data: data, glasses: mixed), 3)
     }
 
     // MARK: - spec §2.3 · 出牌循环（一回合多卡）
@@ -487,31 +539,42 @@ final class Engine2Tests: XCTestCase {
         XCTAssertEqual(sel.hand.filter { $0.asset == "DA_SkillItemV2_0001" }.count, 0)
     }
 
-    /// TS: 超限进入 discardMode，弃牌到上限后回到规则提案
-    func testOverLimitEntersDiscardMode() {
+    /// reverse §10：满手后新抽卡静默丢弃，不进 discardMode
+    func testSilentDropWhenHandFull() {
         var s = battleAtSelect()
         s.glasses = [glassWith(0, asset: "DA_Drink_0020"), glassWith(1, asset: "DA_Drink_0010"), glassWith(2, asset: "DA_Drink_0010")]
         s.playerAlcohol = 0
         s.bartenderLimit = 99
         s.bartenderGlassIds = [1]
-        s.hand = (0..<4).map { _ in handCard("DA_SkillItemV2_0004") }
+        // 手牌已满 2 张（等级表 L1=2）+ 喝酒抽卡 → 新卡静默丢弃，手牌不变
+        s.hand = (0..<2).map { _ in handCard("DA_SkillItemV2_0004") }
         s = atPlayerPick(s)
         let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: seq([0.5, 0.5, 0.1]))
-        if after.hand.count > Engine2.handLimit(data: data, state: after) {
-            XCTAssertEqual(after.phase, .discardMode)
-            XCTAssertEqual(after.discardReturnPhase, .ruleProposal)
-            let discarded = Engine2.discardCards(data: data, state: after, indexes: [0], random: rng(0.5))
-            XCTAssertLessThanOrEqual(discarded.hand.count, Engine2.handLimit(data: data, state: discarded))
-            XCTAssertEqual(discarded.phase, .ruleProposal)
-        } else {
-            // 未抽中也能接受（随机性），强制制造超限验证 discardCards 本身
-            var forced = after
-            forced.phase = .discardMode
-            forced.discardReturnPhase = .ruleProposal
-            forced.hand.append(handCard("DA_SkillItemV2_0001"))
-            let discarded = Engine2.discardCards(data: data, state: forced, indexes: [0], random: rng(0.5))
-            XCTAssertEqual(discarded.phase, .ruleProposal)
-        }
+        XCTAssertEqual(after.hand.count, 2) // 静默丢弃，不增加
+        XCTAssertTrue(after.log.contains(where: { $0.contains("手牌已满") }))
+        XCTAssertNotEqual(after.phase, .discardMode)
+    }
+
+    /// reverse §10：AllowOverLimit 路径（TP 3选1）超限后走强制弃牌
+    func testOverLimitViaAllowOverLimitPath() {
+        var s = battleAtTrick()
+        s.phase = .tpCardChoice
+        s.hand = (0..<2).map { _ in handCard("DA_SkillItemV2_0004") }
+        s.tpCardOptions = ["DA_SkillItemV2_0003", "DA_SkillItemV2_0004", "DA_SkillItemV2_0001"]
+        let after = Engine2.chooseTpCard(data: data, state: s, index: 1)
+        XCTAssertEqual(after.hand.count, 3) // 超上限 2 → 3 张
+        XCTAssertEqual(after.phase, .discardMode)
+        XCTAssertEqual(after.discardReturnPhase, .continueOrLeave)
+    }
+
+    /// reverse §10：手牌上限等级表 L1=2, L2-5=3, L6-10=4, L11+=5
+    func testHandLimitLevelTable() {
+        XCTAssertEqual(Engine2.handLimitForLevel(1), 2)
+        XCTAssertEqual(Engine2.handLimitForLevel(2), 3)
+        XCTAssertEqual(Engine2.handLimitForLevel(5), 3)
+        XCTAssertEqual(Engine2.handLimitForLevel(6), 4)
+        XCTAssertEqual(Engine2.handLimitForLevel(10), 4)
+        XCTAssertEqual(Engine2.handLimitForLevel(11), 5)
     }
 
     /// TS: 弃牌不足上限时保持 discardMode
@@ -519,10 +582,10 @@ final class Engine2Tests: XCTestCase {
         var s = battleAtTrick()
         s.phase = .discardMode
         s.discardReturnPhase = .ruleProposal
-        s.hand = (0..<6).map { _ in handCard("DA_SkillItemV2_0001") }
-        let after = Engine2.discardCards(data: data, state: s, indexes: [0], random: rng(0.5)) // 6-1=5 仍 > 4
+        s.hand = (0..<4).map { _ in handCard("DA_SkillItemV2_0001") }
+        let after = Engine2.discardCards(data: data, state: s, indexes: [0], random: rng(0.5)) // 4-1=3 仍 > 2
         XCTAssertEqual(after.phase, .discardMode)
-        let done = Engine2.discardCards(data: data, state: after, indexes: [0], random: rng(0.5)) // 5-1=4 ≤ 4
+        let done = Engine2.discardCards(data: data, state: after, indexes: [0], random: rng(0.5)) // 3-1=2 ≤ 2
         XCTAssertEqual(done.phase, .ruleProposal)
     }
 
@@ -547,19 +610,37 @@ final class Engine2Tests: XCTestCase {
         XCTAssertTrue(after.modifiers.activeRules.contains("DA_FamSkillItem_0001"))
     }
 
-    /// TS: Change：付费重抽新规则，famRuleChangeCount 递增费用
-    func testChangeRulePaidEscalating() {
+    /// reverse §15：换规则费用 = 条目自带 ChangeCost × 乘区（DA 50-300，非统一常数）
+    func testFamRuleChangeCostEntryBased() {
+        var s = battleAtTrick()
+        s.phase = .ruleProposal
+        // L1 DA_FamSkillItem_0001 的 ChangeCost=100（DA 数据）
+        s.proposedRules = ["DA_FamSkillItem_0001"]
+        XCTAssertEqual(Engine2.famRuleChangeCost(data: data, state: s), 100)
+        // DA_FamSkillItem_0003 的 ChangeCost=50
+        s.proposedRules = ["DA_FamSkillItem_0003"]
+        XCTAssertEqual(Engine2.famRuleChangeCost(data: data, state: s), 50)
+    }
+
+    /// reverse §15：组合提案用 combo 条目 ChangeCost（L2 0008+0009 → 210）
+    func testFamRuleChangeCostCombo() {
+        var s = battleAtTrick()
+        s.levelIndex = 1
+        s.phase = .ruleProposal
+        s.proposedRules = ["DA_FamSkillItem_0008", "DA_FamSkillItem_0009"]
+        XCTAssertEqual(Engine2.famRuleChangeCost(data: data, state: s), 210)
+    }
+
+    /// reverse §15：付费重抽，支付后立即重提案
+    func testChangeRulePaid() {
         var s = battleAtTrick()
         s.phase = .ruleProposal
         s.proposedRules = ["DA_FamSkillItem_0001"]
-        s.coins = 100
-        let base = E2Assumptions.standard.famRuleChangeCostBase
-        XCTAssertEqual(Engine2.famRuleChangeCost(state: s), base) // 10×(0+1)
+        s.coins = 500
         let after = Engine2.changeRuleProposal(data: data, state: s, random: rng(0.5))
-        XCTAssertEqual(after.coins, 100 - Int(base))
+        XCTAssertEqual(after.coins, 400) // 0001 条目 ChangeCost=100
         XCTAssertEqual(after.famRuleChangeCount, 1)
-        XCTAssertEqual(after.phase, .ruleProposal) // 重新提案，仍需决定
-        XCTAssertEqual(Engine2.famRuleChangeCost(state: after), base * 2)
+        XCTAssertEqual(after.phase, .ruleProposal)
     }
 
     /// TS: Change：钱不够禁按（返回原状态+日志）
@@ -616,6 +697,7 @@ final class Engine2Tests: XCTestCase {
     func testChooseTpCardAddsToHand() {
         var s = battleAtTrick()
         s.phase = .tpCardChoice
+        s.hand = [] // 空手选牌：加入后 1 ≤ 上限 2 不触发弃牌
         s.tpCardOptions = ["DA_SkillItemV2_0003", "DA_SkillItemV2_0004", "DA_SkillItemV2_0001"]
         let after = Engine2.chooseTpCard(data: data, state: s, index: 1)
         XCTAssertTrue(after.hand.contains(where: { $0.asset == "DA_SkillItemV2_0004" }))
@@ -946,20 +1028,53 @@ final class Engine2Tests: XCTestCase {
     }
 
     /// TS: 诡计税：硬币不足不可用卡，够则扣税（A17 占位 10/卡）
-    func testTrickTaxGateAndCharge() {
+    /// reverse §4：诡计税递增制 —— 首卡免费（count=0），第二张税 ×1、第三张 ×2
+    func testTrickTaxEscalating() {
         var s = battleAtTrick()
         s.playerAlcohol = 5
-        s.coins = 5
+        s.coins = 20
+        var mods = E2RoundModifiers.empty()
+        mods.trickTax = true
+        mods.activeRules = ["DA_FamSkillItem_0019"]
+        s.modifiers = mods
+        guard let idx = s.hand.firstIndex(where: { $0.asset == "DA_SkillItemV2_0001" }) else { return XCTFail("缺查验卡") }
+        // 第一张卡：count=0 → 税 0（未用卡不征税），0 硬币也不会被 0 税卡住
+        var s0 = s
+        s0.coins = 0
+        XCTAssertNil(Engine2.trickUseError(data: data, state: s0, handIndex: idx))
+        let targetId = s.glasses[0].id
+        let after1 = Engine2.playTrick(data: data, state: s, handIndex: idx, targetGlassId: targetId, random: rng(0.5))
+        XCTAssertEqual(after1.coins, 20) // 不扣税
+        XCTAssertEqual(after1.trickUseCount, 1)
+
+        // 第二张卡：count=1 → floor(1.0 × 1.0 × 1) = 1
+        XCTAssertEqual(Engine2.trickUseCoinCost(state: after1), 1)
+        if let idx2 = after1.hand.firstIndex(where: { $0.asset == "DA_SkillItemV2_0001" }) {
+            var s2 = after1
+            s2.coins = 20
+            let after2 = Engine2.playTrick(data: data, state: s2, handIndex: idx2, targetGlassId: targetId, random: rng(0.5))
+            XCTAssertEqual(after2.coins, 19)
+            XCTAssertEqual(after2.trickUseCount, 2)
+            // 第三张：count=2 → 税 2 —— 递增差异
+            XCTAssertEqual(Engine2.trickUseCoinCost(state: after2), 2)
+        }
+    }
+
+    /// reverse §11 码8：诡计税付不起 → 不可用卡
+    func testTrickTaxGate() {
+        var s = battleAtTrick()
+        s.playerAlcohol = 5
+        s.coins = 0
+        s.trickUseCount = 3 // 税 = floor(1×1×3) = 3 > 0 硬币
         var mods = E2RoundModifiers.empty()
         mods.trickTax = true
         mods.activeRules = ["DA_FamSkillItem_0019"]
         s.modifiers = mods
         guard let idx = s.hand.firstIndex(where: { $0.asset == "DA_SkillItemV2_0001" }) else { return XCTFail("缺查验卡") }
         XCTAssertTrue(Engine2.trickUseError(data: data, state: s, handIndex: idx)?.contains("诡计税") ?? false)
-        s.coins = 20
-        let targetId = s.glasses[0].id
-        let after = Engine2.playTrick(data: data, state: s, handIndex: idx, targetGlassId: targetId, random: rng(0.5))
-        XCTAssertEqual(after.coins, 10)
+        // 硬币够税则可用
+        s.coins = 3
+        XCTAssertNil(Engine2.trickUseError(data: data, state: s, handIndex: idx))
     }
 
     // MARK: - spec §5 · 女神规则修饰系统
@@ -1052,10 +1167,14 @@ final class Engine2Tests: XCTestCase {
 
     // MARK: - spec §7 · 经济与胜利奖励
 
-    /// TS: 胜利奖励占位公式 40+level×15+round×10（A16 native 黑盒占位）
-    func testVictoryRewardPlaceholderFormula() {
-        let s = Engine2.newBattle(data: data, levelIndex: 2, roundIndex: 1, random: rng(0.5))
-        XCTAssertEqual(Engine2.victoryReward(state: s), 40 + 30 + 10)
+    /// reverse §2：胜利硬币 = floor(coinMult × (双方醉意和 + min(5, X)))，A16 证伪
+    func testVictoryRewardReversed() {
+        var s = Engine2.newBattle(data: data, levelIndex: 2, roundIndex: 1, random: rng(0.5))
+        // 双方醉意 0 + X 兜底 5（×coinMult 1.0）→ 5 —— 不再是 40+lv15+rd10（那会得 80）
+        XCTAssertEqual(Engine2.victoryReward(state: s), 5)
+        s.playerAlcohol = 10
+        s.bartenderAlcohol = 7
+        XCTAssertEqual(Engine2.victoryReward(state: s), 22)
     }
 
     /// TS: BustBartender：梵爆杯胜利 + 奖励入账 → continueOrLeave
@@ -1070,11 +1189,11 @@ final class Engine2Tests: XCTestCase {
         s.bartenderGlassIds = [1]
         s = atPlayerPick(s)
         let coinsBefore = s.coins
-        let rewardBefore = Engine2.victoryReward(state: s)
         let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.99))
         XCTAssertEqual(after.phase, .continueOrLeave)
         XCTAssertEqual(after.winner, .player)
-        XCTAssertEqual(after.coins, coinsBefore + Int(rewardBefore))
+        // reverse §2 醉意取结算后值：玩家 +1（0010 一杯）=1，梵 2+5=7 → floor(1×(1+7+5)) = 13
+        XCTAssertEqual(after.coins, coinsBefore + 13)
     }
 
     /// TS: BustPlayer：玩家爆杯失败 gameOver + T_ENDING_010
@@ -1113,9 +1232,9 @@ final class Engine2Tests: XCTestCase {
     /// TS: PassiveEffect：HandLimitBonus 加法叠加（A14）
     func testHandLimitBonusAdditive() {
         var s = battleAtTrick()
-        XCTAssertEqual(Engine2.handLimit(data: data, state: s), E2Assumptions.standard.a10_handLimitBase)
+        XCTAssertEqual(Engine2.handLimit(data: data, state: s), 2) // reverse §10：等级表 L1=2
         s.ownedSouls = ["DA_Soul_Special_Gold01"]
-        XCTAssertEqual(Engine2.handLimit(data: data, state: s), E2Assumptions.standard.a10_handLimitBase + 1)
+        XCTAssertEqual(Engine2.handLimit(data: data, state: s), 3)
     }
 
     /// TS: PassiveEffect：AlcoholMaxBonus 抬升醉意上限
@@ -1238,15 +1357,19 @@ final class Engine2Tests: XCTestCase {
         XCTAssertEqual(after2.glasses.count, 3)
     }
 
-    /// TS: 重掷后 accept 全流程不崩溃且费用递增
+    /// 重掷后 accept 全流程不崩溃且费用递增（超出免费次数后线性扣费）
     func testRerollThenAcceptFlow() {
         var s = Engine2.newBattle(data: data, levelIndex: 1, random: rng(0.5))
+        // reverse §3：费用按执行前 rerollCount 计 —— count=10 仍免费，count=11 费 20、count=12 费 40
         s.coins = 100
+        s.rerollCount = 10
         s = Engine2.rerollBoard(data: data, state: s, random: rng(0.5))
-        XCTAssertEqual(s.rerollCount, 1)
+        XCTAssertEqual(s.rerollCount, 11)
+        XCTAssertEqual(s.coins, 100) // count 10 免费
         s = Engine2.rerollBoard(data: data, state: s, random: rng(0.5))
-        XCTAssertEqual(s.rerollCount, 2)
-        XCTAssertEqual(s.coins, 100 - 20 - 40)
+        XCTAssertEqual(s.coins, 100 - 20) // count 11 费 20
+        s = Engine2.rerollBoard(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(s.coins, 100 - 20 - 40) // count 12 费 40
         s = Engine2.acceptBoard(data: data, state: s, random: rng(0.5))
         XCTAssertEqual(s.phase, .selectTrickCard)
     }

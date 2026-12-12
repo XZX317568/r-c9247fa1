@@ -121,7 +121,7 @@ final class E2UISmokeTests: XCTestCase {
 
             case .ruleProposal:
                 // 两键（A5 证伪免费拒绝）：Accept 或付费 Change（钱够才按）
-                if step % 3 == 1, state.coins >= Int(Engine2.famRuleChangeCost(state: state)) {
+                if step % 3 == 1, state.coins >= Int(Engine2.famRuleChangeCost(data: data, state: state)) {
                     state = Engine2.changeRuleProposal(data: data, state: state)
                 } else {
                     state = Engine2.acceptRuleProposal(data: data, state: state)
@@ -186,10 +186,10 @@ final class E2UISmokeTests: XCTestCase {
 
     func testViewModelDerivations() {
         let state = Engine2.newBattle(data: data, difficulty: .normal)
-        // 重掷费用：L1 base=0（占位）× (0+1) = 0
+        // reverse §3：L1 RerollCostBase=0 恒免费（A1 裁决：乘法自然归零）
         XCTAssertEqual(Engine2.rerollCost(data: data, state: state), 0)
-        // 手牌上限默认 4
-        XCTAssertEqual(Engine2.handLimit(data: data, state: state), 4)
+        // reverse §10：手牌上限 = 等级表 L1=2
+        XCTAssertEqual(Engine2.handLimit(data: data, state: state), 2)
         // skillRank 不越界
         for skill in data.playerSkills {
             let rank = Engine2.skillRank(data: data, skillAsset: skill.asset,
@@ -201,7 +201,7 @@ final class E2UISmokeTests: XCTestCase {
         // 骰子 1-6 且 waitingOn 初始为 nil
         XCTAssertTrue((1...6).contains(state.diceRoll))
         XCTAssertNil(state.waitingOn)
-        // 换规则费用递增占位
-        XCTAssertEqual(Engine2.famRuleChangeCost(state: state), E2Assumptions.standard.famRuleChangeCostBase)
+        // reverse §15：换规则费用 = 提案条目自带 ChangeCost（开战初无提案 → 兜底价）
+        XCTAssertEqual(Engine2.famRuleChangeCost(data: data, state: state), E2Assumptions.standard.famRuleChangeFallbackCost)
     }
 }

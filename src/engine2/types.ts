@@ -81,8 +81,21 @@ export type LevelRound = {
   rerollCostBaseOverride: number;
 };
 
-export type FamSkillEntry = { skill: string; weight: number; changeCost: number };
-export type FamSkillCombo = { skillA: string | null; skillB: string | null; weight: number; randomPair: boolean };
+export type FamSkillEntry = {
+  skill: string;
+  weight: number;
+  changeCost: number;
+  /** reverse §13：HalfDouble → 梵醉意过半时权重 ×2（原生 typeProb case2） */
+  weightScaling: 'None' | 'FamAlcoholHalfDouble';
+};
+export type FamSkillCombo = {
+  skillA: string | null;
+  skillB: string | null;
+  weight: number;
+  randomPair: boolean;
+  /** reverse §15：combo 条目自带换规则费用（DA 140-350） */
+  changeCost: number;
+};
 
 export type KeyItemsReturnedOnWin = { levelWinCount: number; keyItems: string[] };
 
@@ -351,6 +364,10 @@ export type EngineState = {
   rerollCount: number;
   /** spec §2.7：本场换规则次数（费用递增输入，native GetFamRuleChangeCost 占位） */
   famRuleChangeCount: number;
+  /** reverse §4：本场已用诡卡数 —— 诡计税递增输入（未用卡=0 税） */
+  trickUseCount: number;
+  /** reverse §10：玩家等级（DT_PlayerLevelStatus 手牌上限表输入；升级系统未接入，暂恒 1） */
+  playerLevel: number;
   /** spec §2.8：TP 满 3 时的 3 张候选技能卡（tpCardChoice 阶段展示） */
   tpCardOptions: string[];
   /** discardMode 弃牌完成后返回的阶段（ruleProposal / continueOrLeave） */

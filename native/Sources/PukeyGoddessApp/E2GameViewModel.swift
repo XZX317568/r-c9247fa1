@@ -476,9 +476,9 @@ final class E2GameViewModel: ObservableObject {
         apply(Engine2.changeRuleProposal(data: data, state: state))
     }
 
-    /// 换规则费用（占位 famRuleChangeCostBase × (count+1)，§11-6 native 黑盒）
+    /// 换规则费用（reverse §15：提案条目自带 ChangeCost × 乘区）
     var famRuleChangeCost: Int {
-        Int(Engine2.famRuleChangeCost(state: state))
+        Int(Engine2.famRuleChangeCost(data: data, state: state))
     }
 
     var canAffordRuleChange: Bool {

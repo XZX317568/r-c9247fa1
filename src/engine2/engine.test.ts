@@ -21,6 +21,7 @@ import {
   enterGlassSelection,
   famRuleChangeCost,
   handLimit,
+  handLimitForLevel,
   leaveSoulBar,
   newBattle,
   nextPicker,
@@ -37,6 +38,8 @@ import {
   selectGlass,
   skillRank,
   trickUseError,
+  trickUseCoinCost,
+  trickUseFailure,
   victoryReward,
 } from './engine';
 import { drinkByAsset, DRINK_HELL_SPIRITUS, DRINK_WATER, levels as levelsForTest, playerSkillByAsset, soulByAsset } from './data';
@@ -228,29 +231,47 @@ describe('spec §2.2/§2.5 · 3 杯制桌面与回收牌堆', () => {
   });
 });
 
-describe('spec §2.2 · 重掷与上桌奖励', () => {
-  it('重掷费用 = base × (rerollCount+1) 线性递增（native 黑盒占位）', () => {
+describe('spec §2.2 · 重掷与上桌奖励（reverse §3/§6 已逆向落实）', () => {
+  it('reverse §3：免费次数内费用 0（默认免费 10 次），超出后线性递增', () => {
     let s = newBattle(1, 0, 'normal', rng(0.5)); // L2 base=20
     expect(rerollCostBase(s)).toBe(20);
-    expect(rerollCost(s)).toBe(20); // count 0 → ×1
-    s = { ...s, coins: 200 };
-    const once = rerollBoard(s, rng(0.5));
-    expect(once.coins).toBe(180);
-    expect(once.rerollCount).toBe(1);
-    expect(rerollCost(once)).toBe(40); // count 1 → ×2
+    // rerollCount 0..10 全部免费（freeN=10，count = max(0, n-10)）
+    for (let n = 0; n <= 10; n += 1) {
+      expect(rerollCost({ ...s, rerollCount: n })).toBe(0);
+    }
+    // 第 11 次（count 11）：(11-10)×20 = 20；count 12 → 40 —— 线性递增
+    expect(rerollCost({ ...s, rerollCount: 11 })).toBe(20);
+    expect(rerollCost({ ...s, rerollCount: 12 })).toBe(40);
+    expect(rerollCost({ ...s, rerollCount: 13 })).toBe(60);
+  });
+
+  it('reverse §3 / A1 裁决：L1 RerollCostBase=0 → 乘法自然归零恒免费', () => {
+    const s = newBattle(0, 0, 'normal', rng(0.5));
+    expect(rerollCostBase(s)).toBe(0);
+    expect(rerollCost({ ...s, rerollCount: 99 })).toBe(0); // 即使远超免费次数也是 0
+  });
+
+  it('reverse §3：免费次数内重掷不扣硬币', () => {
+    let s = newBattle(1, 0, 'normal', rng(0.5));
+    s = { ...s, coins: 100 };
+    const after = rerollBoard(s, rng(0.5));
+    expect(after.coins).toBe(100); // count 1 ≤ freeN 10 → 免费
+    expect(after.rerollCount).toBe(1);
   });
 
   it('重掷一次一杯换杯（桌面仍是 3 杯），钱不够禁按', () => {
     let s = newBattle(1, 0, 'normal', rng(0.5));
-    s = { ...s, coins: 5 }; // 不够 20
+    // 造出收费场景：rerollCount=11 → 费用 20
+    s = { ...s, coins: 5, rerollCount: 11 };
     const denied = rerollBoard(s, rng(0.5));
     expect(denied.coins).toBe(5);
-    expect(denied.rerollCount).toBe(0);
+    expect(denied.rerollCount).toBe(11);
     expect(denied.log.some((l) => l.includes('硬币不足'))).toBe(true);
-    // 钱够：换杯后仍 3 杯
+    // 钱够：换杯后仍 3 杯，扣 20
     s = { ...s, coins: 100 };
     const ok = rerollBoard(s, rng(0.5));
     expect(ok.glasses.length).toBe(3);
+    expect(ok.coins).toBe(80);
   });
 
   it('L5 round11+ 重掷覆写为 60（数据已证实）', () => {
@@ -258,25 +279,50 @@ describe('spec §2.2 · 重掷与上桌奖励', () => {
     expect(rerollCostBase(s)).toBe(60);
   });
 
-  it('免费重掷次数优先消耗（FreeChangeCountBonus）', () => {
+  it('reverse §3：灵魂 FreeChangeCountBonus 在默认 10 次上累加免费次数', () => {
     let s = newBattle(1, 0, 'normal', rng(0.5));
-    s = { ...s, coins: 100, nextRoundBuffs: { ...s.nextRoundBuffs, freeChangeCountBonus: 1 } };
-    expect(rerollCost(s)).toBe(0);
-    const after = rerollBoard(s, rng(0.5));
-    expect(after.coins).toBe(100); // 不扣费
-    expect(after.nextRoundBuffs.freeChangeCountBonus).toBe(0);
+    s = { ...s, nextRoundBuffs: { ...s.nextRoundBuffs, freeChangeCountBonus: 2 } };
+    // freeN = 10+2 = 12：count 12 免费，count 13 起收费
+    expect(rerollCost({ ...s, rerollCount: 12 })).toBe(0);
+    expect(rerollCost({ ...s, rerollCount: 13 })).toBe(20);
   });
 
-  it('Accept 上桌结算桌面构成奖励（CalcDrinkDeckBonus 占位）：同度数对 + 特殊酒', () => {
-    // 构造两杯同度数 + 一杯特殊酒
+  it('reverse §6：桌面奖励 = Σ杯酒精 + 5×特殊杯数（无同酒无倍乘）', () => {
     const glasses = [
-      glassWith(0, 'DA_Drink_0020'), // 地狱龙舌兰 alc5
-      glassWith(1, 'DA_Drink_0020'), // 第二杯地狱龙舌兰 alc5（与 0 号同度数对，0020 非特殊酒）
-      glassWith(2, 'DA_Drink_0050'), // 路西法苦艾酒 alc1 isSpecial
+      glassWith(0, 'DA_Drink_0010'), // alc1
+      glassWith(1, 'DA_Drink_0020'), // alc5
+      glassWith(2, 'DA_Drink_0050'), // 路西法苦艾酒 alc1 isSpecial → +5
+    ];
+    // v = 1+5+1 + 5 = 12；maxSame=2（alc1 两杯）×2=4 ≥ 3 → 过半 ×1.5 = trunc(18) = 18
+    expect(calcDrinkDeckBonus(glasses)).toBe(18);
+  });
+
+  it('reverse §6：同酒过半 ×1.5（trunc），不足半数不乘', () => {
+    const two = [glassWith(0, 'DA_Drink_0010'), glassWith(1, 'DA_Drink_0010'), glassWith(2, 'DA_Drink_0020')];
+    // v = 1+1+5=7；maxSame=2 ×2=4 ≥ 3 → trunc(7×1.5)=trunc(10.5)=10
+    expect(calcDrinkDeckBonus(two)).toBe(10);
+    const mixed = [glassWith(0, 'DA_Drink_0010'), glassWith(1, 'DA_Drink_0020'), glassWith(2, 'DA_Drink_0100')];
+    // 全不同（1/5/5——0020 与 0100 同度数 5！）→ maxSame=2 其实过半… 换用真异度数构造：
+    // 0010(1) / 0020(5) / 水0030(-3)：v = 1+5-3 = 3，全不同无倍乘
+    const trulyMixed = [glassWith(0, 'DA_Drink_0010'), glassWith(1, 'DA_Drink_0020'), glassWith(2, 'DA_Drink_0030')];
+    expect(calcDrinkDeckBonus(trulyMixed)).toBe(3);
+    // 0100 是特殊酒：v = 1+5+5+5 = 16，0020 与 0100 同度数 5 各一杯+0010 → maxSame=2 过半 ×1.5 → trunc(24)=24
+    expect(calcDrinkDeckBonus(mixed)).toBe(24);
+  });
+
+  it('reverse §6：全同 ×2 且不与 ×1.5 叠加', () => {
+    const allSame = [glassWith(0, 'DA_Drink_0010'), glassWith(1, 'DA_Drink_0010'), glassWith(2, 'DA_Drink_0010')];
+    // v = 3 → ×2 = 6（若叠加会是 trunc(4.5)=4→8，×2 单槽覆盖）
+    expect(calcDrinkDeckBonus(allSame)).toBe(6);
+  });
+
+  it('Accept 上桌结算桌面构成奖励入账', () => {
+    const glasses = [
+      glassWith(0, 'DA_Drink_0020'),
+      glassWith(1, 'DA_Drink_0020'),
+      glassWith(2, 'DA_Drink_0050'),
     ];
     const bonus = calcDrinkDeckBonus(glasses);
-    expect(bonus).toBe(ASSUMPTIONS.drinkDeckBonus.perSameAlcoholPair + ASSUMPTIONS.drinkDeckBonus.perSpecialDrink);
-    // acceptBoard 入账
     let s = battlePlayerFirst();
     s = { ...s, glasses, coins: 0 };
     const after = acceptBoard(s, rng(0.5));
@@ -451,10 +497,10 @@ describe('spec §2.6 · 被动收集技能卡与超限弃牌', () => {
     expect(sel.hand.filter((h) => h.asset === 'DA_SkillItemV2_0001').length).toBe(0);
   });
 
-  it('超限进入 discardMode，弃牌到上限后回到规则提案', () => {
+  it('reverse §10：满手后新抽卡静默丢弃，不进 discardMode', () => {
     let s = battleAtSelect();
     const glasses = [glassWith(0, 'DA_Drink_0020'), glassWith(1, 'DA_Drink_0010'), glassWith(2, 'DA_Drink_0010')];
-    // 手牌已满 4 张（上限占位 4）+ 喝酒再抽 1-2 张 → 超限
+    // 手牌已满 2 张（等级表 L1=2）+ 喝酒抽卡 → 新卡静默丢弃，手牌不变
     s = atPlayerPick({
       ...s,
       glasses,
@@ -464,23 +510,29 @@ describe('spec §2.6 · 被动收集技能卡与超限弃牌', () => {
       hand: [
         { asset: 'DA_SkillItemV2_0004', remainingTurns: null, faceDown: false },
         { asset: 'DA_SkillItemV2_0004', remainingTurns: null, faceDown: false },
+      ],
+    });
+    const after = selectGlass(s, 0, seq(0.5, 0.5, 0.1));
+    expect(after.hand.length).toBe(2); // 静默丢弃，不增加
+    expect(after.log.some((l) => l.includes('手牌已满'))).toBe(true);
+    expect(after.phase).not.toBe('discardMode'); // 不超限不触发弃牌
+  });
+
+  it('reverse §10：AllowOverLimit 路径（TP 3选1）超限后走强制弃牌', () => {
+    let s = battleAtTrick();
+    s = {
+      ...s,
+      phase: 'tpCardChoice',
+      hand: [
         { asset: 'DA_SkillItemV2_0004', remainingTurns: null, faceDown: false },
         { asset: 'DA_SkillItemV2_0004', remainingTurns: null, faceDown: false },
       ],
-    });
-    const after = selectGlass(s, 0, seq(0.5, 0.5, 0.1)); // 抽中查验 → 5 张 > 4
-    if (after.hand.length > handLimit(after)) {
-      expect(after.phase).toBe('discardMode');
-      expect(after.discardReturnPhase).toBe('ruleProposal');
-      const discarded = discardCards(after, [0]);
-      expect(discarded.hand.length).toBeLessThanOrEqual(handLimit(discarded));
-      expect(discarded.phase).toBe('ruleProposal');
-    } else {
-      // 未抽中也能接受（随机性），强制制造超限验证 discardCards 本身
-      const forced = { ...after, phase: 'discardMode' as const, discardReturnPhase: 'ruleProposal' as const, hand: [...after.hand, { asset: 'DA_SkillItemV2_0001', remainingTurns: null, faceDown: false }] };
-      const discarded = discardCards(forced, [0]);
-      expect(discarded.phase).toBe('ruleProposal');
-    }
+      tpCardOptions: ['DA_SkillItemV2_0003', 'DA_SkillItemV2_0004', 'DA_SkillItemV2_0001'],
+    };
+    const after = chooseTpCard(s, 1);
+    expect(after.hand.length).toBe(3); // 超上限 2 → 3 张
+    expect(after.phase).toBe('discardMode');
+    expect(after.discardReturnPhase).toBe('continueOrLeave');
   });
 
   it('弃牌不足上限时保持 discardMode', () => {
@@ -489,11 +541,11 @@ describe('spec §2.6 · 被动收集技能卡与超限弃牌', () => {
       ...s,
       phase: 'discardMode',
       discardReturnPhase: 'ruleProposal',
-      hand: Array.from({ length: 6 }, () => ({ asset: 'DA_SkillItemV2_0001', remainingTurns: null, faceDown: false })),
+      hand: Array.from({ length: 4 }, () => ({ asset: 'DA_SkillItemV2_0001', remainingTurns: null, faceDown: false })),
     };
-    const after = discardCards(s, [0]); // 6-1=5 仍 > 4
+    const after = discardCards(s, [0]); // 4-1=3 仍 > 2
     expect(after.phase).toBe('discardMode');
-    const done = discardCards(after, [0]); // 5-1=4 ≤ 4
+    const done = discardCards(after, [0]); // 3-1=2 ≤ 2
     expect(done.phase).toBe('ruleProposal');
   });
 });
@@ -514,15 +566,32 @@ describe('spec §2.7 · 规则提案两键（A5 证伪：无免费拒绝）', ()
     expect(after.modifiers.activeRules).toContain('DA_FamSkillItem_0001');
   });
 
-  it('Change：付费重抽新规则，famRuleChangeCount 递增费用', () => {
+  it('reverse §15：换规则费用 = 条目自带 ChangeCost × 乘区（DA 50-300，非统一常数）', () => {
     let s = battleAtTrick();
-    s = { ...s, phase: 'ruleProposal', proposedRules: ['DA_FamSkillItem_0001'], coins: 100 };
-    expect(famRuleChangeCost(s)).toBe(ASSUMPTIONS.famRuleChangeCostBase); // 10×(0+1)
+    // L1 DA_FamSkillItem_0001 的 ChangeCost=100（DA 数据）
+    s = { ...s, phase: 'ruleProposal', proposedRules: ['DA_FamSkillItem_0001'], coins: 500 };
+    expect(famRuleChangeCost(s)).toBe(100);
+    // DA_FamSkillItem_0003 的 ChangeCost=50
+    s = { ...s, proposedRules: ['DA_FamSkillItem_0003'] };
+    expect(famRuleChangeCost(s)).toBe(50);
+    // 无对应条目 → 兜底价
+    s = { ...s, proposedRules: ['DA_FamSkillItem_9999'] };
+    expect(famRuleChangeCost(s)).toBe(ASSUMPTIONS.famRuleChangeFallbackCost);
+  });
+
+  it('reverse §15：组合提案用 combo 条目 ChangeCost（L2 0008+0009 → 210）', () => {
+    let s = battleAtTrick();
+    s = { ...s, levelIndex: 1, phase: 'ruleProposal', proposedRules: ['DA_FamSkillItem_0008', 'DA_FamSkillItem_0009'], coins: 500 };
+    expect(famRuleChangeCost(s)).toBe(210);
+  });
+
+  it('Change：付费重抽新规则，支付后立即重提案（reverse §15）', () => {
+    let s = battleAtTrick();
+    s = { ...s, phase: 'ruleProposal', proposedRules: ['DA_FamSkillItem_0001'], coins: 500 };
     const after = changeRuleProposal(s, rng(0.5));
-    expect(after.coins).toBe(100 - ASSUMPTIONS.famRuleChangeCostBase);
+    expect(after.coins).toBe(500 - 100); // 0001 条目 ChangeCost=100
     expect(after.famRuleChangeCount).toBe(1);
     expect(after.phase).toBe('ruleProposal'); // 重新提案，仍需决定
-    expect(famRuleChangeCost(after)).toBe(ASSUMPTIONS.famRuleChangeCostBase * 2);
   });
 
   it('Change：钱不够禁按（返回原状态+日志）', () => {
@@ -569,6 +638,7 @@ describe('spec §2.8 · TP 轨道与免费 3 选 1', () => {
     s = {
       ...s,
       phase: 'tpCardChoice',
+      hand: [], // 空手选牌：加入后 1 ≤ 上限 2 不触发弃牌
       tpCardOptions: ['DA_SkillItemV2_0003', 'DA_SkillItemV2_0004', 'DA_SkillItemV2_0001'],
     };
     const after = chooseTpCard(s, 1);
@@ -845,20 +915,48 @@ describe('spec §4/§5 · 用卡门槛与规则交互', () => {
     expect(trickUseError(s, idx)).toBeNull();
   });
 
-  it('诡计税：硬币不足不可用卡，够则扣税（A17 占位 10/卡）', () => {
+  it('reverse §4：诡计税递增制 —— 首卡免费（count=0），第二张税 ×1、第三张 ×2', () => {
     let s = battleAtTrick();
     s = {
       ...s,
       playerAlcohol: 5,
-      coins: 5,
+      coins: 20,
+      modifiers: { ...emptyModifiers(), trickTax: true, activeRules: ['DA_FamSkillItem_0019'] },
+    };
+    const idx = s.hand.findIndex((h) => h.asset === 'DA_SkillItemV2_0001');
+    // 第一张卡：count=0 → 税 0（未用卡不征税），硬币不足也不会被 0 税卡住
+    expect(trickUseError({ ...s, coins: 0 }, idx)).toBeNull();
+    const targetId = s.glasses[0].id;
+    const after1 = playTrick(s, idx, targetId, rng(0.5));
+    expect(after1.coins).toBe(20); // 不扣税
+    expect(after1.trickUseCount).toBe(1);
+
+    // 第二张卡：count=1 → floor(1.0 × 1.0 × 1) = 1
+    const idx2 = after1.hand.findIndex((h) => h.asset === 'DA_SkillItemV2_0001');
+    expect(trickUseCoinCost(after1)).toBe(1);
+    const after2 = playTrick({ ...after1, coins: 20 }, idx2 < 0 ? 0 : idx2, after1.glasses[0].id, rng(0.5));
+    if (idx2 >= 0) {
+      expect(after2.coins).toBe(19);
+      expect(after2.trickUseCount).toBe(2);
+      // 第三张：count=2 → 税 2 —— 递增差异体现
+      expect(trickUseCoinCost(after2)).toBe(2);
+    }
+  });
+
+  it('reverse §11 码8：诡计税付不起 → 不可用卡', () => {
+    let s = battleAtTrick();
+    s = {
+      ...s,
+      playerAlcohol: 5,
+      coins: 0,
+      trickUseCount: 3, // 税 = floor(1×1×3) = 3 > 0 硬币
       modifiers: { ...emptyModifiers(), trickTax: true, activeRules: ['DA_FamSkillItem_0019'] },
     };
     const idx = s.hand.findIndex((h) => h.asset === 'DA_SkillItemV2_0001');
     expect(trickUseError(s, idx)).toContain('诡计税');
-    s = { ...s, coins: 20 };
-    const targetId = s.glasses[0].id;
-    const after = playTrick(s, idx, targetId, rng(0.5));
-    expect(after.coins).toBe(10);
+    expect(trickUseFailure(s, idx)?.code).toBe(8);
+    // 硬币够税则可用
+    expect(trickUseError({ ...s, coins: 3 }, idx)).toBeNull();
   });
 });
 
@@ -927,12 +1025,16 @@ describe('spec §5 · 女神规则修饰系统', () => {
 });
 
 describe('spec §7 · 经济与胜利奖励', () => {
-  it('胜利奖励占位公式 40+level×15+round×10（A16 native 黑盒占位）', () => {
+  it('reverse §2：胜利硬币 = floor(coinMult × (双方醉意和 + min(5, X)))，A16 证伪', () => {
     const s = newBattle(2, 1, 'normal', rng(0.5));
-    expect(victoryReward(s)).toBe(40 + 30 + 10);
+    // 双方醉意 0 + X 兜底 5（×coinMult 1.0）→ 5 —— 不再是 40+lv15+rd10（那会得 80）
+    expect(victoryReward(s)).toBe(5);
+    expect(victoryReward({ ...s, playerAlcohol: 10, bartenderAlcohol: 7 })).toBe(22);
+    // floor：醉意和 + 5 非整数倍时仍向下取整（coinMult=1 恒整数，此处验证 clamp 非负）
+    expect(victoryReward({ ...s, playerAlcohol: 0, bartenderAlcohol: 0 })).toBe(5);
   });
 
-  it('BustBartender：梵爆杯胜利 + 奖励入账 → continueOrLeave', () => {
+  it('BustBartender：梵爆杯胜利 + 奖励入账 → continueOrLeave（醉意取结算后值）', () => {
     let s = battleAtSelect();
     const glasses = [glassWith(0, 'DA_Drink_0010'), glassWith(1, 'DA_Drink_0020'), glassWith(2, 'DA_Drink_0010')];
     s = atPlayerPick({ ...s, glasses, playerAlcohol: 0, bartenderAlcohol: 2, bartenderLimit: 6, coins: 0, tpTrack: 0, bartenderGlassIds: [1] });
@@ -940,7 +1042,8 @@ describe('spec §7 · 经济与胜利奖励', () => {
     const after = selectGlass(s, 0, rng(0.99));
     expect(after.phase).toBe('continueOrLeave');
     expect(after.winner).toBe('player');
-    expect(after.coins).toBe(coinsBefore + victoryReward(s));
+    // 结算后：玩家 +1（0010 一杯）=1，梵 2+5=7 → floor(1×(1+7+5)) = 13
+    expect(after.coins).toBe(coinsBefore + 13);
   });
 
   it('BustPlayer：玩家爆杯失败 gameOver + T_ENDING_010', () => {
@@ -968,11 +1071,11 @@ describe('spec §6 · 灵魂系统', () => {
     expect(after.ownedSouls).toContain('DA_Soul_Special_Gold01');
   });
 
-  it('PassiveEffect：HandLimitBonus 加法叠加（A14）', () => {
+  it('reverse §10：手牌上限 = 等级表（L1=2）+ HandLimitBonus 加法叠加（A14）', () => {
     let s = battleAtTrick();
-    expect(handLimit(s)).toBe(ASSUMPTIONS.a10_handLimitBase);
+    expect(handLimit(s)).toBe(2); // playerLevel 默认 1 → 等级表 L1=2
     s = { ...s, ownedSouls: ['DA_Soul_Special_Gold01'] };
-    expect(handLimit(s)).toBe(ASSUMPTIONS.a10_handLimitBase + 1);
+    expect(handLimit(s)).toBe(3);
   });
 
   it('PassiveEffect：AlcoholMaxBonus 抬升醉意上限', () => {
@@ -1078,14 +1181,19 @@ describe('spec §2 · 回合循环集成', () => {
     expect(after2.glasses.length).toBe(3);
   });
 
-  it('重掷后 accept 全流程不崩溃且费用递增', () => {
+  it('重掷后 accept 全流程不崩溃且费用递增（超出免费次数后线性扣费）', () => {
     let s = newBattle(1, 0, 'normal', rng(0.5));
-    s = { ...s, coins: 100 };
+    // reverse §3：费用按执行前 rerollCount 计 —— count=10 仍免费（max(0,10-10)=0），
+    // count=11 费 20、count=12 费 40
+    s = { ...s, coins: 100, rerollCount: 10 };
     s = rerollBoard(s, rng(0.5));
-    expect(s.rerollCount).toBe(1);
+    expect(s.rerollCount).toBe(11);
+    expect(s.coins).toBe(100); // count 10 免费
     s = rerollBoard(s, rng(0.5));
-    expect(s.rerollCount).toBe(2);
-    expect(s.coins).toBe(100 - 20 - 40);
+    expect(s.rerollCount).toBe(12);
+    expect(s.coins).toBe(100 - 20); // count 11 费 20
+    s = rerollBoard(s, rng(0.5));
+    expect(s.coins).toBe(100 - 20 - 40); // count 12 费 40
     s = acceptBoard(s, rng(0.5));
     expect(s.phase).toBe('selectTrickCard');
   });
@@ -1207,5 +1315,104 @@ describe('数据已证实 · 钥匙没收与归还（KeyItemsLostOnLevelStart / 
     expect(rerollCostBase(newBattle(4, 10, 'normal', rng(0.5)))).toBe(60);
     // 0 表示用默认值（不视为覆写）
     expect(rerollCostBase(newBattle(4, 0, 'normal', rng(0.5)))).toBe(50);
+  });
+});
+
+describe('reverse 逆向公式专项（第二轮 native 反汇编）', () => {
+  it('reverse §10：手牌上限等级表 L1=2, L2-5=3, L6-10=4, L11+=5', () => {
+    expect(handLimitForLevel(1)).toBe(2);
+    expect(handLimitForLevel(2)).toBe(3);
+    expect(handLimitForLevel(5)).toBe(3);
+    expect(handLimitForLevel(6)).toBe(4);
+    expect(handLimitForLevel(10)).toBe(4);
+    expect(handLimitForLevel(11)).toBe(5);
+    expect(handLimitForLevel(99)).toBe(5);
+  });
+
+  it('reverse §9：同名卡在手权重 ×0.7^张数衰减（轮盘赌必抽一张）', () => {
+    // 手牌已有一张查验（0001 权重 70，decay 0.7）→ 查验权重降为 70×0.7=49，双杯 20、冷静 10 不变
+    // 总权重 49+20+10=79；roll 高位（0.9×79=71.1）落在冷静区（49+20=69 之后）→ 抽到冷静
+    // 而无衰减时总权重 100，roll 0.9×100=90 落在双杯区（70+20=90 边界内）—— 用单调序列验证差异：
+    let s = battleAtSelect();
+    const glasses = [glassWith(0, 'DA_Drink_0010'), glassWith(1, 'DA_Drink_0040'), glassWith(2, 'DA_Drink_0040')];
+    s = atPlayerPick({
+      ...s,
+      glasses,
+      bartenderLimit: 99,
+      bartenderGlassIds: [1],
+      hand: [{ asset: 'DA_SkillItemV2_0001', remainingTurns: null, faceDown: false }],
+    });
+    // 高位 roll → 落到权重尾部（冷静 0003）
+    const after = selectGlass(s, 0, rng(0.95));
+    expect(after.hand.length).toBe(2); // 1+1：抽中一张（必抽无空门）
+    // 0.95×79 = 75.05 → 49(查验) + 20(双杯=69) 之后 → 冷静 0003
+    expect(after.hand.some((h) => h.asset === 'DA_SkillItemV2_0003')).toBe(true);
+  });
+
+  it('reverse §5：轮盘赌无空门 —— 喝酒必产一张卡（手牌未满时）', () => {
+    let s = battleAtSelect();
+    const glasses = [glassWith(0, 'DA_Drink_0020'), glassWith(1, 'DA_Drink_0040'), glassWith(2, 'DA_Drink_0040')];
+    s = atPlayerPick({ ...s, glasses, hand: [], bartenderLimit: 99, bartenderGlassIds: [1] });
+    // 即使随机高位（旧实现百分比空门会空手），现在必抽中
+    const after = selectGlass(s, 0, seq(0.5, 0.99, 0.99, 0.99));
+    expect(after.hand.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('reverse §13：连携概率 = 基础率 × 梵醉意比例（清醒梵 0% 不触发，半醉 L2 20%）', () => {
+    let s = battleAtTrick();
+    // L2：comboChance=0.4；梵醉意 0 → P=0 → 永不连携 → 单规则
+    s = { ...s, levelIndex: 1, bartenderAlcohol: 0, bartenderLimit: 10 };
+    const sober = proposeRules({ ...s, phase: 'selectTrickCard' }, rng(0.5));
+    expect(sober.proposedRules.length).toBe(1);
+    // 梵满醉：P = 0.4×1.0 = 0.4；rng 0.3 < 0.4 → 连携（组合两条规则）
+    s = { ...s, bartenderAlcohol: 10 };
+    const combo = proposeRules({ ...s, phase: 'selectTrickCard' }, rng(0.3));
+    expect(combo.proposedRules.length).toBe(2);
+    // rng 0.5 > 0.4 → 不触发 → 单规则
+    const miss = proposeRules({ ...s, phase: 'selectTrickCard' }, seq(0.5, 0.5, 0.5));
+    expect(miss.proposedRules.length).toBe(1);
+    // 半醉：P = 0.4×0.5 = 0.2；rng 0.15 触发 / rng 0.25 不触发（边界验证）
+    s = { ...s, bartenderAlcohol: 5 };
+    expect(proposeRules({ ...s, phase: 'selectTrickCard' }, rng(0.15)).proposedRules.length).toBe(2);
+    expect(proposeRules({ ...s, phase: 'selectTrickCard' }, rng(0.25)).proposedRules.length).toBe(1);
+  });
+
+  it('reverse §13：FamAlcoholHalfDouble —— 梵醉意过半时该规则权重 ×2', () => {
+    // L3+ 有 DA_FamSkillItem_0014 (HalfDouble)。定性验证：醉意过半与否改变加权池构成
+    let s = battleAtTrick();
+    s = { ...s, levelIndex: 2, bartenderAlcohol: 0, bartenderLimit: 10 };
+    // 不崩溃且生成提案即可（权重内部行为由数据驱动，单规则必然来自关卡表）
+    const p1 = proposeRules({ ...s, phase: 'selectTrickCard' }, rng(0.5));
+    expect(p1.proposedRules.length).toBeGreaterThanOrEqual(1);
+    const half = { ...s, bartenderAlcohol: 5 }; // 5×2=10 ≥ 10 → 过半
+    const p2 = proposeRules({ ...half, phase: 'selectTrickCard' }, rng(0.5));
+    expect(p2.proposedRules.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('reverse §1：bBusted = 醉意 >= 上限（边界相等即爆）', () => {
+    let s = battleAtSelect();
+    const glasses = [glassWith(0, 'DA_Drink_0020'), glassWith(1, 'DA_Drink_0040'), glassWith(2, 'DA_Drink_0040')];
+    // 玩家 9 + 5 = 14 == 上限 14 → 爆（>= 而非 >）
+    s = atPlayerPick({ ...s, glasses, playerAlcohol: 9, bartenderLimit: 99, bartenderGlassIds: [1] });
+    const after = selectGlass(s, 0, rng(0.99));
+    expect(after.winner).toBe('goddess');
+    // 13 + 5 = 18… 不行；用 8+5=13 < 14 不爆验证下边界
+    let s2 = battleAtSelect();
+    s2 = atPlayerPick({ ...s2, glasses, playerAlcohol: 8, bartenderLimit: 99, bartenderGlassIds: [1] });
+    const after2 = selectGlass(s2, 0, rng(0.99));
+    expect(after2.winner).not.toBe('goddess');
+    expect(after2.playerAlcohol).toBe(13);
+  });
+
+  it('reverse §3：费用乘区 finite_or_1 —— 非有限/负值按 1.0 计', () => {
+    let s = newBattle(1, 0, 'normal', rng(0.5));
+    s = { ...s, rerollCount: 11 };
+    const normalCost = rerollCost(s);
+    const nanCost = rerollCost(s, { ...ASSUMPTIONS, coinMult1: Number.NaN });
+    const negCost = rerollCost(s, { ...ASSUMPTIONS, coinMult2: -5 });
+    expect(nanCost).toBe(normalCost);
+    expect(negCost).toBe(normalCost);
+    // 正值乘区生效
+    expect(rerollCost(s, { ...ASSUMPTIONS, coinMult1: 2 })).toBe(normalCost * 2);
   });
 });

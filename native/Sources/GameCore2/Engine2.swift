@@ -97,13 +97,26 @@ public enum Engine2 {
         return state.playerLimitBase + bonus
     }
 
-    /// spec §4 (A10) + §6: 手牌上限 4 + HandLimitBonus
+    /// reverse §10（A10 裁决）：手牌上限 = DT_PlayerLevelStatus 等级表（L1=2, L2-5=3, L6-10=4, L11+=5）
+    /// + 灵魂 HandLimitBonus 加法叠加（+0x234 + +0x250 反汇编直读）。
+    /// 实现注：玩家等级升级系统未接入，state.playerLevel 暂恒 1。
+    public static func handLimitForLevel(_ level: Int) -> Int {
+        if level <= 1 { return 2 }
+        if level <= 5 { return 3 }
+        if level <= 10 { return 4 }
+        return 5
+    }
     public static func handLimit(data: E2GameData, state: E2EngineState, asm: E2Assumptions = .standard) -> Int {
         var bonus = 0
         for s in state.ownedSouls {
             bonus += data.soulByAsset[s]?.passiveEffect.handLimitBonus ?? 0
         }
-        return asm.a10_handLimitBase + bonus
+        return handLimitForLevel(state.playerLevel) + bonus
+    }
+
+    /// reverse §3：native finite_or_1 —— 费用乘区 float 若为非有限数或 <0 则按 1.0 计
+    public static func finiteOrOne(_ v: Double) -> Double {
+        v.isFinite && v >= 0 ? v : 1
     }
 
     /// 免费更换（重掷）次数：灵魂常驻 + 下一轮加成
@@ -372,11 +385,16 @@ public enum Engine2 {
         )
     }
 
-    /// spec §2.2/§7：重掷费用 = base × (rerollCount+1) 线性占位（§11-3 native 黑盒递增曲线）；
-    /// 免费重掷次数优先消耗（FreeChangeCountBonus 检查必在 native 内部，此处按语义实现）
+    /// reverse §3（GetCoinChangeFamRuleCost 已逆向✅）：
+    /// 重掷费用 = floor(coinMult1 × coinMult2 × max(0, rerollCount − freeN) × RerollCostBase)，线性递增。
+    /// freeN = 免费重掷次数（native 兜底默认 10 —— asm.freeRerollDefault；灵魂 FreeChangeCountBonus 累加）。
+    /// A1 裁决：L1 RerollCostBase=0 → 乘法自然归零恒免费，无需特判。
     public static func rerollCost(data: E2GameData, state: E2EngineState, asm: E2Assumptions = .standard) -> Double {
-        if freeChangeCount(data: data, state: state) > 0 { return 0 }
-        return rerollCostBase(data: data, state: state, asm: asm) * Double(state.rerollCount + 1)
+        let freeN = max(0, asm.freeRerollDefault + freeChangeCount(data: data, state: state))
+        let count = max(0, max(0, state.rerollCount) - freeN)
+        let raw = max(0, Double(count) * rerollCostBase(data: data, state: state, asm: asm))
+        let cost = (raw * finiteOrOne(asm.coinMult2) * finiteOrOne(asm.coinMult1)).rounded(.down)
+        return min(max(cost, 0), 2147483647)
     }
 
     /// 重掷费用基数：关卡数据已证实（L2=20/L3=30/L4=40/L5=50，L5 round11+ 覆写 60）；L1 无 base（A1 仍未定）
@@ -402,7 +420,7 @@ public enum Engine2 {
             denied.log.append("重掷失败：硬币不足（需 \(formatNumber(costValue))）") // spec §2.2 钱不够禁按
             return denied
         }
-        let free = freeChangeCount(data: data, state: state) > 0
+        // reverse §3：免费次数按 rerollCount − freeN 计数消费，无需单独扣减 buff 字段
         // ShuffleDrinkDeck(5)：重洗整堆
         var deck = state.drinkDeck
         shuffleInPlace(&deck, random: random)
@@ -424,30 +442,38 @@ public enum Engine2 {
         next.drinkDeck = deck
         next.coins = state.coins - cost
         next.rerollCount = state.rerollCount + 1
-        // 免费更换次数消耗（下一轮加成属一次性）
-        if free && state.nextRoundBuffs.freeChangeCountBonus > 0 {
-            next.nextRoundBuffs.freeChangeCountBonus = state.nextRoundBuffs.freeChangeCountBonus - 1
-        }
         next.log.append("重掷换掉 \(slot + 1) 号杯，费用 \(formatNumber(costValue))")
         return next
     }
 
-    /// spec §2.2（字节码裁决，§11-4 native 黑盒）：Accept 上桌时按桌面构成发硬币奖励。
-    /// 占位公式：特殊酒数量×perSpecial + 同度数对数×perPair（asm.drinkDeckBonus* 可调）。
+    /// reverse §6（CalcDrinkDeckBonus 已逆向✅，0x4de9e50）：
+    /// v = Σ杯酒精 + 5×特殊杯数；
+    /// 同酒精值杯数×2 ≥ 总杯数 → trunc(v × 1.5)（"同酒过半"）；
+    /// 全部相同 → v × 2（"全同酒"，不叠加 ×1.5，jump table 单槽覆盖）；
+    /// 再 floor × 双费用乘区（finite_or_1）。
+    /// 实现注：Σ杯酒精取 baseAlcohol（上桌时原始度数，native 读 drink 资产 +0x4c）。
+    /// 🟡 ratio槽==3（×2）与"全同"的对应为逆向推断（reverse §6 标注），按"全部相同"实现。
     public static func calcDrinkDeckBonus(data: E2GameData, glasses: [E2Glass], asm: E2Assumptions = .standard) -> Double {
-        var special = 0
-        var counts: [Int: Int] = [:] // 度数（整型键）→ 数量
-        for g in glasses where !g.consumed {
-            if data.drinkByAsset[g.drinkAsset]?.isSpecial == true { special += 1 }
-            let alc = data.drinkByAsset[g.drinkAsset]?.alcohol ?? g.baseAlcohol
-            let key = Int(alc * 100) // 度数为 Double，避免浮点键问题按 1/100 精度归并（数据均为整数度）
+        let active = glasses.filter { !$0.consumed }
+        if active.isEmpty { return 0 }
+        var v: Double = 0
+        var counts: [Int: Int] = [:]
+        for g in active {
+            v += g.baseAlcohol
+            if data.drinkByAsset[g.drinkAsset]?.isSpecial == true { v += 5 }
+            let key = Int((g.baseAlcohol * 100).rounded()) // 度数为 Double，按 1/100 精度归并（数据均为整数度）
             counts[key, default: 0] += 1
         }
-        var pairs = 0
-        for (_, n) in counts where n >= 2 {
-            pairs += n / 2
+        let maxSame = counts.values.max() ?? 0
+        let total = active.count
+        if maxSame == total {
+            v = v * 2 // 全同酒 ×2（不叠加 ×1.5）
+        } else if maxSame * 2 >= total {
+            v = (v * 1.5).rounded(.towardZero) // 同酒过半 ×1.5（trunc）
         }
-        return Double(special) * asm.drinkDeckBonusPerSpecialDrink + Double(pairs) * asm.drinkDeckBonusPerSameAlcoholPair
+        if v <= 0 { return 0 }
+        let result = (v * finiteOrOne(asm.coinMult1) * finiteOrOne(asm.coinMult2)).rounded(.down)
+        return min(max(result, 0), 2147483647)
     }
 
     /// spec §2.2→2.3：Accept 上桌 → 结算桌面构成奖励 → 进入出牌阶段。
@@ -572,10 +598,19 @@ public enum Engine2 {
         if skill.requiresUnopenedGlass && !state.glasses.contains(where: { !$0.consumed && !$0.revealed }) {
             return "需要未开杯"
         }
-        if state.modifiers.trickTax && state.coins < Int(Double(asm.a17_trickTaxPerCard) * state.modifiers.magnitude) {
+        // reverse §11 码8：费用检查复用 GetTrickUseCoinCost（递增税制闭环）
+        if state.modifiers.trickTax && state.coins < Int(trickUseCoinCost(state: state, asm: asm)) {
             return "诡计税：硬币不足"
         }
         return nil
+    }
+
+    /// reverse §4（GetTrickUseCoinCost 已逆向✅）：诡计税 = 已用卡数 > 0 时
+    /// floor(coinMult × trickTaxBase × 已用卡数)，未用卡 = 0 —— 递增税制，A17"每卡固定10"证伪。
+    /// 🟡 trickTaxBase 数据资产字段（obj+0x1c）未在语义目录直存，默认 1.0。
+    public static func trickUseCoinCost(state: E2EngineState, asm: E2Assumptions = .standard) -> Double {
+        if state.trickUseCount <= 0 { return 0 }
+        return max(0, (finiteOrOne(asm.coinMult1) * finiteOrOne(asm.trickTaxBase) * Double(state.trickUseCount)).rounded(.down))
     }
 
     /// spec §4: 使用主动卡。targetGlassId 为目标杯（查验/恶魔的祝福/天堂地狱/碎杯破局）。
@@ -592,11 +627,13 @@ public enum Engine2 {
             ? skill.ranks[min(rank, skill.ranks.count - 1)]
             : skill.ranks.first
 
-        // 诡计税（spec §5 + §7 A17：每卡 10 硬币占位，双倍规则下同倍放大）
-        let tax = state.modifiers.trickTax ? Int(Double(asm.a17_trickTaxPerCard) * state.modifiers.magnitude) : 0
+        // reverse §4（A17 证伪，递增税制）：税 = floor(coinMult × taxBase × 已用卡数)，用卡前结算；
+        // 用卡后 trickUseCount +1 → 下一张更贵
+        let tax = state.modifiers.trickTax ? Int(trickUseCoinCost(state: state, asm: asm)) : 0
 
         var next = state
         next.coins = state.coins - tax
+        next.trickUseCount = state.trickUseCount + 1
         next.hand = state.hand.enumerated().filter { $0.offset != handIndex }.map { $0.element }
         next.log.append("使用「\(skill.name)」rank\(rank)\(tax > 0 ? "（诡计税 -\(tax)）" : "")")
 
@@ -926,42 +963,71 @@ public enum Engine2 {
         // ---- spec §2.6（字节码裁决）：被动收集技能卡 —— 仅玩家喝下的酒产卡，双杯独立 ----
         var hand = state.hand
         var logs: [String] = []
-        // spec §2.6: AddCurrentSkillItemAllowOverLimit —— 允许超限加入，超限稍后强制弃牌
-        func pushOverLimit(_ asset: String) {
+        let currentLimit = handLimit(data: data, state: state, asm: asm)
+        // reverse §10（A10 裁决✅）：满手后新抽技能静默丢弃不入牌；
+        // AllowOverLimit 路径（TP 3选1/灵魂注入等）可绕过，超限后走弃牌流程
+        func pushCard(_ asset: String, allowOverLimit: Bool) {
+            if !allowOverLimit && hand.count >= currentLimit {
+                logs.append("手牌已满（上限 \(currentLimit)）：「\(data.playerSkillByAsset[asset]?.name ?? asset)」被丢弃")
+                return
+            }
             let def = data.playerSkillByAsset[asset]
             hand.append(E2HandCard(asset: asset, remainingTurns: def?.passive == true ? 2 : nil, faceDown: false))
         }
+        func pushOverLimit(_ asset: String) { pushCard(asset, allowOverLimit: true) }
         for g in playerGlasses {
             guard let def = data.drinkByAsset[g.drinkAsset] else { continue }
-            // 1. native GetAdditionalSkillRandom：按 AdditionalSkills 权重抽，可能为空（§11-8 黑盒；
-            //    占位实现：权重和视为百分概率，未命中得空 —— asm.a4_drinkDrawWeightIsPercent）
+            // 1. reverse §5+§9（GetAdditionalSkillRandom 已逆向✅）：轮盘赌加权抽 —— 必抽一张（无百分比空门）；
+            //    每多一张同名卡在手，权重 × HandCountDrawDecay^张数（DA 0.7，pow 底数 clamp [0.01,1]，A4 裁决为真）；
+            //    totalWeight ≤ 0 时均匀随机兜底。
             if !def.additionalSkills.isEmpty {
-                let totalWeight = def.additionalSkills.reduce(0.0) { $0 + $1.weight }
-                let roll = clampRoll(random) * 100
-                if roll < totalWeight {
-                    var pick: String? = nil
-                    var acc: Double = 0
-                    for entry in def.additionalSkills {
-                        acc += entry.weight
-                        if roll < acc { pick = entry.skill; break }
+                let entries: [(skill: String, weight: Double)] = def.additionalSkills
+                    .filter { data.playerSkillByAsset[$0.skill] != nil }
+                    .map { entry in
+                        let skill = data.playerSkillByAsset[entry.skill]!
+                        let baseWeight = max(0, entry.weight)
+                        // reverse §9：decay 缺失按 1.0（不衰减，native "if v0 >= 1.0: return weight"）
+                        let decay = min(1, max(0.01, skill.handCountDrawDecay ?? 1))
+                        let dups = hand.filter { $0.asset == entry.skill }.count
+                        let weight = dups == 0 ? baseWeight : baseWeight * pow(decay, Double(dups))
+                        return (skill: entry.skill, weight: weight)
                     }
-                    if let pick, data.playerSkillByAsset[pick] != nil {
-                        pushOverLimit(pick)
+                if !entries.isEmpty {
+                    let totalWeight = entries.reduce(0.0) { $0 + $1.weight }
+                    var pick: String
+                    if totalWeight <= 0 {
+                        pick = entries[min(entries.count - 1, Int(clampRoll(random) * Double(entries.count)))].skill // 均匀随机兜底
+                    } else {
+                        var roll = clampRoll(random) * totalWeight
+                        var picked: String? = nil
+                        for entry in entries {
+                            roll -= entry.weight
+                            if roll < 0 { picked = entry.skill; break }
+                        }
+                        pick = picked ?? entries[entries.count - 1].skill
+                    }
+                    let beforeLen = hand.count
+                    pushCard(pick, allowOverLimit: false)
+                    if hand.count > beforeLen {
                         logs.append("被动收集：喝下「\(def.name)」获得「\(data.playerSkillByAsset[pick]?.name ?? pick)」")
                     }
                 }
             }
-            // 2. AdditionalSpecialSkill 非空 → 必给，无概率（spec §2.6）
+            // 2. AdditionalSpecialSkill 非空 → 必给，无概率（spec §2.6；同受手牌上限约束 —— reverse §10）
             if let special = def.additionalSpecialSkill, data.playerSkillByAsset[special] != nil {
-                pushOverLimit(special)
-                logs.append("特殊附带：获得「\(data.playerSkillByAsset[special]?.name ?? special)」")
+                let beforeLen = hand.count
+                pushCard(special, allowOverLimit: false)
+                if hand.count > beforeLen {
+                    logs.append("特殊附带：获得「\(data.playerSkillByAsset[special]?.name ?? special)」")
+                }
             }
         }
         // 3. DrawCardEffects（卡效果注入的抽卡，如碎杯破局/重置一饮附加查验）：全量加入后清空（spec §2.6 Array_Clear）
+        //    同受手牌上限约束（reverse §10 静默丢弃）；TP 3选1/灵魂注入属 AllowOverLimit 路径不受影响
         for bonus in state.pendingTrick.pendingDrawBonuses {
             for _ in 0..<bonus.count {
                 if clampRoll(random) * 100 < bonus.chance {
-                    pushOverLimit(bonus.asset)
+                    pushCard(bonus.asset, allowOverLimit: false)
                     logs.append("附加抽卡：获得查验")
                 }
             }
@@ -1015,7 +1081,7 @@ public enum Engine2 {
         }
         if bartenderBust {
             // spec §2.10 BustBartender：胜利 + CalcVictoryCoinReward（§11-2 native 黑盒占位）+ 继续/离开选择
-            let reward = victoryReward(state: state, asm: asm)
+            let reward = victoryReward(state: base, asm: asm) // reverse §2：醉意取结算后值
             var next = base
             next.coins = state.coins + Int(reward)
             next.winner = .player
@@ -1072,11 +1138,18 @@ public enum Engine2 {
         }
     }
 
-    /// spec §7/§11-2：胜利硬币 —— native CalcVictoryCoinReward() 一次算（黑盒）。
-    /// 占位公式 40+level×15+round×10「证伪风险高」（A16），双倍/三倍硬币也翻倍，仅供测试闭环。
+    /// reverse §2（CalcVictoryCoinReward 已逆向✅，A16 正式证伪）：
+    /// 胜利硬币 = floor(coinMult × (双方醉意和 + min(5, X)))，再 clamp int32。
+    /// 🟡 X 语义未定（native [+0x2d0][+0xd0]，疑为剩余回合/连击类计数；对象缺失兜底 5、上限 5）
+    /// —— 保守按 native 兜底 5 实现（asm.victoryBonusDefault）。
+    /// 🟡 coinMult 为通用费用乘区（finite_or_1），无双倍规则叠加证据；
+    /// 灵魂 coinGainedMultiplier 属本引擎灵魂层修饰，叠乘保留。
     public static func victoryReward(state: E2EngineState, asm: E2Assumptions = .standard) -> Double {
-        let base = asm.a16_rewardBase + Double(state.levelIndex) * asm.a16_rewardPerLevel + Double(state.roundIndex) * asm.a16_rewardPerRound
-        return (base * state.modifiers.magnitude * state.nextRoundBuffs.coinGainedMultiplier).rounded()
+        let x = min(asm.victoryBonusCap, asm.victoryBonusDefault)
+        // reverse §2：双方醉意读取的是结算后 DrinkerStatus[+0x124] —— 调用方须传结算后状态
+        let total = (state.playerAlcohol + state.bartenderAlcohol) * asm.coinMult1 + x * asm.coinMult1
+        let floored = max(0, total.rounded(.down))
+        return (floored * state.nextRoundBuffs.coinGainedMultiplier).rounded()
     }
 
     /// spec §2.8（A15 证实 3 候选）：TP 免费 3 选 1 的候选抽取 —— 加权在 native，占位按 randomDrawRate 加权取 3 张不重复主动卡
@@ -1166,13 +1239,39 @@ public enum Engine2 {
 
     // MARK: - spec §2.7 女神规则提案（字节码裁决：A5 证伪，Accept/付费 Change 两键）
 
-    /// 换规则费用占位（§11-6 native 黑盒 GetFamRuleChangeCost）：base × (次数+1)，asm.famRuleChangeCostBase=10 起
-    public static func famRuleChangeCost(state: E2EngineState, asm: E2Assumptions = .standard) -> Double {
-        asm.famRuleChangeCostBase * Double(state.famRuleChangeCount + 1)
+    /// reverse §15（GetFamRuleChangeCost 已逆向✅🟡）：换规则费用 =
+    /// floor(当前提案条目自带 ChangeCost × coinMult1 × coinMult2)。
+    /// DA 实测：单规则 50-300，combo 140-350 —— 不是统一常数。
+    /// 🟡 "换的次数越多越贵"递增细则未完全确认（[+0x678] 计数参与但乘法结构 🟡）
+    /// —— 保守实现仅条目价 × 乘区，不加次数递增。
+    /// 双规则提案取两者 max（🟡 实现补充：native 对组合按 combo 条目价，此处无双规则条目时兜底）。
+    public static func famRuleChangeCost(data: E2GameData, state: E2EngineState, asm: E2Assumptions = .standard) -> Double {
+        let level = data.levels.indices.contains(state.levelIndex) ? data.levels[state.levelIndex] : data.levels[0]
+        var entryCost: Double? = nil
+        if state.proposedRules.count >= 2 {
+            // 组合提案：查 combo 条目 ChangeCost
+            let a = state.proposedRules[0]
+            let b = state.proposedRules[1]
+            if let combo = level.famSkillCombos.first(where: {
+                ($0.skillA == a && $0.skillB == b) || ($0.skillA == b && $0.skillB == a)
+            }) {
+                entryCost = combo.changeCost
+            }
+        }
+        if entryCost == nil {
+            let costs = state.proposedRules.compactMap { r in
+                level.famSkillItems.first(where: { $0.skill == r })?.changeCost
+            }
+            entryCost = costs.max() ?? asm.famRuleChangeFallbackCost
+        }
+        return max(0, ((entryCost ?? 0) * finiteOrOne(asm.coinMult1) * finiteOrOne(asm.coinMult2)).rounded(.down))
     }
 
-    /// spec §2.7（字节码裁决）：提案生成 —— native SelectRandomFamSkillItem() 加权抽取（§11-5）。
-    /// 连携伙伴由 native GetSuggestedFamSkillPartnerID() 给出；占位实现沿用关卡权重表 + FamSkillComboBaseChance。
+    /// reverse §13（SelectRandomFamSkillItem + 连携 已逆向✅🟡）：
+    /// 1. 候选权重 = entryWeight × scalingMult（FamAlcoholHalfDouble → 梵醉意过半权重 ×2）
+    ///    —— 醉意百分比门槛检查（ruleAvail）的 [+0x150] 归属 🟡 未确认，保守不做门槛过滤
+    /// 2. 连携判定：P(combo) = FamSkillComboBaseChance(L2=0.4) × 梵醉意比例，
+    ///    与 [0,1) 均匀随机比较；触发 → 从 combos 加权抽（组合整体成提案）；未触发 → 单规则轮盘赌
     /// 每轮 Cheer 后自动提案（状态链 DrawCard → SuggestChangeRules）。
     public static func proposeRules(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom) -> E2EngineState {
         let level = data.levels.indices.contains(state.levelIndex) ? data.levels[state.levelIndex] : data.levels[0]
@@ -1184,32 +1283,36 @@ public enum Engine2 {
             next.proposedChangeCost = 0
             return next
         }
-        let picked = pickWeighted(entries.map { ($0, $0.weight) }, random: random)
-        var rules = [picked.skill]
 
-        // spec §2.7 连携：FamSkillComboBaseChance（L2 0.4/L3 0.7/L4 1.0）消费点在 native，占位沿用
-        let comboChance = level.famSkillComboBaseChance ?? 0
-        if comboChance > 0 && clampRoll(random) < comboChance && !level.famSkillCombos.isEmpty {
-            let comboPool = level.famSkillCombos.filter { !$0.randomPair }
-            if !comboPool.isEmpty {
-                let combo = pickWeighted(comboPool.map { ($0, $0.weight) }, random: random)
-                let partner = combo.skillA == picked.skill ? combo.skillB : combo.skillA
-                if let partner, partner != picked.skill, data.famRuleByAsset[partner] != nil {
-                    rules.append(partner)
-                }
-            } else {
-                let others = entries.filter { $0.skill != picked.skill }
-                if !others.isEmpty {
-                    rules.append(pickWeighted(others.map { ($0, $0.weight) }, random: random).skill)
-                }
-            }
+        // reverse §13：scalingMult —— HalfDouble 且梵醉意*2 ≥ 上限 → 权重 ×2
+        let halfDrunk = state.bartenderAlcohol * 2 >= state.bartenderLimit
+        let scaled: [(entry: E2FamSkillEntry, weight: Double)] = entries.map { entry in
+            let mult: Double = entry.weightScaling == "FamAlcoholHalfDouble" && halfDrunk ? 2 : 1
+            return (entry: entry, weight: max(0, entry.weight) * mult)
+        }
+
+        var rules: [String]
+        // reverse §13：连携概率 = 基础率 × 梵醉意比例（clamp01）
+        let comboChance = min(1, max(0, level.famSkillComboBaseChance ?? 0))
+        let drunkRatio = state.bartenderLimit > 0
+            ? min(1, max(0, state.bartenderAlcohol / state.bartenderLimit))
+            : 0
+        let combos = level.famSkillCombos.filter { c in
+            !c.randomPair && c.skillA != nil && c.skillB != nil
+                && data.famRuleByAsset[c.skillA!] != nil && data.famRuleByAsset[c.skillB!] != nil
+        }
+        if comboChance * drunkRatio > clampRoll(random) && !combos.isEmpty {
+            let combo = pickWeighted(combos.map { ($0, $0.weight) }, random: random)
+            rules = [combo.skillA!, combo.skillB!]
+        } else {
+            rules = [pickWeighted(scaled.map { ($0.entry, $0.weight) }, random: random).skill]
         }
 
         var next = state
         next.phase = .ruleProposal
         next.proposedRules = rules
-        next.proposedChangeCost = famRuleChangeCost(state: state)
         next.log.append("女神提案规则：\(rules.map { data.famRuleByAsset[$0]?.name ?? $0 }.joined(separator: " + "))")
+        next.proposedChangeCost = famRuleChangeCost(data: data, state: next)
         return next
     }
 
@@ -1229,7 +1332,7 @@ public enum Engine2 {
     public static func changeRuleProposal(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom,
                                           asm: E2Assumptions = .standard) -> E2EngineState {
         guard state.phase == .ruleProposal else { return state }
-        let costValue = famRuleChangeCost(state: state, asm: asm)
+        let costValue = famRuleChangeCost(data: data, state: state, asm: asm)
         let cost = Int(costValue)
         if state.coins < cost {
             var denied = state
@@ -1399,6 +1502,8 @@ public enum Engine2 {
         next.waitingOn = nil
         next.rerollCount = 0
         next.famRuleChangeCount = 0
+        // reverse §4：诡计税计数随每场重置（🟡 native count 归属回合/场次未定，保守按场）
+        next.trickUseCount = 0
         next.tpCardOptions = []
         next.discardReturnPhase = nil
         next.pendingTrick = .empty()

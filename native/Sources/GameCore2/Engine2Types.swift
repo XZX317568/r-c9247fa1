@@ -195,11 +195,14 @@ public struct E2FamSkillEntry: Equatable {
     public var skill: String
     public var weight: Double
     public var changeCost: Double
+    /// reverse §13：HalfDouble → 梵醉意过半时权重 ×2（原生 typeProb case2）
+    public var weightScaling: String // "None" | "FamAlcoholHalfDouble"
 
-    public init(skill: String, weight: Double, changeCost: Double) {
+    public init(skill: String, weight: Double, changeCost: Double, weightScaling: String = "None") {
         self.skill = skill
         self.weight = weight
         self.changeCost = changeCost
+        self.weightScaling = weightScaling
     }
 }
 
@@ -208,12 +211,15 @@ public struct E2FamSkillCombo: Equatable {
     public var skillB: String?
     public var weight: Double
     public var randomPair: Bool
+    /// reverse §15：combo 条目自带换规则费用（DA 140-350）
+    public var changeCost: Double
 
-    public init(skillA: String?, skillB: String?, weight: Double, randomPair: Bool) {
+    public init(skillA: String?, skillB: String?, weight: Double, randomPair: Bool, changeCost: Double = 0) {
         self.skillA = skillA
         self.skillB = skillB
         self.weight = weight
         self.randomPair = randomPair
+        self.changeCost = changeCost
     }
 }
 
@@ -702,6 +708,10 @@ public struct E2EngineState: Equatable, Codable {
     public var rerollCount: Int
     /// spec §2.7：本场换规则次数（费用递增输入，native GetFamRuleChangeCost 占位）
     public var famRuleChangeCount: Int
+    /// reverse §4：本场已用诡卡数 —— 诡计税递增输入（未用卡=0 税）
+    public var trickUseCount: Int
+    /// reverse §10：玩家等级（DT_PlayerLevelStatus 手牌上限表输入；升级系统未接入，暂恒 1）
+    public var playerLevel: Int
     /// spec §2.8：TP 满 3 时的 3 张候选技能卡（tpCardChoice 阶段展示）
     public var tpCardOptions: [String]
     /// discardMode 弃牌完成后返回的阶段（ruleProposal / continueOrLeave）
@@ -734,7 +744,8 @@ public struct E2EngineState: Equatable, Codable {
                 lastBattleLost: Bool, winner: E2Winner?, unlockedEndings: [String],
                 messages: [String], log: [String],
                 search: E2SearchState? = nil, searchMeta: E2SearchMeta = E2SearchMeta(),
-                lastDefeatWasOverkill: Bool = false) {
+                lastDefeatWasOverkill: Bool = false,
+                trickUseCount: Int = 0, playerLevel: Int = 1) {
         self.phase = phase
         self.difficulty = difficulty
         self.levelIndex = levelIndex
@@ -779,6 +790,8 @@ public struct E2EngineState: Equatable, Codable {
         self.search = search
         self.searchMeta = searchMeta
         self.lastDefeatWasOverkill = lastDefeatWasOverkill
+        self.trickUseCount = trickUseCount
+        self.playerLevel = playerLevel
     }
 
     // 存档向后兼容：confiscatedKeys 为后加字段，旧存档缺失时解码为空数组而非整体失败
@@ -829,6 +842,8 @@ public struct E2EngineState: Equatable, Codable {
         search = try c.decodeIfPresent(E2SearchState.self, forKey: .search)
         searchMeta = try c.decodeIfPresent(E2SearchMeta.self, forKey: .searchMeta) ?? E2SearchMeta()
         lastDefeatWasOverkill = try c.decodeIfPresent(Bool.self, forKey: .lastDefeatWasOverkill) ?? false
+        trickUseCount = try c.decodeIfPresent(Int.self, forKey: .trickUseCount) ?? 0
+        playerLevel = try c.decodeIfPresent(Int.self, forKey: .playerLevel) ?? 1
     }
 }
 

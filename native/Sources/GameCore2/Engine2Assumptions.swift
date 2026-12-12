@@ -29,13 +29,6 @@ public struct E2Assumptions {
     /// 即每次重掷随机换掉桌面一杯；被换下的酒随机插回牌堆。
     public var rerollReplacesOneGlass: Bool = true
 
-    /// A4: 酒后抽卡权重 RandomDrawRate/HandCountDrawDecay —— 全在 native GetAdditionalSkillRandom（§11-8）。
-    /// 占位：酒的 AdditionalSkills 权重和视为百分比（数据 70+20+10=100），roll<sum 命中按权重抽、否则空手。
-    public var a4_drinkDrawWeightIsPercent: Bool = true
-
-    /// A10: 手牌上限数值在 native（§11-8）。超限强制弃牌机制已证实。占位 4。
-    public var a10_handLimitBase: Int = 4
-
     /// A11: 自毁（冷静连用 3 次烧毁）—— IsTrickOveruseSelfDestructPending 存在已证实，计数语义在 native（§11-9）。
     /// 低优先实现：false = 仅记录计数不触发。
     public var a11_selfDestructEnabled: Bool = false
@@ -53,23 +46,25 @@ public struct E2Assumptions {
     public var a15_soulOfferCount: Int = 3
     public var a15_soulDefaultWeight: Double = 1
 
-    /// A16: 胜利硬币公式 —— native CalcVictoryCoinReward() 一次算（§11-2），
-    /// 占位公式 40+level×15+round×10「证伪风险高」，仅供测试闭环。
-    public var a16_rewardBase: Double = 40
-    public var a16_rewardPerLevel: Double = 15
-    public var a16_rewardPerRound: Double = 10
+    /// A17 已证伪（reverse §4）：诡计税为递增制 floor(coinMult × taxBase × 已用卡数)。
+    /// trickTaxBase 数据资产字段未在语义目录直存（🟡 obj+0x1c），默认 1.0。
+    public var trickTaxBase: Double = 1
+    /// reverse §3/§2：通用费用乘区（native finite_or_1：<0 或非有限按 1.0 计，🟡 语义为难度/规则修正）。
+    /// 语义目录无直存字段，默认 1.0 —— 公式本身已逆向证实，倍率来源待实机对照。
+    public var coinMult1: Double = 1
+    public var coinMult2: Double = 1
+    /// reverse §3：免费重掷次数 —— native 从 GameState 读取（对象缺失兜底 10，"慷慨"语义）。
+    /// 引擎无 meta 层字段，采用 native 兜底默认 10；灵魂 FreeChangeCountBonus 在其上累加。
+    public var freeRerollDefault: Int = 10
 
-    /// A17: 诡计税税率 —— native GetTrickUseCoinCost（§11-7）。占位每卡 10 硬币。
-    public var a17_trickTaxPerCard: Int = 10
+    /// reverse §15：换规则费用 = 条目自带 ChangeCost × 双乘区（🟡 次数递增细则未完全确认，
+    /// 保守实现：仅条目价 × 乘区）。提案无对应条目时的兜底价。
+    public var famRuleChangeFallbackCost: Double = 50
 
-    /// 换规则费用（§11-6 native 黑盒 GetFamRuleChangeCost）：占位基础 10 硬币起，
-    /// 每次更换递增 cost = base × (famRuleChangeCount + 1)。
-    public var famRuleChangeCostBase: Double = 10
-
-    /// 上桌桌面构成奖励 CalcDrinkDeckBonus（§11-4 native 黑盒）：
-    /// 占位公式 = 特殊酒数量 × perSpecial + 同度数对数 × perPair。
-    public var drinkDeckBonusPerSpecialDrink: Double = 5
-    public var drinkDeckBonusPerSameAlcoholPair: Double = 3
+    /// reverse §2：胜利硬币 = floor(coinMult × (双方醉意和 + min(5, X)))，X 语义 🟡
+    /// （疑为剩余回合/连击类计数），对象缺失时 native 按 5 计 —— 此处同。
+    public var victoryBonusDefault: Double = 5
+    public var victoryBonusCap: Double = 5
 
     /// TP 累加（§2.8：native Drink() 内推测按酒的 TP 1-3 跨回合累计）。
     /// 占位：玩家喝酒时按酒 tp 字段累加 tpTrack，满 3 在胜利结算触发免费 3 选 1 并清零。

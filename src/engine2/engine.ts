@@ -106,13 +106,26 @@ export function playerLimit(state: EngineState): number {
   return state.playerLimitBase + bonus;
 }
 
-/** spec §4 (A10) + §6: 手牌上限 4 + HandLimitBonus */
+/** reverse §10（A10 裁决）：手牌上限 = DT_PlayerLevelStatus 等级表（L1=2, L2-5=3, L6-10=4, L11+=5）
+ *  + 灵魂 HandLimitBonus 加法叠加（+0x234 + +0x250 反汇编直读）。
+ *  实现注：玩家等级升级系统未接入，state.playerLevel 暂恒 1。 */
+export function handLimitForLevel(level: number): number {
+  if (level <= 1) return 2;
+  if (level <= 5) return 3;
+  if (level <= 10) return 4;
+  return 5;
+}
 export function handLimit(state: EngineState, asm: Assumptions = ASSUMPTIONS): number {
   let bonus = 0;
   for (const s of state.ownedSouls) {
     bonus += soulByAsset.get(s)?.passiveEffect.handLimitBonus ?? 0;
   }
-  return asm.a10_handLimitBase + bonus;
+  return handLimitForLevel(state.playerLevel) + bonus;
+}
+
+/** reverse §3：native finite_or_1 —— 费用乘区 float 若为非有限数或 <0 则按 1.0 计 */
+export function finiteOrOne(v: number): number {
+  return Number.isFinite(v) && v >= 0 ? v : 1;
 }
 
 /** 免费更换（重掷）次数：灵魂常驻 + 下一轮加成 */
@@ -427,6 +440,8 @@ export function newBattle(
     drinkDeck: deck,
     rerollCount: 0,
     famRuleChangeCount: 0,
+    trickUseCount: 0,
+    playerLevel: 1,
     tpCardOptions: [],
     discardReturnPhase: null,
     lastBattleLost: false,
@@ -440,11 +455,16 @@ export function newBattle(
   };
 }
 
-/** spec §2.2/§7：重掷费用 = base × (rerollCount+1) 线性占位（§11-3 native 黑盒递增曲线）；
- *  免费重掷次数优先消耗（FreeChangeCountBonus 检查必在 native 内部，此处按语义实现） */
+/** reverse §3（GetCoinChangeFamRuleCost 已逆向✅）：
+ *  重掷费用 = floor(coinMult1 × coinMult2 × max(0, rerollCount − freeN) × RerollCostBase)，线性递增。
+ *  freeN = 免费重掷次数（native 兜底默认 10 —— asm.freeRerollDefault；灵魂 FreeChangeCountBonus 累加）。
+ *  A1 裁决：L1 RerollCostBase=0 → 乘法自然归零恒免费，无需特判。 */
 export function rerollCost(state: EngineState, asm: Assumptions = ASSUMPTIONS): number {
-  if (freeChangeCount(state) > 0) return 0;
-  return rerollCostBase(state, asm) * (state.rerollCount + 1);
+  const freeN = Math.max(0, asm.freeRerollDefault + freeChangeCount(state));
+  const count = Math.max(0, Math.max(0, state.rerollCount) - freeN);
+  const raw = Math.max(0, count * rerollCostBase(state, asm));
+  const cost = Math.floor(raw * finiteOrOne(asm.coinMult2) * finiteOrOne(asm.coinMult1));
+  return Math.max(0, Math.min(cost, 2147483647));
 }
 
 /** 重掷费用基数：关卡数据已证实（L2=20/L3=30/L4=40/L5=50，L5 round11+ 覆写 60）；L1 无 base（A1 仍未定） */
@@ -466,7 +486,6 @@ export function rerollBoard(state: EngineState, random: RandomFn = Math.random, 
   if (state.coins < cost) {
     return { ...state, log: [...state.log, `重掷失败：硬币不足（需 ${cost}）`] }; // spec §2.2 钱不够禁按
   }
-  const free = freeChangeCount(state) > 0;
   // ShuffleDrinkDeck(5)：重洗整堆
   let deck = shuffleInPlace([...state.drinkDeck], random);
   const [asset, rest] = takeDrinkFromDeck(deck, state.unlockedDrinks, state.modifiers, random, asm);
@@ -477,37 +496,45 @@ export function rerollBoard(state: EngineState, random: RandomFn = Math.random, 
   const replaced = state.glasses.find((g) => g.id === slot);
   if (replaced) deck = addDrinkToDeckRandom(deck, replaced.drinkAsset, random);
   const glasses = state.glasses.map((g) => (g.id === slot ? serveGlass(asset, slot, state.unlockedDrinks, random) : g));
-  // 免费更换次数消耗（下一轮加成属一次性）
-  const nextBuffs: NextRoundBuffs = free && state.nextRoundBuffs.freeChangeCountBonus > 0
-    ? { ...state.nextRoundBuffs, freeChangeCountBonus: state.nextRoundBuffs.freeChangeCountBonus - 1 }
-    : state.nextRoundBuffs;
+  // reverse §3：免费次数按 rerollCount − freeN 计数消费，无需单独扣减 buff 字段
   return {
     ...state,
     glasses,
     drinkDeck: deck,
     coins: state.coins - cost,
     rerollCount: state.rerollCount + 1,
-    nextRoundBuffs: nextBuffs,
     log: [...state.log, `重掷换掉 ${slot + 1} 号杯，费用 ${cost}`],
   };
 }
 
-/** spec §2.2（字节码裁决，§11-4 native 黑盒）：Accept 上桌时按桌面构成发硬币奖励。
- *  占位公式：特殊酒数量×perSpecial + 同度数对数×perPair（asm.drinkDeckBonus 可调）。 */
+/** reverse §6（CalcDrinkDeckBonus 已逆向✅，0x4de9e50）：
+ *  v = Σ杯酒精 + 5×特殊杯数；
+ *  同酒精值杯数×2 ≥ 总杯数 → trunc(v × 1.5)（"同酒过半"）；
+ *  全部相同 → v × 2（"全同酒"，不叠加 ×1.5，jump table 单槽覆盖）；
+ *  再 floor × 双费用乘区（finite_or_1）。
+ *  实现注：Σ杯酒精取 baseAlcohol（上桌时原始度数，native 读 drink 资产 +0x4c）。
+ *  🟡 ratio槽==3（×2）与"全同"的对应为逆向推断（reverse §6 标注），按"全部相同"实现。 */
 export function calcDrinkDeckBonus(glasses: Glass[], asm: Assumptions = ASSUMPTIONS): number {
-  let special = 0;
+  const active = glasses.filter((g) => !g.consumed);
+  if (active.length === 0) return 0;
+  let v = 0;
   const counts = new Map<number, number>();
-  for (const g of glasses) {
-    if (g.consumed) continue;
-    if (drinkByAsset.get(g.drinkAsset)?.isSpecial) special += 1;
-    const alc = drinkByAsset.get(g.drinkAsset)?.alcohol ?? g.baseAlcohol;
-    counts.set(alc, (counts.get(alc) ?? 0) + 1);
+  for (const g of active) {
+    v += g.baseAlcohol;
+    if (drinkByAsset.get(g.drinkAsset)?.isSpecial) v += 5;
+    counts.set(g.baseAlcohol, (counts.get(g.baseAlcohol) ?? 0) + 1);
   }
-  let pairs = 0;
-  for (const n of counts.values()) {
-    if (n >= 2) pairs += Math.floor(n / 2);
+  let maxSame = 0;
+  for (const n of counts.values()) maxSame = Math.max(maxSame, n);
+  const total = active.length;
+  if (maxSame === total) {
+    v = v * 2; // 全同酒 ×2（不叠加 ×1.5）
+  } else if (maxSame * 2 >= total) {
+    v = Math.trunc(v * 1.5); // 同酒过半 ×1.5
   }
-  return special * asm.drinkDeckBonus.perSpecialDrink + pairs * asm.drinkDeckBonus.perSameAlcoholPair;
+  if (v <= 0) return 0;
+  const result = Math.floor(v * finiteOrOne(asm.coinMult1) * finiteOrOne(asm.coinMult2));
+  return Math.max(0, Math.min(result, 2147483647));
 }
 
 /** spec §2.2→2.3：Accept 上桌 → 结算桌面构成奖励 → 进入出牌阶段。
@@ -606,31 +633,50 @@ export function bartenderPick(state: EngineState, random: RandomFn = Math.random
 
 // ---------- spec §4: 酒诡卡系统 ----------
 
-/** 用卡条件检查。返回 null 表示可用，否则返回原因。 */
-export function trickUseError(state: EngineState, handIndex: number, asm: Assumptions = ASSUMPTIONS): string | null {
-  if (state.phase !== 'selectTrickCard') return '当前阶段不可用卡';
+/** reverse §4（GetTrickUseCoinCost 已逆向✅）：诡计税 = 已用卡数 > 0 时
+ *  floor(coinMult × trickTaxBase × 已用卡数)，未用卡 = 0 —— 递增税制，A17"每卡固定10"证伪。
+ *  🟡 trickTaxBase 数据资产字段（obj+0x1c）未在语义目录直存，默认 1.0。 */
+export function trickUseCoinCost(state: EngineState, asm: Assumptions = ASSUMPTIONS): number {
+  if (state.trickUseCount <= 0) return 0;
+  return Math.max(0, Math.floor(finiteOrOne(asm.coinMult1) * finiteOrOne(asm.trickTaxBase) * state.trickUseCount));
+}
+
+/** reverse §11（CanUseTrick 已逆向✅🟡）：用卡失败原因码（与 native 8 码链对齐）。
+ *  1=卡不存在 2=已消耗 3=醉意rank门槛不足 4=需梵比玩家醉 5=限定卡种 6=诡计税付不起 7=被封印 8=冷却。
+ *  实现注：2/4/8 对应的字段（已消耗/梵醉条件/冷却）引擎尚无数据源，保留编码占位。 */
+export type TrickUseFailure = { code: number; message: string };
+
+export function trickUseFailure(state: EngineState, handIndex: number, asm: Assumptions = ASSUMPTIONS): TrickUseFailure | null {
+  if (state.phase !== 'selectTrickCard') return { code: 0, message: '当前阶段不可用卡' };
   const card = state.hand[handIndex];
-  if (!card) return '手牌不存在';
+  if (!card) return { code: 1, message: '手牌不存在' }; // reverse §11 码1：trick==null
   const skill = playerSkillByAsset.get(card.asset);
-  if (!skill) return '未知卡';
-  if (skill.passive) return '被动卡不可主动使用';
-  if (card.faceDown) return '障眼洗牌：背面朝上不可用'; // spec §5 障眼洗牌
-  if (state.modifiers.sealedHandIndexes.includes(handIndex)) return '禁止：该卡已被禁用'; // spec §5 禁止
+  if (!skill) return { code: 1, message: '未知卡' };
+  if (skill.passive) return { code: 1, message: '被动卡不可主动使用' };
+  if (card.faceDown) return { code: 7, message: '障眼洗牌：背面朝上不可用' }; // spec §5 障眼洗牌（归封印类）
+  if (state.modifiers.sealedHandIndexes.includes(handIndex)) return { code: 7, message: '禁止：该卡已被禁用' }; // reverse §11 码7：被封印
   if (state.modifiers.lockedTrickType && state.modifiers.lockedTrickType !== '__pending__'
     && card.asset !== state.modifiers.lockedTrickType) {
-    return '限制：本回合只能使用指定卡种'; // spec §5 限制
+    return { code: 5, message: '限制：本回合只能使用指定卡种' }; // reverse §11 码5：限定卡种
   }
-  // spec §4 requiredAlcohol 门槛 + §5 脑雾 +20 + §6 RequiredAlcoholOffset
+  // reverse §11 码3：醉意门槛。rank 阈值表判定（负值档=相对 alcoholMax 回退，A9 裁决，见 skillRank）；
+  // 🟡 native 另有 [+0x488] 基数与 [+0x47c] 乘区修饰（round-half-up），字段语义未定，保守保持阈值实现
   const brainFogOffset = state.modifiers.brainFog ? 20 : 0;
   const required = Math.max(0, skill.requiredAlcohol + brainFogOffset + state.nextRoundBuffs.requiredAlcoholOffset);
-  if (state.playerAlcohol < required) return `醉意不足（需 ${required}）`;
+  if (state.playerAlcohol < required) return { code: 3, message: `醉意不足（需 ${required}）` };
   if (skill.requiresUnopenedGlass && !state.glasses.some((g) => !g.consumed && !g.revealed)) {
-    return '需要未开杯';
+    return { code: 3, message: '需要未开杯' };
   }
-  if (state.modifiers.trickTax && state.coins < asm.a17_trickTaxPerCard * state.modifiers.magnitude) {
-    return '诡计税：硬币不足';
+  // reverse §11 码8：费用检查复用 GetTrickUseCoinCost（递增税制闭环）
+  if (state.modifiers.trickTax && state.coins < trickUseCoinCost(state, asm)) {
+    return { code: 8, message: '诡计税：硬币不足' };
   }
   return null;
+}
+
+/** 用卡条件检查（兼容字符串形式）。返回 null 表示可用，否则返回原因。 */
+export function trickUseError(state: EngineState, handIndex: number, asm: Assumptions = ASSUMPTIONS): string | null {
+  return trickUseFailure(state, handIndex, asm)?.message ?? null;
 }
 
 /**
@@ -650,12 +696,14 @@ export function playTrick(
   const rank = skillRank(card.asset, state.playerAlcohol, playerLimit(state), state.skillRankUps);
   const rankDef = skill.ranks[Math.min(rank, skill.ranks.length - 1)] ?? skill.ranks[0];
 
-  // 诡计税（spec §5 + §7 A17：每卡 10 硬币占位，双倍规则下同倍放大）
-  const tax = state.modifiers.trickTax ? asm.a17_trickTaxPerCard * state.modifiers.magnitude : 0;
+  // reverse §4（A17 证伪，递增税制）：税 = floor(coinMult × taxBase × 已用卡数)，用卡前结算；
+  // 用卡后 trickUseCount +1 → 下一张更贵
+  const tax = state.modifiers.trickTax ? trickUseCoinCost(state, asm) : 0;
 
   let next: EngineState = {
     ...state,
     coins: state.coins - tax,
+    trickUseCount: state.trickUseCount + 1,
     hand: state.hand.filter((_, i) => i !== handIndex),
     log: [...state.log, `使用「${skill.name}」rank${rank}${tax > 0 ? `（诡计税 -${tax}）` : ''}`],
   };
@@ -1001,43 +1049,72 @@ export function resolveCheer(state: EngineState, random: RandomFn = Math.random,
   // ---- spec §2.6（字节码裁决）：被动收集技能卡 —— 仅玩家喝下的酒产卡，双杯独立 ----
   let hand = [...state.hand];
   const logs: string[] = [];
-  const pushOverLimit = (asset: string) => {
-    // spec §2.6: AddCurrentSkillItemAllowOverLimit —— 允许超限加入，超限稍后强制弃牌
+  const currentLimit = handLimit(state, asm);
+  const pushCard = (asset: string, allowOverLimit: boolean) => {
+    // reverse §10（A10 裁决✅）：满手后新抽技能静默丢弃不入牌；
+    // AllowOverLimit 路径（TP 3选1/灵魂注入等）可绕过，超限后走弃牌流程
+    if (!allowOverLimit && hand.length >= currentLimit) {
+      logs.push(`手牌已满（上限 ${currentLimit}）：「${playerSkillByAsset.get(asset)?.name ?? asset}」被丢弃`);
+      return;
+    }
     const def = playerSkillByAsset.get(asset);
     hand.push({ asset, remainingTurns: def?.passive ? 2 : null, faceDown: false });
   };
+  const pushOverLimit = (asset: string) => pushCard(asset, true);
   for (const g of playerGlasses) {
     const def = drinkByAsset.get(g.drinkAsset);
     if (!def) continue;
-    // 1. native GetAdditionalSkillRandom：按 AdditionalSkills 权重抽，可能为空（§11-8 黑盒；
-    //    占位实现：权重和视为百分概率，未命中得空 —— asm.a4_drinkDrawWeightIsPercent）
+    // 1. reverse §5+§9（GetAdditionalSkillRandom 已逆向✅）：轮盘赌加权抽 —— 必抽一张（无百分比空门）；
+    //    每多一张同名卡在手，权重 × HandCountDrawDecay^张数（DA 0.7，pow 底数 clamp [0.01,1]，A4 裁决为真）；
+    //    totalWeight ≤ 0 时均匀随机兜底。
     if (def.additionalSkills.length > 0) {
-      const totalWeight = def.additionalSkills.reduce((s, e) => s + e.weight, 0);
-      const roll = clampRoll(random) * 100;
-      if (roll < totalWeight) {
+      const entries = def.additionalSkills
+        .filter((e) => playerSkillByAsset.get(e.skill))
+        .map((e) => {
+          const skill = playerSkillByAsset.get(e.skill)!;
+          const baseWeight = Math.max(0, e.weight);
+          // reverse §9：decay 缺失按 1.0（不衰减，native `if v0 >= 1.0: return weight`）
+          const decayRaw = skill.handCountDrawDecay ?? 1;
+          const decay = Math.max(0.01, Math.min(1, decayRaw));
+          const dups = hand.filter((h) => h.asset === e.skill).length;
+          const weight = dups === 0 ? baseWeight : baseWeight * Math.pow(decay, dups);
+          return { skill: e.skill, weight };
+        });
+      if (entries.length > 0) {
+        const totalWeight = entries.reduce((s, e) => s + e.weight, 0);
         let pick: string | null = null;
-        let acc = 0;
-        for (const e of def.additionalSkills) {
-          acc += e.weight;
-          if (roll < acc) { pick = e.skill; break; }
+        if (totalWeight <= 0) {
+          pick = entries[Math.floor(clampRoll(random) * entries.length)].skill; // 均匀随机兜底
+        } else {
+          let roll = clampRoll(random) * totalWeight;
+          for (const e of entries) {
+            roll -= e.weight;
+            if (roll < 0) { pick = e.skill; break; }
+          }
+          pick = pick ?? entries[entries.length - 1].skill;
         }
-        if (pick && playerSkillByAsset.get(pick)) {
-          pushOverLimit(pick);
+        const beforeLen = hand.length;
+        pushCard(pick, false);
+        if (hand.length > beforeLen) {
           logs.push(`被动收集：喝下「${def.name}」获得「${playerSkillByAsset.get(pick)?.name ?? pick}」`);
         }
       }
     }
-    // 2. AdditionalSpecialSkill 非空 → 必给，无概率（spec §2.6）
+    // 2. AdditionalSpecialSkill 非空 → 必给，无概率（spec §2.6；同受手牌上限约束 —— reverse §10）
     if (def.additionalSpecialSkill && playerSkillByAsset.get(def.additionalSpecialSkill)) {
-      pushOverLimit(def.additionalSpecialSkill);
-      logs.push(`特殊附带：获得「${playerSkillByAsset.get(def.additionalSpecialSkill)?.name ?? def.additionalSpecialSkill}」`);
+      const beforeLen = hand.length;
+      pushCard(def.additionalSpecialSkill, false);
+      if (hand.length > beforeLen) {
+        logs.push(`特殊附带：获得「${playerSkillByAsset.get(def.additionalSpecialSkill)?.name ?? def.additionalSpecialSkill}」`);
+      }
     }
   }
   // 3. DrawCardEffects（卡效果注入的抽卡，如碎杯破局/重置一饮附加查验）：全量加入后清空（spec §2.6 Array_Clear）
+  //    同受手牌上限约束（reverse §10 静默丢弃）；TP 3选1/灵魂注入属 AllowOverLimit 路径不受影响
   for (const bonus of state.pendingTrick.pendingDrawBonuses) {
     for (let i = 0; i < bonus.count; i += 1) {
       if (clampRoll(random) * 100 < bonus.chance) {
-        pushOverLimit(bonus.asset);
+        pushCard(bonus.asset, false);
         logs.push('附加抽卡：获得查验');
       }
     }
@@ -1098,7 +1175,7 @@ export function resolveCheer(state: EngineState, random: RandomFn = Math.random,
   }
   if (bartenderBust) {
     // spec §2.10 BustBartender：胜利 + CalcVictoryCoinReward（§11-2 native 黑盒占位）+ 继续/离开选择
-    const reward = victoryReward(state, asm);
+    const reward = victoryReward(base, asm); // reverse §2：醉意取结算后值
     let next: EngineState = {
       ...base,
       coins: state.coins + reward,
@@ -1158,11 +1235,18 @@ export function agePassiveCards(hand: HandCard[]): HandCard[] {
     .filter((h) => h.remainingTurns === null || h.remainingTurns > 0);
 }
 
-/** spec §7/§11-2：胜利硬币 —— native CalcVictoryCoinReward() 一次算（黑盒）。
- *  占位公式 40+level×15+round×10「证伪风险高」（A16），双倍/三倍硬币也翻倍，仅供测试闭环。 */
+/** reverse §2（CalcVictoryCoinReward 已逆向✅，A16 正式证伪）：
+ *  胜利硬币 = floor(coinMult × (双方醉意和 + min(5, X)))，再 clamp int32。
+ *  🟡 X 语义未定（native [+0x2d0][+0xd0]，疑为剩余回合/连击类计数；对象缺失兜底 5、上限 5）
+ *  —— 保守按 native 兜底 5 实现（asm.victoryBonusDefault）。
+ *  🟡 coinMult 为通用费用乘区（finite_or_1），无双倍规则叠加证据；
+ *  灵魂 coinGainedMultiplier 属本引擎灵魂层修饰，叠乘保留。 */
 export function victoryReward(state: EngineState, asm: Assumptions = ASSUMPTIONS): number {
-  const base = asm.a16_rewardBase + state.levelIndex * asm.a16_rewardPerLevel + state.roundIndex * asm.a16_rewardPerRound;
-  return Math.round(base * state.modifiers.magnitude * state.nextRoundBuffs.coinGainedMultiplier);
+  const x = Math.min(asm.victoryBonusCap, asm.victoryBonusDefault);
+  // reverse §2：双方醉意读取的是结算后 DrinkerStatus[+0x124] —— 调用方须传结算后状态
+  const total = (state.playerAlcohol + state.bartenderAlcohol) * asm.coinMult1 + x * asm.coinMult1;
+  const floored = Math.max(0, Math.floor(total));
+  return Math.round(floored * state.nextRoundBuffs.coinGainedMultiplier);
 }
 
 /** spec §2.8（A15 证实 3 候选）：TP 免费 3 选 1 的候选抽取 —— 加权在 native，占位按 randomDrawRate 加权取 3 张不重复主动卡 */
@@ -1201,7 +1285,7 @@ export function chooseTpCard(state: EngineState, index: number, asm: Assumptions
 
 /**
  * spec §2.6（字节码裁决）：手牌超限强制弃牌 —— EnterDiscardMode 等待 OnDiscardConfirmed。
- * 玩家手动弃牌弃到上限内；上限数值在 native（A10 仍未定，占位 asm.a10_handLimitBase）。
+ * 玩家手动弃牌弃到上限内；上限 = 等级表+加成（reverse §10 已裁决）。
  */
 export function discardCards(state: EngineState, indexes: number[], asm: Assumptions = ASSUMPTIONS): EngineState {
   if (state.phase !== 'discardMode') return state;
@@ -1246,14 +1330,38 @@ function finishGame(state: EngineState, winner: 'goddess' | 'draw', asm: Assumpt
 
 // ---------- spec §2.7 女神规则提案（字节码裁决：A5 证伪，Accept/付费 Change 两键） ----------
 
-/** 换规则费用占位（§11-6 native 黑盒 GetFamRuleChangeCost）：base × (次数+1)，asm.famRuleChangeCostBase=10 起 */
+/** reverse §15（GetFamRuleChangeCost 已逆向✅🟡）：换规则费用 =
+ *  floor(当前提案条目自带 ChangeCost × coinMult1 × coinMult2)。
+ *  DA 实测：单规则 50-300，combo 140-350 —— 不是统一常数。
+ *  🟡 "换的次数越多越贵"递增细则未完全确认（[+0x678] 计数参与但乘法结构 🟡）
+ *  —— 保守实现仅条目价 × 乘区，不加次数递增。
+ *  双规则提案取两者 max（🟡 实现补充：native 对组合按 combo 条目价，此处无双规则条目时兜底）。 */
 export function famRuleChangeCost(state: EngineState, asm: Assumptions = ASSUMPTIONS): number {
-  return asm.famRuleChangeCostBase * (state.famRuleChangeCount + 1);
+  const level = levels[state.levelIndex] ?? levels[0];
+  let entryCost: number | null = null;
+  if (state.proposedRules.length >= 2) {
+    // 组合提案：查 combo 条目 ChangeCost
+    const [a, b] = state.proposedRules;
+    const combo = level.famSkillCombos.find((c) =>
+      (c.skillA === a && c.skillB === b) || (c.skillA === b && c.skillB === a));
+    if (combo) entryCost = combo.changeCost;
+  }
+  if (entryCost === null) {
+    const costs = state.proposedRules
+      .map((r) => level.famSkillItems.find((e) => e.skill === r)?.changeCost)
+      .filter((c): c is number => typeof c === 'number');
+    entryCost = costs.length > 0 ? Math.max(...costs) : asm.famRuleChangeFallbackCost;
+  }
+  return Math.max(0, Math.floor(entryCost * finiteOrOne(asm.coinMult1) * finiteOrOne(asm.coinMult2)));
 }
 
 /**
- * spec §2.7（字节码裁决）：提案生成 —— native SelectRandomFamSkillItem() 加权抽取（§11-5）。
- * 连携伙伴由 native GetSuggestedFamSkillPartnerID() 给出；占位实现沿用关卡权重表 + FamSkillComboBaseChance。
+ * reverse §13（SelectRandomFamSkillItem + 连携 已逆向✅🟡）：
+ * 1. 候选权重 = entryWeight × scalingMult（FamAlcoholHalfDouble → 梵醉意过半权重 ×2）
+ *    —— 醉意百分比门槛检查（ruleAvail）的 [+0x150] 归属 🟡 未确认，保守不做门槛过滤
+ * 2. 连携判定：P(combo) = FamSkillComboBaseChance(L2=0.4) × 梵醉意比例，
+ *    与 [0,1) 均匀随机比较；触发 → 从 combos 加权抽（组合整体成提案）；
+ *    未触发 → 单规则轮盘赌
  * 每轮 Cheer 后自动提案（状态链 DrawCard → SuggestChangeRules）。
  */
 export function proposeRules(state: EngineState, random: RandomFn = Math.random): EngineState {
@@ -1262,32 +1370,36 @@ export function proposeRules(state: EngineState, random: RandomFn = Math.random)
   if (entries.length === 0) {
     return { ...state, phase: 'ruleProposal', proposedRules: [], proposedChangeCost: 0 };
   }
-  const picked = pickWeighted(entries, random);
-  const rules = [picked.skill];
 
-  // spec §2.7 连携：FamSkillComboBaseChance（L2 0.4/L3 0.7/L4 1.0）消费点在 native，占位沿用
-  const comboChance = level.famSkillComboBaseChance ?? 0;
-  if (comboChance > 0 && clampRoll(random) < comboChance && level.famSkillCombos.length > 0) {
-    const comboPool = level.famSkillCombos.filter((c) => !c.randomPair);
-    if (comboPool.length > 0) {
-      const combo = pickWeighted(comboPool, random);
-      const partner = combo.skillA === picked.skill ? combo.skillB : combo.skillA;
-      if (partner && partner !== picked.skill && famRuleByAsset.get(partner)) {
-        rules.push(partner);
-      }
-    } else {
-      const others = entries.filter((e) => e.skill !== picked.skill);
-      if (others.length > 0) rules.push(pickWeighted(others, random).skill);
-    }
+  // reverse §13：scalingMult —— HalfDouble 且梵醉意*2 ≥ 上限 → 权重 ×2
+  const halfDrunk = state.bartenderAlcohol * 2 >= state.bartenderLimit;
+  const scaled = entries.map((e) => ({
+    ...e,
+    weight: Math.max(0, e.weight) * (e.weightScaling === 'FamAlcoholHalfDouble' && halfDrunk ? 2 : 1),
+  }));
+
+  let rules: string[];
+  // reverse §13：连携概率 = 基础率 × 梵醉意比例（clamp01）
+  const comboChance = Math.min(1, Math.max(0, level.famSkillComboBaseChance ?? 0));
+  const drunkRatio = state.bartenderLimit > 0
+    ? Math.min(1, Math.max(0, state.bartenderAlcohol / state.bartenderLimit))
+    : 0;
+  const combos = level.famSkillCombos.filter((c) => !c.randomPair && c.skillA && c.skillB
+    && famRuleByAsset.get(c.skillA!) && famRuleByAsset.get(c.skillB!));
+  if (comboChance * drunkRatio > clampRoll(random) && combos.length > 0) {
+    const combo = pickWeighted(combos.map((c) => ({ ...c, weight: c.weight })), random);
+    rules = [combo.skillA!, combo.skillB!];
+  } else {
+    rules = [pickWeighted(scaled, random).skill];
   }
 
-  return {
+  const proposed: EngineState = {
     ...state,
     phase: 'ruleProposal',
     proposedRules: rules,
-    proposedChangeCost: famRuleChangeCost(state),
     log: [...state.log, `女神提案规则：${rules.map((r) => famRuleByAsset.get(r)?.name ?? r).join(' + ')}`],
   };
+  return { ...proposed, proposedChangeCost: famRuleChangeCost(proposed) };
 }
 
 /** spec §2.7（字节码裁决）：Accept —— 只有 Accept 路径有 ApplyFamSkill。
@@ -1474,6 +1586,9 @@ function openBattle(
     waitingOn: null,
     rerollCount: 0,
     famRuleChangeCount: 0,
+    // reverse §4：诡计税计数随每场重置（🟡 native count 归属回合/场次未定，保守按场）
+    trickUseCount: 0,
+    playerLevel: state.playerLevel, // 玩家等级跨场保留
     tpCardOptions: [],
     discardReturnPhase: null,
     pendingTrick: {

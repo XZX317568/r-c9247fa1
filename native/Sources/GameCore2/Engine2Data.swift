@@ -167,6 +167,7 @@ private struct RawLevel: Decodable {
         let skill: String?
         let weight: Double?
         let changeCost: Double?
+        let weightScaling: String?
     }
 
     struct RawCombo: Decodable {
@@ -174,6 +175,7 @@ private struct RawLevel: Decodable {
         let SkillItem: AnyCodable?
         let PartnerSkillItem: AnyCodable?
         let Weight: Double?
+        let ChangeCost: Double?
     }
 }
 
@@ -347,7 +349,8 @@ public final class E2GameData {
                 requireScriptApproval: ac["bRequireScriptApproval"]?.e2Bool == true,
                 requiredLevelWinCount: ac["RequiredLevelWinCount"]?.e2Number.map { Int($0) },
                 famSkillItems: (l.famSkillItems ?? []).map { e in
-                    E2FamSkillEntry(skill: e.skill ?? "", weight: e.weight ?? 0, changeCost: e.changeCost ?? 0)
+                    E2FamSkillEntry(skill: e.skill ?? "", weight: e.weight ?? 0, changeCost: e.changeCost ?? 0,
+                        weightScaling: e.weightScaling ?? "None")
                 },
                 famSkillComboBaseChance: l.famSkillComboBaseChance,
                 famSkillCombos: (l.famSkillCombos ?? []).map { c in
@@ -355,7 +358,8 @@ public final class E2GameData {
                         skillA: refAsset(c.SkillItem),
                         skillB: refAsset(c.PartnerSkillItem),
                         weight: c.Weight ?? 1,
-                        randomPair: c.bRandomPair == true
+                        randomPair: c.bRandomPair == true,
+                        changeCost: c.ChangeCost ?? 0
                     )
                 },
                 battleBgmByAlcohol: (l.battleBgmByAlcohol ?? []).compactMap { b in
