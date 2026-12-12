@@ -21,10 +21,23 @@ const seqRandom = (values: number[]) => {
 };
 
 describe('dialogueData 生成结构', () => {
-  it('六个表全部进管道', () => {
+  it('六个表+system(EPILOGUE 限定)全部进管道', () => {
     const tables = new Set(data.entries.map((e) => e.table));
-    expect(tables).toEqual(new Set(['bartalk', 'battle', 'event', 'past', 'endingcall', 'bar_femme']));
+    expect(tables).toEqual(new Set(['bartalk', 'battle', 'event', 'past', 'endingcall', 'bar_femme', 'system']));
     expect(data.entries.length).toBeGreaterThan(700);
+  });
+
+  it('EPILOGUE 五键入库且有中文（移植补充翻译 —— 原作 zh-hans 实测为空）', () => {
+    const ep = data.entries.filter((e) => e.table === 'system');
+    expect(ep.map((e) => e.key).sort()).toEqual([
+      'EPILOGUE_000_000', 'EPILOGUE_000_010', 'EPILOGUE_000_020', 'EPILOGUE_010_000', 'EPILOGUE_010_010',
+    ]);
+    for (const e of ep) {
+      expect(e.zh.length, e.key).toBeGreaterThan(0);
+      expect(/[一-鿿]/.test(e.zh), `${e.key} 应为中文补充翻译`).toBe(true);
+    }
+    // system 表只收 EPILOGUE —— SYS_* UI 文案不进剧情库
+    expect(data.entries.filter((e) => e.table === 'system').every((e) => e.key.startsWith('EPILOGUE'))).toBe(true);
   });
 
   it('BarTalk 文本 key 与语音同名对应（管道侦察结论）', () => {

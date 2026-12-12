@@ -6507,6 +6507,51 @@
       "sentence": "000",
       "table": "bar_femme",
       "hasAudio": true
+    },
+    {
+      "key": "EPILOGUE_000_000",
+      "zh": "人有两次诞生。\n第一次是为了存在，第二次是为了活着。",
+      "group": "EPILOGUE_000",
+      "phase": null,
+      "sentence": "000",
+      "table": "system",
+      "hasAudio": false
+    },
+    {
+      "key": "EPILOGUE_000_010",
+      "zh": "现实太苦了吗？活着太累了吗？\n嘻嘻。那么，第二次就再等等吧。",
+      "group": "EPILOGUE_000",
+      "phase": null,
+      "sentence": "010",
+      "table": "system",
+      "hasAudio": false
+    },
+    {
+      "key": "EPILOGUE_000_020",
+      "zh": "干杯，达令！",
+      "group": "EPILOGUE_000",
+      "phase": null,
+      "sentence": "020",
+      "table": "system",
+      "hasAudio": false
+    },
+    {
+      "key": "EPILOGUE_010_000",
+      "zh": "能和你干杯，我真的很开心，达令。",
+      "group": "EPILOGUE_010",
+      "phase": null,
+      "sentence": "000",
+      "table": "system",
+      "hasAudio": false
+    },
+    {
+      "key": "EPILOGUE_010_010",
+      "zh": "谢谢你存在于这个世界。",
+      "group": "EPILOGUE_010",
+      "phase": null,
+      "sentence": "010",
+      "table": "system",
+      "hasAudio": false
     }
   ],
   "bartalkGroups": {

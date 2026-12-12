@@ -66,6 +66,17 @@ public struct E2EventTriggerContext {
     public var winner: String?
     public var played: (String) -> Bool
     public var endingId: String?
+    // —— 2026-12-12 结局分流/触发器补全新增状态快照（默认值为关闭态，对照 TS EventTriggerContext）——
+    public var keyItems: [String] = []
+    public var keysGained: [String] = []
+    public var fragmentJustSpat: Bool = false
+    public var overkillWins: Int = 0
+    public var fateChoicePending: Bool = false
+    public var hellgateChoicePending: Bool = false
+    public var hellRecallPending: Bool = false
+    public var selfDestructJustNow: Bool = false
+    public var unlockedEndings: [String] = []
+    public var levelAdvanced: Bool = false
 
     public init(firstLaunch: Bool, levelIndex: Int, levelWinCount: Int, prevPhase: String,
                 nextPhase: String, winner: String?, played: @escaping (String) -> Bool, endingId: String?) {
@@ -80,37 +91,72 @@ public struct E2EventTriggerContext {
     }
 }
 
-/// 一次性剧情事件触发判定（对照 TS eventsForTransition）。
-/// 证据链：
-///  - EVE_000：CS_EVENT_000_00/01 原作 new game 开场（实测·高置信）
-///  - EVE_010：CS_EVENT_010_00 注释「ファムに初回勝利時」，由 CS_Battle_Win 调用（高置信）
-///  - EVE_110：CS_EVENT_110_00 注释「LEVEL3 の最終勝利（3 勝目）」（高置信）
-///  - EVE_230：CS_EVENT_230_00 注释「LEVEL4 の最終勝利（3 勝目）」（高置信）
-///  - EVE_END02：通关胜利统一映射脱出结局（推断·低置信：原作 END 分流条件
-///    依赖探索模式收集要素，本移植无探索模式）
+/// 一次性剧情事件触发判定（对照 TS eventsForTransition —— 2026-12-12 结局分流版）。
+/// 证据链全部转写自 CS 脚本注释（docs/剧情事件侦察.md 详录）：实证条目标脚本名，推断条目标推断。
 public enum E2EventTriggers {
     public static func eventsForTransition(_ ctx: E2EventTriggerContext) -> [String] {
         var ids: [String] = []
+        func enter(_ phase: String) -> Bool { ctx.prevPhase != phase && ctx.nextPhase == phase }
 
+        // 首次启动开场（原作：new game → 探索入店 → 开场白 → 第一战）
         if ctx.firstLaunch && !ctx.played("EVE_000") {
             ids.append("EVE_000")
         }
 
-        if ctx.prevPhase != "continueOrLeave" && ctx.nextPhase == "continueOrLeave" && !ctx.played("EVE_010") {
-            ids.append("EVE_010")
+        // ---- 钥匙契约事件（CS_EVENT_030/050 实证·高置信） ----
+        if ctx.keysGained.contains("DA_KeyItem_Silver") && !ctx.played("EVE_030") { ids.append("EVE_030") }
+        if ctx.keysGained.contains("DA_KeyItem_Gold") && !ctx.played("EVE_050") { ids.append("EVE_050") }
+
+        // ---- 战斗开场演出（LevelAdvanced 首战冒头 —— CS_EVENT_040_01/070_01/220_01 实证） ----
+        if ctx.levelAdvanced && enter("playDrinkToBoard") {
+            if ctx.levelIndex == 1 && !ctx.played("EVE_040") { ids.append("EVE_040") }
+            if ctx.levelIndex == 2 {
+                if !ctx.played("EVE_060") { ids.append("EVE_060") }
+                if !ctx.played("EVE_070") { ids.append("EVE_070") }
+            }
+            if ctx.levelIndex == 3 && !ctx.played("EVE_220") { ids.append("EVE_220") }
+            if ctx.levelIndex == 4 && !ctx.played("EVE_CHALLENGE_000") { ids.append("EVE_CHALLENGE_000") }
         }
 
-        if ctx.nextPhase == "continueOrLeave" && ctx.prevPhase != "continueOrLeave" {
-            if ctx.levelIndex == 2 && ctx.levelWinCount >= 3 && !ctx.played("EVE_110") {
-                ids.append("EVE_110")
-            }
-            if ctx.levelIndex == 3 && ctx.levelWinCount >= 3 && !ctx.played("EVE_230") {
-                ids.append("EVE_230")
-            }
+        // ---- 胜利结算系 ----
+        if enter("continueOrLeave") {
+            // 碎片吐出最先播（CS_EVENT_GoddessFragment_00 实证「ほかの勝利イベントより前」）
+            if ctx.fragmentJustSpat && !ctx.played("EVE_GoddessFragment") { ids.append("EVE_GoddessFragment") }
+            if !ctx.played("EVE_010") { ids.append("EVE_010") }
+            if ctx.levelIndex == 2 && ctx.levelWinCount >= 3 && !ctx.played("EVE_110") { ids.append("EVE_110") }
+            if ctx.levelIndex == 3 && ctx.levelWinCount >= 3 && !ctx.played("EVE_230") { ids.append("EVE_230") }
+            // EVE_080 超醉胜利（原作在胜利台本内 —— 本移植作为追加事件，推断·中置信）
+            if ctx.overkillWins > 0 && ctx.levelIndex >= 2 && !ctx.played("EVE_080") { ids.append("EVE_080") }
         }
 
-        if ctx.nextPhase == "victory" && ctx.prevPhase != "victory" && !ctx.played("EVE_END02") {
-            ids.append("EVE_END02")
+        // ---- 地狱之门 / 回想链（选择支驱动，CS_EVENT_120/200 实证） ----
+        if ctx.hellgateChoicePending { ids.append("EVE_120") } // 门分支可重复（原作实证「話しかけるたびにここへ来る」）
+        if ctx.hellRecallPending { ids.append("EVE_200") } // 回想链可重复
+
+        // ---- 结局事件按 endingId 精确分流（CS 实证 —— 取代旧统一低置信映射） ----
+        if let endingId = ctx.endingId {
+            let endingEvent: [String: String] = [
+                "T_ENDING_000": "EVE_020",   // END_000/平手 —— 最接近的死亡演出
+                "T_ENDING_010": "EVE_020",   // END_010/败北（原作残机尽败北 CS_EVENT_020_00 实证）
+                "T_ENDING_040": "EVE_END05",   // END_040 DARLING DIED（实证）
+                "T_ENDING_050": "EVE_END06",     // END_050 SELF-POLLUTION（实证）
+                "T_ENDING_060": "EVE_END07",  // END_060 PANDORA（实证 —— 原创替代标注见 Engine2Search）
+                "T_ENDING_020": "EVE_END02",     // END_020 RIVEDER LE STELLE（实证）
+                "T_ENDING_030": "EVE_END03",     // END_030 COCYTUS（实证）
+                "T_ENDING_070": "EVE_END08",     // END_070 BEHOLD, HELL IS WITHIN YOU（实证）
+                "T_ENDING_080": "EVE_END09",     // END_080 GODDESS REGAINED（实证）
+                "T_ENDING_090": "EVE_END10",     // END_090 PARADISE LOST（实证；StaffRoll+EPILOGUE 链接续）
+                "T_ENDING_100": "EVE_CHALLENGE_100", // END_100 A TOAST TO HELL（实证）
+            ]
+            if let ev = endingEvent[endingId], !ctx.played(ev) { ids.append(ev) }
+            // END10 实证顺序（CS_EVENT_END10_00）：EVE_END10 → StaffRoll → EPILOGUE
+            if endingId == "T_ENDING_090" {
+                if !ctx.played("EVE_STAFFROLL") { ids.append("EVE_STAFFROLL") }
+                if !ctx.played("EVE_EPILOGUE") { ids.append("EVE_EPILOGUE") } // EPILOGUE_000 系实证
+            }
+            if endingId == "T_ENDING_100" && !ctx.played("EVE_EPILOGUE_CHALLENGE") {
+                ids.append("EVE_EPILOGUE_CHALLENGE") // EPILOGUE_010 系实证（CHALLENGE_100 無音 C088）
+            }
         }
 
         return ids

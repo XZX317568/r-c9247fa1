@@ -68,6 +68,28 @@ final class E2EventTests: XCTestCase {
         }
     }
 
+    func testEpilogueSplitEvents() {
+        // EPILOGUE 拆分（实证顺序：END10→StaffRoll→EPILOGUE 000 系；CHALLENGE_100→EPILOGUE 010 系）
+        XCTAssertEqual(data.event("EVE_END10")?.lines.map { $0.key }, ["EVE_END10_000", "EVE_END10_010"])
+        XCTAssertEqual(data.event("EVE_EPILOGUE")?.lines.map { $0.key },
+                       ["EPILOGUE_000_000", "EPILOGUE_000_010", "EPILOGUE_000_020"])
+        XCTAssertEqual(data.event("EVE_EPILOGUE_CHALLENGE")?.lines.map { $0.key },
+                       ["EPILOGUE_010_000", "EPILOGUE_010_010"])
+    }
+
+    func testStaffrollEvent() {
+        // 职员表合成事件（DA_StaffRoll_Ending 实证；只含非空文本行）
+        guard let sr = data.event("EVE_STAFFROLL") else {
+            XCTFail("EVE_STAFFROLL missing")
+            return
+        }
+        XCTAssertGreaterThanOrEqual(sr.lines.count, 10)
+        XCTAssertEqual(sr.lines.first?.text, "PUKEY GODDESS SHOT TRICK")
+        for line in sr.lines {
+            XCTAssertFalse(line.text.isEmpty)
+        }
+    }
+
     // MARK: - 触发映射（对照 TS）
 
     func testFirstLaunchTriggersEve000() {
@@ -98,10 +120,93 @@ final class E2EventTests: XCTestCase {
         ).contains("EVE_110"))
     }
 
-    func testVictoryTriggersEnd02() {
-        XCTAssertTrue(E2EventTriggers.eventsForTransition(
-            makeCtx(nextPhase: "victory", winner: "player")
-        ).contains("EVE_END02"))
+    func testEndingPreciseBranching() {
+        // 结局按 endingId 精确分流（CS 实证 —— 对照 TS eventsForTransition 2026-12-12 版）
+        XCTAssertTrue(E2EventTriggers.eventsForTransition(makeCtx(nextPhase: "gameOver", endingId: "T_ENDING_020")).contains("EVE_END02"))
+        XCTAssertTrue(E2EventTriggers.eventsForTransition(makeCtx(nextPhase: "gameOver", endingId: "T_ENDING_030")).contains("EVE_END03"))
+        XCTAssertFalse(E2EventTriggers.eventsForTransition(makeCtx(nextPhase: "gameOver", endingId: "T_ENDING_030")).contains("EVE_END02"))
+        XCTAssertTrue(E2EventTriggers.eventsForTransition(makeCtx(nextPhase: "gameOver", endingId: "T_ENDING_070")).contains("EVE_END08"))
+        XCTAssertTrue(E2EventTriggers.eventsForTransition(makeCtx(nextPhase: "gameOver", endingId: "T_ENDING_080")).contains("EVE_END09"))
+        XCTAssertTrue(E2EventTriggers.eventsForTransition(makeCtx(nextPhase: "gameOver", endingId: "T_ENDING_090")).contains("EVE_END10"))
+        XCTAssertTrue(E2EventTriggers.eventsForTransition(makeCtx(nextPhase: "victory", endingId: "T_ENDING_100")).contains("EVE_CHALLENGE_100"))
+        XCTAssertTrue(E2EventTriggers.eventsForTransition(makeCtx(nextPhase: "gameOver", endingId: "T_ENDING_050")).contains("EVE_END06"))
+        XCTAssertTrue(E2EventTriggers.eventsForTransition(makeCtx(nextPhase: "gameOver", endingId: "T_ENDING_040")).contains("EVE_END05"))
+    }
+
+    func testEnd090QueuesStaffrollAndEpilogue() {
+        // END10 实证顺序（CS_EVENT_END10_00）：EVE_END10 → StaffRoll → EPILOGUE_000 系
+        let ids = E2EventTriggers.eventsForTransition(makeCtx(nextPhase: "gameOver", endingId: "T_ENDING_090"))
+        XCTAssertTrue(ids.contains("EVE_END10"))
+        XCTAssertTrue(ids.contains("EVE_STAFFROLL"))
+        XCTAssertTrue(ids.contains("EVE_EPILOGUE"))
+        if let end10 = ids.firstIndex(of: "EVE_END10"), let sr = ids.firstIndex(of: "EVE_STAFFROLL"), let ep = ids.firstIndex(of: "EVE_EPILOGUE") {
+            XCTAssertLessThan(end10, sr)
+            XCTAssertLessThan(sr, ep)
+        }
+        // END_100 的 EPILOGUE 010 系（CHALLENGE_100 实证 · 無音 BGM C088）
+        let ids100 = E2EventTriggers.eventsForTransition(makeCtx(nextPhase: "victory", endingId: "T_ENDING_100"))
+        XCTAssertTrue(ids100.contains("EVE_EPILOGUE_CHALLENGE"))
+    }
+
+    func testKeyContractEvents() {
+        // EVE_030/050：钥匙契约后会话（CS_EVENT_030/050 实证）
+        var ctx = makeCtx()
+        ctx.keysGained = ["DA_KeyItem_Silver"]
+        XCTAssertTrue(E2EventTriggers.eventsForTransition(ctx).contains("EVE_030"))
+        ctx.keysGained = ["DA_KeyItem_Gold"]
+        XCTAssertTrue(E2EventTriggers.eventsForTransition(ctx).contains("EVE_050"))
+        ctx.keysGained = []
+        XCTAssertFalse(E2EventTriggers.eventsForTransition(ctx).contains("EVE_030"))
+    }
+
+    func testLevelAdvancedBattleStartEvents() {
+        // LevelAdvanced 首战冒头（CS_EVENT_040_01/070_01/220_01 实证）
+        var ctx = makeCtx(nextPhase: "playDrinkToBoard")
+        ctx.levelAdvanced = true
+        ctx.levelIndex = 1
+        XCTAssertTrue(E2EventTriggers.eventsForTransition(ctx).contains("EVE_040"))
+        ctx.levelIndex = 2
+        let l3 = E2EventTriggers.eventsForTransition(ctx)
+        XCTAssertTrue(l3.contains("EVE_060"))
+        XCTAssertTrue(l3.contains("EVE_070"))
+        ctx.levelIndex = 3
+        XCTAssertTrue(E2EventTriggers.eventsForTransition(ctx).contains("EVE_220"))
+        ctx.levelIndex = 4
+        XCTAssertTrue(E2EventTriggers.eventsForTransition(ctx).contains("EVE_CHALLENGE_000"))
+        // 非晋级不触发
+        var noAdv = makeCtx(nextPhase: "playDrinkToBoard")
+        noAdv.levelIndex = 1
+        noAdv.levelAdvanced = false
+        XCTAssertFalse(E2EventTriggers.eventsForTransition(noAdv).contains("EVE_040"))
+    }
+
+    func testFragmentSpitOrderedFirst() {
+        // 碎片吐出先于其他胜利事件（CS_EVENT_GoddessFragment_00 实证「ほかの勝利イベントより前」）
+        var ctx = makeCtx(levelIndex: 2, levelWinCount: 3, nextPhase: "continueOrLeave")
+        ctx.fragmentJustSpat = true
+        let ids = E2EventTriggers.eventsForTransition(ctx)
+        XCTAssertTrue(ids.contains("EVE_GoddessFragment"))
+        if let frag = ids.firstIndex(of: "EVE_GoddessFragment"), let e110 = ids.firstIndex(of: "EVE_110") {
+            XCTAssertLessThan(frag, e110)
+        }
+    }
+
+    func testOverkillWinEve080() {
+        var ctx = makeCtx(levelIndex: 2, levelWinCount: 1, nextPhase: "continueOrLeave")
+        ctx.overkillWins = 1
+        XCTAssertTrue(E2EventTriggers.eventsForTransition(ctx).contains("EVE_080"))
+        ctx.levelIndex = 0
+        XCTAssertFalse(E2EventTriggers.eventsForTransition(ctx).contains("EVE_080"))
+    }
+
+    func testBranchPendingEventsRepeatable() {
+        // 地狱之门/回想链由选择支驱动，可重复触发（原作实证「話しかけるたびにここへ来る」）
+        var ctx = makeCtx(playedIds: ["EVE_120"])
+        ctx.hellgateChoicePending = true
+        XCTAssertTrue(E2EventTriggers.eventsForTransition(ctx).contains("EVE_120"))
+        var recall = makeCtx(playedIds: ["EVE_200"])
+        recall.hellRecallPending = true
+        XCTAssertTrue(E2EventTriggers.eventsForTransition(recall).contains("EVE_200"))
     }
 
     func testNormalTurnNoEvents() {

@@ -92,15 +92,15 @@ export const famSkillByAsset = new Map(allFamSkills.map((s) => [s.asset, s]));
 export const soulByAsset = new Map(allSouls.map((s) => [s.asset, s]));
 
 export const endingThumbnails = [
-  { id: 'T_ENDING_000', title: '结局 000 · 宿醉初醒' },
-  { id: 'T_ENDING_010', title: '结局 010 · 地狱酒馆常客' },
-  { id: 'T_ENDING_020', title: '结局 020 · 女神的微醺' },
-  { id: 'T_ENDING_030', title: '结局 030 · 银匙之约' },
-  { id: 'T_ENDING_040', title: '结局 040 · 灵魂契约' },
-  { id: 'T_ENDING_050', title: '结局 050 · 深渊干杯' },
-  { id: 'T_ENDING_060', title: '结局 060 · 恶魔敕令' },
-  { id: 'T_ENDING_070', title: '结局 070 · 傲慢之杯' },
-  { id: 'T_ENDING_080', title: '结局 080 · 暴食盛宴' },
-  { id: 'T_ENDING_090', title: '结局 090 · 秩序重构' },
-  { id: 'T_ENDING_100', title: '结局 100 · 真结局 · 破晓之杯' },
+  { id: 'T_ENDING_000', title: '结局 000 · 永劫沉沦 PERDITION' },
+  { id: 'T_ENDING_010', title: '结局 010 · 沉沦卢苏里亚 LUSSURIA' },
+  { id: 'T_ENDING_020', title: '结局 020 · 重见繁星 RIVEDER LE STELLE' },
+  { id: 'T_ENDING_030', title: '结局 030 · 极寒冰狱 COCYTUS' },
+  { id: 'T_ENDING_040', title: '结局 040 · 达令之死 DARLING DIED' },
+  { id: 'T_ENDING_050', title: '结局 050 · 自我污染 SELF-POLLUTION' },
+  { id: 'T_ENDING_060', title: '结局 060 · 潘多拉之盒 PANDORA’S BOX' },
+  { id: 'T_ENDING_070', title: '结局 070 · 心生地狱 BEHOLD, HELL IS WITHIN YOU' },
+  { id: 'T_ENDING_080', title: '结局 080 · 女神重临 GODDESS REGAINED' },
+  { id: 'T_ENDING_090', title: '结局 090 · 失乐园 PARADISE LOST' },
+  { id: 'T_ENDING_100', title: '结局 100 · 为地狱干杯 A TOAST TO HELL' },
 ];

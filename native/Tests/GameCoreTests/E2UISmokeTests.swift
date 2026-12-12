@@ -164,7 +164,7 @@ final class E2UISmokeTests: XCTestCase {
             case .gameOver:
                 // 一局结束：验证 unlockedEndings 记录，失败优先再战（spec §2.9）
                 if state.winner == .goddess {
-                    XCTAssertTrue(state.unlockedEndings.contains("T_ENDING_010") || state.unlockedEndings.contains("T_ENDING_END05"))
+                    XCTAssertTrue(state.unlockedEndings.contains("T_ENDING_010") || state.unlockedEndings.contains("T_ENDING_040"))
                     state = Engine2.retryAfterDefeat(data: data, state: state)
                 } else {
                     state = Engine2.newBattle(data: data, difficulty: .normal)

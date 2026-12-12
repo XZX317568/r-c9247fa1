@@ -1491,4 +1491,125 @@ final class Engine2Tests: XCTestCase {
         // 0 表示用默认值（不视为覆写）
         XCTAssertEqual(Engine2.rerollCostBase(data: data, state: Engine2.newBattle(data: data, levelIndex: 4, roundIndex: 0, random: rng(0.5))), 50)
     }
+    // MARK: - 2026-12-12 结局分流系统（CS 脚本实证链 —— 对照 TS engine.test.ts）
+
+    func testHellgateDoorEndings() {
+        var s = Engine2.newBattle(data: data, levelIndex: 2, roundIndex: 2, random: rng(0.5))
+        s.phase = .exploring
+        s.hellgateChoicePending = true
+        let door = Engine2.hellgateChoice(data: data, state: s, choice: .door, random: rng(0.5))
+        XCTAssertEqual(door.phase, .gameOver)
+        XCTAssertTrue(door.unlockedEndings.contains("T_ENDING_020"))
+        XCTAssertFalse(door.unlockedEndings.contains("T_ENDING_030"))
+        // 集齐诅咒之魂Ⅰ~Ⅲ → END_030 COCYTUS 分流（END02 IF HasEscapeSpecialSoul 实证）
+        var cursed = s
+        cursed.ownedSouls = ["DA_Soul_Unique_Ice01", "DA_Soul_Unique_Ice02", "DA_Soul_Unique_Ice03"]
+        let door2 = Engine2.hellgateChoice(data: data, state: cursed, choice: .door, random: rng(0.5))
+        XCTAssertTrue(door2.unlockedEndings.contains("T_ENDING_030"))
+        XCTAssertFalse(door2.unlockedEndings.contains("T_ENDING_020"))
+    }
+
+    func testHellgateCloseHellGating() {
+        var s = Engine2.newBattle(data: data, levelIndex: 2, roundIndex: 2, random: rng(0.5))
+        s.phase = .exploring
+        s.hellgateChoicePending = true
+        // 无碎片且未见 END_020 不可选（PAF-766 实证）→ 待决保持
+        let denied = Engine2.hellgateChoice(data: data, state: s, choice: .closeHell, random: rng(0.5))
+        XCTAssertFalse(denied.hellRecallPending)
+        XCTAssertTrue(denied.hellgateChoicePending)
+        var withFrag = s
+        withFrag.keyItems = ["DA_KeyItem_GoddessFragment"]
+        let ok = Engine2.hellgateChoice(data: data, state: withFrag, choice: .closeHell, random: rng(0.5))
+        XCTAssertTrue(ok.hellRecallPending)
+        XCTAssertFalse(ok.hellgateChoicePending)
+    }
+
+    func testHellRecallBranches() {
+        var s = Engine2.newBattle(data: data, levelIndex: 2, roundIndex: 2, random: rng(0.5))
+        s.hellRecallPending = true
+        s.levelWinCount = 3
+        // 无碎片 → END_070（END08 实证：灵魂没承受）
+        let noFrag = Engine2.hellRecallChoice(data: data, state: s, choice: .proceed, random: rng(0.5))
+        XCTAssertEqual(noFrag.phase, .gameOver)
+        XCTAssertTrue(noFrag.unlockedEndings.contains("T_ENDING_070"))
+        // 有碎片 + endNow → 同样 END_070（EVE_220 二择实证）
+        var withFrag = s
+        withFrag.keyItems = ["DA_KeyItem_GoddessFragment"]
+        let endNow = Engine2.hellRecallChoice(data: data, state: withFrag, choice: .endNow, random: rng(0.5))
+        XCTAssertTrue(endNow.unlockedEndings.contains("T_ENDING_070"))
+        // proceed → LEVEL4
+        let proceed = Engine2.hellRecallChoice(data: data, state: withFrag, choice: .proceed, random: rng(0.5))
+        XCTAssertEqual(proceed.levelIndex, 3)
+        XCTAssertEqual(proceed.phase, .playDrinkToBoard)
+        XCTAssertFalse(proceed.hellRecallPending)
+    }
+
+    func testFateChoiceEndings() {
+        var s = Engine2.newBattle(data: data, levelIndex: 3, roundIndex: 2, random: rng(0.5))
+        s.fateChoicePending = true
+        let seal = Engine2.fateChoice(data: data, state: s, choice: .seal)
+        XCTAssertTrue(seal.unlockedEndings.contains("T_ENDING_080"))
+        let cont = Engine2.fateChoice(data: data, state: s, choice: .continueHell)
+        XCTAssertTrue(cont.unlockedEndings.contains("T_ENDING_090"))
+        XCTAssertEqual(cont.phase, .gameOver)
+        // 非待决状态无效
+        var idle = s
+        idle.fateChoicePending = false
+        let noop = Engine2.fateChoice(data: data, state: idle, choice: .seal)
+        XCTAssertFalse(noop.unlockedEndings.contains("T_ENDING_080"))
+    }
+
+    func testCooldownSelfDestruct() {
+        // END06 实证：冷静 1 场 3 次 → END_050
+        var s = battleAtTrick()
+        s = withHand(s, ["DA_SkillItemV2_0003", "DA_SkillItemV2_0003", "DA_SkillItemV2_0003"])
+        s.playerAlcohol = 40
+        let p1 = Engine2.playTrick(data: data, state: s, handIndex: 0, random: rng(0.5))
+        XCTAssertEqual(p1.cooldownUseCount, 1)
+        XCTAssertNotEqual(p1.phase, .gameOver)
+        var s2 = p1
+        s2.hand.append(E2HandCard(asset: "DA_SkillItemV2_0003", remainingTurns: nil, faceDown: false))
+        let p2 = Engine2.playTrick(data: data, state: s2, handIndex: s2.hand.count - 1, random: rng(0.5))
+        XCTAssertEqual(p2.cooldownUseCount, 2)
+        var s3 = p2
+        s3.hand.append(E2HandCard(asset: "DA_SkillItemV2_0003", remainingTurns: nil, faceDown: false))
+        let p3 = Engine2.playTrick(data: data, state: s3, handIndex: s3.hand.count - 1, random: rng(0.5))
+        XCTAssertEqual(p3.cooldownUseCount, 3)
+        XCTAssertEqual(p3.phase, .gameOver)
+        XCTAssertTrue(p3.unlockedEndings.contains("T_ENDING_050"))
+    }
+
+    func testCooldownCountResetsPerBattle() {
+        var s = Engine2.newBattle(data: data, random: rng(0.99))
+        s.cooldownUseCount = 2
+        s.phase = .continueOrLeave
+        let next = Engine2.chooseContinue(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(next.cooldownUseCount, 0)
+    }
+
+    func testL5NinetyNineStreakVictory() {
+        // L5 第 99 胜 → END_100 A TOAST TO HELL（CS_EVENT_CHALLENGE_100 实证）
+        var s = Engine2.newBattle(data: data, levelIndex: 4, roundIndex: 98, random: rng(0.5))
+        s.phase = .soulBar
+        s.levelWinCount = 99
+        let next = Engine2.leaveSoulBar(data: data, state: s, random: rng(0.5))
+        XCTAssertEqual(next.phase, .victory)
+        XCTAssertTrue(next.unlockedEndings.contains("T_ENDING_100"))
+    }
+
+    func testOverkillWinCounted() {
+        // L3+ 梵醉意 ≥ 上限+10 爆杯 → overkillWins +1（EVE_080 依据）
+        var s = battleAtSelect()
+        s.levelIndex = 2
+        s.bartenderLimit = 5
+        s.bartenderAlcohol = 12
+        s.glasses = [glassWith(0, asset: "DA_Drink_0040"), glassWith(1, asset: "DA_Drink_0040"), glassWith(2, asset: "DA_Drink_0040")]
+        s.bartenderGlassIds = [0]
+        s.waitingOn = .player
+        s.playerGlassIds = []
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 1, random: rng(0.99))
+        XCTAssertEqual(after.winner, .player)
+        XCTAssertEqual(after.searchMeta.overkillWins, 1)
+    }
+
 }

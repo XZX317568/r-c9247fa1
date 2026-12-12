@@ -46,17 +46,33 @@ const TABLES = [
   { file: 'DA_LocalizeTextData_Past.json', table: 'past', audioDir: null },
   { file: 'DA_LocalizeTextData_EndingCall.json', table: 'endingcall', audioDir: null },
   { file: 'DA_LocalizeTextData_Bar_Femme.json', table: 'bar_femme', audioDir: 'bar_femme' },
+  // System 表只收 EPILOGUE 键（END10 职员表后的尾声文本，CS_EVENT_END10_00 实证引用；
+  // 其余 SYS_* 为 UI 文案不进剧情库）。原作 zh-hans 未填（实测为空），en 有正式文本 ——
+  // 本移植用人工中译（标注：非原作本地化，移植补充翻译），文本缺失时回退英文原文。
+  { file: 'DA_LocalizeTextData_System.json', table: 'system', audioDir: null, keyFilter: /^EPILOGUE/ },
 ];
 
-function loadLocEntries(file) {
+// EPILOGUE 人工中译（移植补充翻译 —— 原作 zh-hans 列实测为空，此为移植组按英文原文所译）
+const EPILOGUE_ZH = {
+  EPILOGUE_000_000: '人有两次诞生。\n第一次是为了存在，第二次是为了活着。',
+  EPILOGUE_000_010: '现实太苦了吗？活着太累了吗？\n嘻嘻。那么，第二次就再等等吧。',
+  EPILOGUE_000_020: '干杯，达令！',
+  EPILOGUE_010_000: '能和你干杯，我真的很开心，达令。',
+  EPILOGUE_010_010: '谢谢你存在于这个世界。',
+};
+
+function loadLocEntries(file, keyFilter = null) {
   const arr = JSON.parse(fs.readFileSync(path.join(parsedTextRoot, file), 'utf8'));
   const props = arr[0]?.Properties;
   const zhIdx = props?.Languages?.indexOf('zh-hans') ?? -1;
   const enIdx = props?.Languages?.indexOf('en') ?? -1;
   const list = [];
   for (const item of props?.LocalizeTexts || []) {
-    const zh = (zhIdx >= 0 && item.Texts?.[zhIdx]) || '';
+    if (keyFilter && !keyFilter.test(item.Key)) continue;
+    let zh = (zhIdx >= 0 && item.Texts?.[zhIdx]) || '';
     const en = (enIdx >= 0 && item.Texts?.[enIdx]) || '';
+    // EPILOGUE：zh 列实测为空 → 人工中译优先，其次英文原文兜底
+    if (!zh && EPILOGUE_ZH[item.Key]) zh = EPILOGUE_ZH[item.Key];
     const text = (zh || en || '').trim();
     if (text) list.push({ key: item.Key, zh: text });
   }
@@ -99,7 +115,7 @@ const bartalkGroups = new Map();
 
 for (const spec of TABLES) {
   const audio = audioSet(spec.audioDir);
-  for (const item of loadLocEntries(spec.file)) {
+  for (const item of loadLocEntries(spec.file, spec.keyFilter ?? null)) {
     const parsed = parseKey(item.key);
     const entry = {
       key: item.key,

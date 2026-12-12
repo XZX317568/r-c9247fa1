@@ -148,8 +148,9 @@ if (fs.existsSync(eventsRoot)) {
     if (!events.has(evKey)) events.set(evKey, []);
     const bucket = events.get(evKey);
     for (const s of steps) {
-      // 只收剧情文本表（Event/Past/EndingCall）且库里有的 key；SYS_* 等为 UI 文案（实测混杂，过滤）
-      if (!/^(EVE|PAST|END)/.test(s.key)) continue;
+      // 只收剧情文本表（Event/Past/EndingCall）且库里有的 key；SYS_* 等为 UI 文案（实测混杂，过滤）。
+      // 例外：EPILOGUE_*（System 表）是 END10 职员表后的尾声台词 —— CS_EVENT_END10_00 实证引用，放行。
+      if (!/^(EVE|PAST|END|EPILOGUE)/.test(s.key)) continue;
       const text = textByKey.get(s.key);
       if (!text) continue;
       // 去重：同事件内相邻重复 key（CHOICE 分支重汇合）只留首个（推断·低置信）
@@ -159,6 +160,46 @@ if (fs.existsSync(eventsRoot)) {
     }
     scriptsMeta.push({ script: rel, lines: steps.length });
   }
+}
+
+// ---- 职员表合成事件（END10 专属 —— CS_EVENT_END10_00 实证顺序：
+//  EVE_END10_010 → @PlayStaffRoll DA_StaffRoll_Ending → EPILOGUE_000_000/010/020）。
+//  原作演出为 video_068 滚动字幕视频（2分19秒，bgm210），本事件提供文本行作为
+//  字幕数据载荷；UI 层在 video_068 可用时优先播视频，本事件仅作台词/降级字幕。 ----
+const staffRollJson = path.join(parsedDataRoot, 'EventScript', 'StaffRoll', 'DA_StaffRoll_Ending.json');
+if (fs.existsSync(staffRollJson)) {
+  try {
+    const arr = JSON.parse(fs.readFileSync(staffRollJson, 'utf8'));
+    const entries = arr.find((e) => e.Type === 'BCS_StaffRollDataAsset')?.Properties?.Entries ?? [];
+    const lines = [];
+    for (const ent of entries) {
+      const type = ent.Type?.split('::')[1] ?? '';
+      const text = (ent.Text?.LocalizedString ?? '').trim();
+      if (!text) continue; // Space 行跳过
+      const prefix = type === 'Title' ? 'STAFFROLL_TITLE'
+        : type === 'Role' ? 'STAFFROLL_ROLE'
+        : 'STAFFROLL_NAME';
+      lines.push({ key: `${prefix}_${String(lines.length).padStart(3, '0')}`, text, anim: null, flipbook: null, loop: true });
+    }
+    if (lines.length > 0) {
+      events.set('EVE_STAFFROLL', lines);
+    }
+  } catch { /* 资产缺失静默跳过 */ }
+}
+
+// ---- EPILOGUE 行拆出为独立事件（实证依据）：
+//  - END10（CS_EVENT_END10_00）：EVE_END10_010 → @PlayStaffRoll → EPILOGUE_000_* ——
+//    职员表在台词与尾声之间，线性合并破坏顺序 → 拆出 EVE_EPILOGUE（000 系）
+//  - END100（CS_EVENT_CHALLENGE_100_00）：@ShowEnding 之后 → EPILOGUE_010_*（無音，BGM 指示書 C088 实证）→
+//    拆出 EVE_EPILOGUE_CHALLENGE（010 系）
+//  触发链接续：END10 → STAFFROLL → EPILOGUE / CHALLENGE_100 → EPILOGUE_CHALLENGE ----
+for (const [id, lines] of events) {
+  const epilogueLines = lines.filter((l) => l.key.startsWith('EPILOGUE_'));
+  if (epilogueLines.length === 0) continue;
+  events.set(id, lines.filter((l) => !l.key.startsWith('EPILOGUE_')));
+  const target = epilogueLines[0].key.startsWith('EPILOGUE_000') ? 'EVE_EPILOGUE' : 'EVE_EPILOGUE_CHALLENGE';
+  const existing = events.get(target) ?? [];
+  events.set(target, [...existing, ...epilogueLines]);
 }
 
 // 排序稳定化：lines 按 EVE key 的句尾号再排序会破坏跨段交错，

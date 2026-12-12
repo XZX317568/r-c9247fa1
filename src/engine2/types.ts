@@ -297,6 +297,10 @@ export type SearchMeta = {
   lifePoints: number;
   /** 已累计探索段数（统计，SEARCH_COUNT 对应） */
   searchSessions: number;
+  /** LEVEL3+ 超醉胜利的累计次数（EVE_080 触发依据 —— CS_EVENT_080_00 实证
+   *  「ピューキーキスでとどめ…オーバーキル勝利したとき（LEVEL3 以降）」；
+   *  原作的「とどめのトリック」条件在 2026-12-07 后改为不问トリック，见 CS 注释，此处按注释现行口径） */
+  overkillWins: number;
 };
 
 export const emptySearchMeta = (): SearchMeta => ({
@@ -305,6 +309,7 @@ export const emptySearchMeta = (): SearchMeta => ({
   overkillDefeats: 0,
   lifePoints: 3,
   searchSessions: 0,
+  overkillWins: 0,
 });
 
 /** 灵魂 NextRoundEffect 激活状态（仅限下一轮） */
@@ -384,6 +389,23 @@ export type EngineState = {
   searchMeta: SearchMeta;
   /** spec §2.9 + END05：上一场败北是否为超醉（玩家醉意 ≥ 上限+10，楼梯摔死抽选资格） */
   lastDefeatWasOverkill: boolean;
+  /** A11/END06：本场「冷静」（アイスピック，DA_SkillItemV2_0003）累计使用次数
+   *  —— CS_EVENT_END06_00 实证「1 試合で 3 回」自灭。每场战斗重置（openBattle）。 */
+  cooldownUseCount: number;
+  /** 本场胜利是否为呕吐之吻转移爆杯（女神碎片吐出资格 —— CS_EVENT_GoddessFragment_00
+   *  实证「ピューキーキスを使ったラウンドで勝つ」）。仅胜利瞬间为 true，进入新战斗清零。 */
+  fragmentJustSpat: boolean;
+  /** LEVEL4 最终胜利后的命运选择待决（CS_EVENT_230_00 实证：
+   *  EVE_240 后选「封闭地狱→END_080 / 继续地狱→END_090」）。UI 层出两键，见 fateChoice()。 */
+  fateChoicePending: boolean;
+  /** EVE_200 回想结束后的耐魂判定待决（CS_EVENT_200/220 实证：
+   *  灵魂没承受→END_070；承受→EVE_220 可选择直坠 END_070 或升 LEVEL4）。
+   *  本移植简化：碎片持有=承受（HasEscapeSpecialSoul 同族语义，推断·中置信 ——
+   *  SoulEnduresRecall 的判定细节在 native 未见数据）。UI 先播 EVE_200 再调 hellRecallChoice()。 */
+  hellRecallPending: boolean;
+  /** EVE_120 地狱之门选择支待决（CS_EVENT_120_00 实证：LEVEL3 最终胜利后持双钥坐凳时
+   *  出现「続きがしたい / 扉を開けたい / 地獄を閉じたい / 探索を続ける」）。stoolStartBattle 前拦截。 */
+  hellgateChoicePending: boolean;
 };
 
 export const emptyModifiers = (): RoundModifiers => ({

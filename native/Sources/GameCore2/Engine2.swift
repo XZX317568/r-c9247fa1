@@ -785,6 +785,21 @@ public enum Engine2 {
             }
         }
 
+        // A11/END06 自灭（CS_EVENT_END06_00 实证「1 試合で 3 回」）。原作触发点在次轮グラス選択の頭，
+        // 本移植简化为第 3 次使用即结算（标注：触发时机简化，次数阈值实证）。
+        if card.asset == asm.cooldownTrickAsset {
+            next.cooldownUseCount += 1
+            if asm.a11_selfDestructEnabled && next.cooldownUseCount >= asm.cooldownSelfDestructCount {
+                let ending = "T_ENDING_050"
+                if !next.unlockedEndings.contains(ending) { next.unlockedEndings.append(ending) }
+                next.phase = .gameOver
+                next.winner = .goddess
+                next.lastBattleLost = true
+                next.log.append("冷静第 \(next.cooldownUseCount) 次使用——冰锥自灭！END_050 SELF-POLLUTION（A11 实证链）")
+                return next
+            }
+        }
+
         // spec §2.3/§4 bForceMoveToSelectGlass：用后直接进入选杯，不可再出卡（出牌循环终止）
         if skill.forceMoveToSelectGlass {
             return enterGlassSelection(data: data, state: next, random: random, asm: asm)
@@ -1082,12 +1097,29 @@ public enum Engine2 {
         if bartenderBust {
             // spec §2.10 BustBartender：胜利 + CalcVictoryCoinReward（§11-2 native 黑盒占位）+ 继续/离开选择
             let reward = victoryReward(state: base, asm: asm) // reverse §2：醉意取结算后值
+            // 呕吐之吻转移爆杯判定（CS_EVENT_GoddessFragment_00 实证「ピューキーキスを使ったラウンドで勝つ」）。
+            let kissFinish = transfer > 0 && state.pendingTrick.pukeyKiss
+            // 超醉胜利判定（EVE_080 依据，CS_EVENT_080_00 实证：LEVEL3 以降 overkill 勝利）
+            let overkillWin = state.levelIndex >= 2 && bartenderAlcohol >= state.bartenderLimit + asm.overkillThreshold
             var next = base
             next.coins = state.coins + Int(reward)
             next.winner = .player
             next.levelWinCount = state.levelWinCount + 1
             next.lastBattleLost = false
+            if overkillWin {
+                next.searchMeta.overkillWins += 1
+            }
             next.log.append("梵醉倒！胜利奖励 +\(formatNumber(reward)) 硬币（CalcVictoryCoinReward 占位）")
+            // 女神碎片吐出（CS_EVENT_GoddessFragment_00 实证链）：引擎层直接入 keyItems，事件经触发器排队
+            if kissFinish && !next.keyItems.contains(asm.goddessFragmentKey) {
+                next.keyItems.append(asm.goddessFragmentKey)
+                next.fragmentJustSpat = true
+                next.log.append("呕吐之吻终结：梵吐出了女神的碎片！（EVE_GoddessFragment 实证链）")
+            }
+            // LEVEL4 最终胜利 → 命运选择待决（CS_EVENT_230_00 实证：3 勝目のあと運命を選ぶ → END_080/090）
+            if state.levelIndex == 3 && next.levelWinCount >= 3 {
+                next.fateChoicePending = true
+            }
             // 数据已证实（KeyItemsReturnedOnWin）：本关胜场达标后归还被没收的钥匙。
             // 只从 confiscatedKeys 恢复 —— 从未被没收（即从未拥有过）的钥匙不凭空发放。
             let curLevel = data.levels.indices.contains(state.levelIndex) ? data.levels[state.levelIndex] : data.levels[0]
@@ -1504,6 +1536,9 @@ public enum Engine2 {
         next.famRuleChangeCount = 0
         // reverse §4：诡计税计数随每场重置（🟡 native count 归属回合/场次未定，保守按场）
         next.trickUseCount = 0
+        // 每场重置：自灭计数/碎片吐出瞬时标记（hellgate/fate/recall 待决为探索态标志不清）
+        next.cooldownUseCount = 0
+        next.fragmentJustSpat = false
         next.tpCardOptions = []
         next.discardReturnPhase = nil
         next.pendingTrick = .empty()
@@ -1686,15 +1721,16 @@ public enum Engine2 {
                     nextRoundIndex = state.roundIndex // 条件不足：重战本轮（实现补充假设）
                 }
             } else {
-                // 已是最后关卡：通关胜利（spec §8 / A18）
-                let ending = state.difficulty == .hard ? asm.a18_endingWinHard : asm.a18_endingWinNormal
+                // 已是最后关卡（L5 无尽 99 连胜挑战）：CS_EVENT_CHALLENGE_100_00 实证
+                // 「LEVEL5 の最終勝利 → END_100 A TOAST TO HELL」—— L5 第 99 胜即终局，
+                // 原作无 99 胜后无限循环的证据（無尽収场侦察结论，见 docs/剧情事件侦察.md §6）。
                 var next = state
                 next.phase = .victory
                 next.winner = .player
-                if !next.unlockedEndings.contains(ending) {
-                    next.unlockedEndings.append(ending)
+                if !next.unlockedEndings.contains(asm.a18_endingWinHard) {
+                    next.unlockedEndings.append(asm.a18_endingWinHard)
                 }
-                next.log.append("通关全部关卡！")
+                next.log.append("99 连胜达成——END_100 A TOAST TO HELL！")
                 return next
             }
         }
@@ -1703,4 +1739,118 @@ public enum Engine2 {
                           bartenderAlcohol: 0, random: random, asm: asm,
                           logMsg: "进入关卡 \(nextLevelIndex + 1) 第 \(nextRoundIndex + 1) 轮")
     }
+}
+
+// MARK: - 结局分流分支点（CS 脚本实证链；详细触发映射见 docs/剧情事件侦察.md）—— 对照 TS engine.ts
+
+extension Engine2 {
+
+    /// 诅咒之魂Ⅰ~Ⅲ集齐判定（END03 分流条件 —— CS_EVENT_END02_00 IF HasEscapeSpecialSoul 实证）
+    public static func hasAllCursedSouls(state: E2EngineState, asm: E2Assumptions = .standard) -> Bool {
+        asm.cursedSoulAssets.allSatisfy { state.ownedSouls.contains($0) }
+    }
+
+    /// 内部：到达结局的公共结算 —— gameOver 形式收尾（原作 @ShowEnding → 成長画面で終了）
+    private static func reachEnding(_ state: E2EngineState, endingId: String, logMsg: String) -> E2EngineState {
+        var next = state
+        next.phase = .gameOver
+        next.winner = .player // 脱出/关门系结局非败北 —— 标 player 供 UI 区分（推断·实现补充）
+        next.search = nil
+        next.hellgateChoicePending = false
+        next.hellRecallPending = false
+        next.fateChoicePending = false
+        if !next.unlockedEndings.contains(endingId) {
+            next.unlockedEndings.append(endingId)
+        }
+        next.log.append(logMsg)
+        return next
+    }
+
+    /// EVE_120 地狱之门选择支（CS_EVENT_120_00 实证：LEVEL3 最終勝利後、鍵 2 つ持ちでスツール）。
+    ///  - continue：続きがしたい → 正常晋级战斗
+    ///  - door：扉を開けたい → 脱出。集齐诅咒之魂Ⅰ~Ⅲ → END_030 COCYTUS 分流（IF HasEscapeSpecialSoul 实证），否则 END_020
+    ///  - closeHell：地獄を閉じたい → EVE_200 回想链（选项条件：碎片 OR END_020 已达成 —— PAF-766 实证）
+    ///  - explore：探索を続ける → 回到探索
+    public static func hellgateChoice(data: E2GameData, state: E2EngineState, choice: E2HellgateChoice,
+                                      random: E2Random = e2SystemRandom, asm: E2Assumptions = .standard) -> E2EngineState {
+        guard state.phase == .exploring, state.hellgateChoicePending else { return state }
+        switch choice {
+        case .explore:
+            var next = state
+            next.hellgateChoicePending = false
+            next.log.append("「再想想吧。」——继续探索（EVE_120 選択「探索を続ける」）")
+            return next
+        case .continueBattle:
+            var base = state
+            base.search = nil
+            base.hellgateChoicePending = false
+            var next = advanceToNextBattle(data: data, state: base, random: random, asm: asm)
+            next.log.append("「让我们继续吧。」（EVE_120 選択「続きがしたい」）")
+            return next
+        case .door:
+            let cocytus = hasAllCursedSouls(state: state, asm: asm)
+            return cocytus
+                ? reachEnding(state, endingId: asm.endingCocytus, logMsg: "门扉开启——诅咒之魂缠身！END_030 COCYTUS（END03 分流实证）")
+                : reachEnding(state, endingId: asm.a18_endingWinNormal, logMsg: "门扉开启，重返繁星之下。END_020 RIVEDER LE STELLE")
+        case .closeHell:
+            let canClose = state.keyItems.contains(asm.goddessFragmentKey) || state.unlockedEndings.contains(asm.a18_endingWinNormal)
+            guard canClose else { return state }
+            var next = state
+            next.hellgateChoicePending = false
+            next.hellRecallPending = true
+            next.search = nil
+            next.log.append("「我想关闭地狱。」——EVE_200 回想开始")
+            return next
+        }
+    }
+
+    /// EVE_200 回想后的耐魂判定与去向（CS_EVENT_200_00 IF SoulEnduresRecall / CS_EVENT_220_00 实证）。
+    ///  - 无碎片（灵魂没承受）→ END_070（END08）
+    ///  - 有碎片 → 二择：endNow → 直坠 END_070（原作 CASE ResultIndex == 2 实证）；proceed → 升 LEVEL4
+    /// SoulEnduresRecall 的 native 判定细节未见数据 —— 按「碎片=承受」实现（推断·中置信）。
+    public static func hellRecallChoice(data: E2GameData, state: E2EngineState, choice: E2HellRecallChoice,
+                                        random: E2Random = e2SystemRandom, asm: E2Assumptions = .standard) -> E2EngineState {
+        guard state.hellRecallPending else { return state }
+        let endures = state.keyItems.contains(asm.goddessFragmentKey)
+        if !endures {
+            return reachEnding(state, endingId: asm.endingHellWithin,
+                               logMsg: "灵魂没能承受住回想——END_070 BEHOLD, HELL IS WITHIN YOU（END08 实证）")
+        }
+        if choice == .endNow {
+            return reachEnding(state, endingId: asm.endingHellWithin,
+                               logMsg: "即使承受住了，你还是选择直面内心的地狱。END_070（EVE_220 二择实证）")
+        }
+        var base = state
+        base.hellRecallPending = false
+        base.search = nil
+        var next = advanceToNextBattle(data: data, state: base, random: random, asm: asm)
+        next.log.append("灵魂承受住了回想——LEVEL4 开幕（EVE_220 实证链）")
+        return next
+    }
+
+    /// LEVEL4 最终胜利后的命运选择（CS_EVENT_230_00 实证：EVE_240 後「封闭地狱 / 继续地狱」）。
+    ///  - seal → END_080 GODDESS REGAINED（END09；无 StaffRoll —— 实证注释）
+    ///  - continueHell → END_090 PARADISE LOST（END10；唯一带 StaffRoll+EPILOGUE —— 实证注释）
+    public static func fateChoice(data: E2GameData, state: E2EngineState, choice: E2FateChoice,
+                                  asm: E2Assumptions = .standard) -> E2EngineState {
+        guard state.fateChoicePending else { return state }
+        return choice == .seal
+            ? reachEnding(state, endingId: asm.endingGoddessRegained, logMsg: "你选择了封闭地狱。END_080 GODDESS REGAINED（END09 实证）")
+            : reachEnding(state, endingId: asm.endingParadiseLost, logMsg: "你选择了继续地狱。END_090 PARADISE LOST——职员表与尾声献给你（END10 实证）")
+    }
+}
+
+/// EVE_120 选择支枚举（对照 TS hellgateChoice 参数）
+public enum E2HellgateChoice {
+    case continueBattle, door, closeHell, explore
+}
+
+/// EVE_220 回想后二择枚举（对照 TS hellRecallChoice 参数）
+public enum E2HellRecallChoice {
+    case endNow, proceed
+}
+
+/// EVE_240 命运二择枚举（对照 TS fateChoice 参数）
+public enum E2FateChoice {
+    case seal, continueHell
 }

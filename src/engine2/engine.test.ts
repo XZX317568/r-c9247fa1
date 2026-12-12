@@ -1416,3 +1416,146 @@ describe('reverse 逆向公式专项（第二轮 native 反汇编）', () => {
     expect(rerollCost(s, { ...ASSUMPTIONS, coinMult1: 2 })).toBe(normalCost * 2);
   });
 });
+
+// ---------- 2026-12-12 结局分流系统（CS 脚本实证链） ----------
+describe('结局分流：分支点函数', () => {
+  it('hellgateChoice door：无诅咒之魂 → END_020，集齐 → END_030 COCYTUS 分流（END02 IF HasEscapeSpecialSoul 实证）', async () => {
+    const { hellgateChoice } = await import('./engine');
+    let s = newBattle(2, 2, 'normal', rng(0.5));
+    s = { ...s, phase: 'exploring', hellgateChoicePending: true };
+    const door = hellgateChoice(s, 'door', rng(0.5));
+    expect(door.phase).toBe('gameOver');
+    expect(door.unlockedEndings).toContain('T_ENDING_020');
+    expect(door.unlockedEndings).not.toContain('T_ENDING_030');
+    // 集齐诅咒之魂Ⅰ~Ⅲ → COCYTUS
+    const cursed = { ...s, ownedSouls: [...ASSUMPTIONS.cursedSoulAssets] };
+    const door2 = hellgateChoice(cursed, 'door', rng(0.5));
+    expect(door2.unlockedEndings).toContain('T_ENDING_030');
+    expect(door2.unlockedEndings).not.toContain('T_ENDING_020');
+  });
+
+  it('hellgateChoice closeHell：无碎片且未见 END_020 不可选（PAF-766 实证）；有碎片 → hellRecallPending', async () => {
+    const { hellgateChoice } = await import('./engine');
+    let s = newBattle(2, 2, 'normal', rng(0.5));
+    s = { ...s, phase: 'exploring', hellgateChoicePending: true };
+    const denied = hellgateChoice(s, 'closeHell', rng(0.5));
+    expect(denied).toBe(s); // 不可选 → 原状态
+    const withFrag = { ...s, keyItems: [ASSUMPTIONS.goddessFragmentKey] };
+    const ok = hellgateChoice(withFrag, 'closeHell', rng(0.5));
+    expect(ok.hellRecallPending).toBe(true);
+    expect(ok.hellgateChoicePending).toBe(false);
+  });
+
+  it('hellRecallChoice：无碎片 → END_070（END08 实证）；有碎片选 proceed → 升 L4', async () => {
+    const { hellRecallChoice } = await import('./engine');
+    let s = newBattle(2, 2, 'normal', rng(0.5));
+    s = { ...s, hellRecallPending: true, levelWinCount: 3 };
+    const noFrag = hellRecallChoice(s, 'proceed', rng(0.5));
+    expect(noFrag.phase).toBe('gameOver');
+    expect(noFrag.unlockedEndings).toContain('T_ENDING_070');
+    // 有碎片 + endNow → 同样 END_070（EVE_220 二择实证）
+    const withFrag = { ...s, keyItems: [ASSUMPTIONS.goddessFragmentKey] };
+    const endNow = hellRecallChoice(withFrag, 'endNow', rng(0.5));
+    expect(endNow.unlockedEndings).toContain('T_ENDING_070');
+    // proceed → LEVEL4
+    const proceed = hellRecallChoice(withFrag, 'proceed', rng(0.5));
+    expect(proceed.levelIndex).toBe(3);
+    expect(proceed.phase).toBe('playDrinkToBoard');
+    expect(proceed.hellRecallPending).toBe(false);
+  });
+
+  it('fateChoice：seal → END_080，continueHell → END_090（END09/END10 实证）', async () => {
+    const { fateChoice } = await import('./engine');
+    let s = newBattle(3, 2, 'normal', rng(0.5));
+    s = { ...s, fateChoicePending: true };
+    expect(fateChoice(s, 'seal').unlockedEndings).toContain('T_ENDING_080');
+    const cont = fateChoice(s, 'continueHell');
+    expect(cont.unlockedEndings).toContain('T_ENDING_090');
+    expect(cont.phase).toBe('gameOver');
+    // 非待决状态无效
+    expect(fateChoice({ ...s, fateChoicePending: false }, 'seal')).toEqual({ ...s, fateChoicePending: false });
+  });
+
+  it('L4 三胜进 continueOrLeave 时 fateChoicePending 置位（CS_EVENT_230_00 实证）', async () => {
+    // 构造 L4 梵爆杯胜利
+    let s = battleAtSelect();
+    s = { ...s, levelIndex: 3, levelWinCount: 2, bartenderLimit: 5, bartenderAlcohol: 0 };
+    const glasses = [glassWith(0, 'DA_Drink_0040'), glassWith(1, 'DA_Drink_0040'), glassWith(2, 'DA_Drink_0040')];
+    s = { ...s, glasses, bartenderGlassIds: [0, 1] }; // 梵喝两杯 5°×2=10 ≥ 5 爆
+    const atPick = { ...s, waitingOn: 'player' as const, playerGlassIds: [] };
+    const after = selectGlass(atPick, 2, rng(0.99));
+    expect(after.winner).toBe('player');
+    expect(after.fateChoicePending).toBe(true);
+  });
+});
+
+describe('女神碎片：呕吐之吻胜利（CS_EVENT_GoddessFragment_00 实证）', () => {
+  it('呕吐之吻转移爆杯 → keyItems 获得碎片 + fragmentJustSpat；普通胜利无碎片', () => {
+    // 玩家已开呕吐之吻：本轮醉意转移给梵
+    let s = battleAtTrick();
+    s = withHand(s, ['DA_SkillItemV2_0009']); // 呕吐之吻
+    s = { ...s, playerAlcohol: 40 }; // 满足醉意门槛
+    // 目标杯无需 —— 使用卡
+    const played = playTrick(s, 0, undefined, rng(0.5));
+    expect(played.pendingTrick.pukeyKiss).toBe(true);
+    // 进选杯：梵喝一杯高度酒 → 转移量足够爆杯
+    let sel = passTrick(played, rng(0.5));
+    sel = { ...sel, playerAlcohol: 0 }; // 呕吐之吻转移全部增量 —— 玩家不爆（基线清零便于构造纯玩家胜）
+    const glasses = [glassWith(0, 'DA_Drink_0040'), glassWith(1, 'DA_Drink_0040'), glassWith(2, 'DA_Drink_0040')];
+    sel = { ...sel, glasses, bartenderLimit: 6, bartenderAlcohol: 0, bartenderGlassIds: [0], waitingOn: 'player' as const, playerGlassIds: [] };
+    // 玩家也喝一杯 —— 醉意增量 5 转移给梵(0+5+? ) hmm: bartenderSum 也加梵自己喝的 5。5+5=10 ≥ 6 爆
+    const after = selectGlass(sel, 1, rng(0.99));
+    expect(after.winner).toBe('player');
+    expect(after.keyItems).toContain(ASSUMPTIONS.goddessFragmentKey);
+    expect(after.fragmentJustSpat).toBe(true);
+  });
+});
+
+describe('END06 自灭（A11 实证：冷静 1 场 3 次）', () => {
+  it('第三次使用冷静 → END_050 gameOver；前两次正常', () => {
+    let s = battleAtTrick();
+    s = withHand(s, ['DA_SkillItemV2_0003', 'DA_SkillItemV2_0003', 'DA_SkillItemV2_0003']);
+    s = { ...s, playerAlcohol: 40 };
+    const p1 = playTrick(s, 0, undefined, rng(0.5));
+    expect(p1.cooldownUseCount).toBe(1);
+    expect(p1.phase).not.toBe('gameOver');
+    // 塞回手牌再用（playTrick 消耗手牌）
+    const p2 = playTrick({ ...p1, hand: [...p1.hand, { asset: 'DA_SkillItemV2_0003', remainingTurns: null, faceDown: false }] }, p1.hand.length, undefined, rng(0.5));
+    expect(p2.cooldownUseCount).toBe(2);
+    const p3 = playTrick({ ...p2, hand: [...p2.hand, { asset: 'DA_SkillItemV2_0003', remainingTurns: null, faceDown: false }] }, p2.hand.length, undefined, rng(0.5));
+    expect(p3.cooldownUseCount).toBe(3);
+    expect(p3.phase).toBe('gameOver');
+    expect(p3.unlockedEndings).toContain('T_ENDING_050');
+  });
+
+  it('计数随新场战斗重置（openBattle）', () => {
+    let s = newBattle(0, 0, 'normal', rng(0.99));
+    s = { ...s, cooldownUseCount: 2, phase: 'continueOrLeave' };
+    const next = chooseContinue(s, rng(0.5));
+    expect(next.cooldownUseCount).toBe(0);
+  });
+});
+
+describe('L5 99 连胜终局（CS_EVENT_CHALLENGE_100 实证）', () => {
+  it('L5 最终轮胜利后推进 → victory + T_ENDING_100（END_100 A TOAST TO HELL）', () => {
+    // 模拟：L5 (levelIndex 4) 第 98 轮(index) 胜利后从探索发起晋级
+    let s = newBattle(4, 98, 'normal', rng(0.5));
+    s = { ...s, phase: 'soulBar', levelWinCount: 99 };
+    const next = leaveSoulBar(s, rng(0.5));
+    expect(next.phase).toBe('victory');
+    expect(next.unlockedEndings).toContain('T_ENDING_100');
+  });
+});
+
+describe('超醉胜利计数（EVE_080 依据）', () => {
+  it('L3+ 梵醉意 ≥ 上限+10 爆杯 → overkillWins +1；L2 不计', () => {
+    let s = battleAtSelect();
+    s = { ...s, levelIndex: 2, bartenderLimit: 5, bartenderAlcohol: 12 };
+    const glasses = [glassWith(0, 'DA_Drink_0040'), glassWith(1, 'DA_Drink_0040'), glassWith(2, 'DA_Drink_0040')];
+    s = { ...s, glasses, bartenderGlassIds: [0], waitingOn: 'player' as const, playerGlassIds: [] };
+    // 梵已 12 + 一杯 5 = 17 ≥ 15（上限+10）→ 超醉胜利
+    const after = selectGlass(s, 1, rng(0.99));
+    expect(after.winner).toBe('player');
+    expect(after.searchMeta.overkillWins).toBe(1);
+  });
+});

@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2026-12-12T01:14:50.133Z",
+ "generated": "2026-12-12T06:59:16.142Z",
  "notes": "由 tools/build_events_data.mjs 生成。lines 按原作 ChobiScript SourceText 线性提取；anim/flipbook 为最近的 @PlayFamAnim 映射，缺失或视频演出降级到待机/语义近似 flipbook；无任何素材时 UI 降级 emoji。",
  "events": {
   "EVE_000": {
@@ -1211,6 +1211,51 @@
     }
    ]
   },
+  "EVE_EPILOGUE": {
+   "id": "EVE_EPILOGUE",
+   "lines": [
+    {
+     "key": "EPILOGUE_000_000",
+     "text": "人有两次诞生。\n第一次是为了存在，第二次是为了活着。",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EPILOGUE_000_010",
+     "text": "现实太苦了吗？活着太累了吗？\n嘻嘻。那么，第二次就再等等吧。",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EPILOGUE_000_020",
+     "text": "干杯，达令！",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    }
+   ]
+  },
+  "EVE_EPILOGUE_CHALLENGE": {
+   "id": "EVE_EPILOGUE_CHALLENGE",
+   "lines": [
+    {
+     "key": "EPILOGUE_010_000",
+     "text": "能和你干杯，我真的很开心，达令。",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EPILOGUE_010_010",
+     "text": "谢谢你存在于这个世界。",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    }
+   ]
+  },
   "EVE_GoddessFragment": {
    "id": "EVE_GoddessFragment",
    "lines": [
@@ -1220,6 +1265,95 @@
      "anim": "DA_FamAnim_Event_010_00",
      "flipbook": "PF_FAM_PUKE_A_02_FRONT_Event_010_00",
      "loop": false
+    }
+   ]
+  },
+  "EVE_STAFFROLL": {
+   "id": "EVE_STAFFROLL",
+   "lines": [
+    {
+     "key": "STAFFROLL_TITLE_000",
+     "text": "PUKEY GODDESS SHOT TRICK",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "STAFFROLL_ROLE_001",
+     "text": "STAFF ROLL (TEMP)",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "STAFFROLL_NAME_002",
+     "text": "スタッフロール（仮）",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "STAFFROLL_ROLE_003",
+     "text": "Planning",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "STAFFROLL_NAME_004",
+     "text": "TBD",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "STAFFROLL_ROLE_005",
+     "text": "Programming",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "STAFFROLL_NAME_006",
+     "text": "TBD",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "STAFFROLL_ROLE_007",
+     "text": "Art",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "STAFFROLL_NAME_008",
+     "text": "TBD",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "STAFFROLL_ROLE_009",
+     "text": "Sound",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "STAFFROLL_NAME_010",
+     "text": "TBD",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "STAFFROLL_NAME_011",
+     "text": "©Alliance Arts Inc.",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
     }
    ]
   }

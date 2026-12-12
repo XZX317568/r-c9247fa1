@@ -298,7 +298,9 @@ public enum E2SearchEngine {
             var extraLogs: [String] = []
             if !next.searchMeta.paintingsSeen.contains(paintingId) {
                 next.searchMeta.paintingsSeen.append(paintingId)
-                // END_060 PANDORA'S BOX（CS 明文：三枚目看完且未到达 END_060 的存档 → 触发）
+                // END_060 PANDORA'S BOX —— ⚠️ 原创替代方案（END07 回想链未实现前的过渡），不假装是还原：
+                // 正统链（CS 实证）：END07_00 CS_Search_FamRoomDocuments「読む」→ END07_01 絵画 3 枚目 OK。
+                // 本移植无资料阅读回想链，暂以「三枚目看完」直接触发（链简化标注 —— 列入 docs/剧情事件侦察.md §6.2）。
                 let allSeen = ["FamRoomPainting", "ToiletPainting", "BarPainting"].allSatisfy { next.searchMeta.paintingsSeen.contains($0) }
                 if allSeen && !next.unlockedEndings.contains(asm.endingPandora) {
                     next.unlockedEndings.append(asm.endingPandora)
@@ -398,6 +400,20 @@ public enum E2SearchEngine {
                                         random: E2Random = e2SystemRandom,
                                         asm: E2Assumptions = .standard) -> E2EngineState {
         guard state.phase == .exploring, let search = state.search else { return state }
+        // EVE_120 地狱之门拦截（CS_EVENT_120_00 实证：GameLevel == 3 && 鍵 2 つ → スツール会話分岐）。
+        // 每次坐凳发起胜负都拦截（原作实证「鍵を持っている間は話しかけるたびにここへ来る」）；
+        // 结局已达成的重复抑制依赖周目边界，本移植无周目概念 —— 不做抑制（标注·中置信）。
+        if search.outcome == .win && state.levelIndex == 2
+            && state.keyItems.contains(asm.keyItemSilver) && state.keyItems.contains(asm.keyItemGold) {
+            var next = state
+            next.hellgateChoicePending = true
+            if var s = next.search {
+                s.stool.seated = false
+                next.search = s
+            }
+            next.log.append("梵欲言又止地看着你——地狱之门的选择摆在面前（EVE_120 实证链）")
+            return next
+        }
         var base = state
         base.search = nil
         if search.outcome == .win {

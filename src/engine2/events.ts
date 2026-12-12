@@ -45,48 +45,119 @@ export type EventTriggerContext = {
   played: (id: string) => boolean;
   /** 通关结局 id（victory 时解锁的最后一个） */
   endingId: string | null;
+  /** —— 以下为 2026-12-12 结局分流/触发器补全新增的状态快照（旧调用方传默认值即为关闭态） —— */
+  /** 新状态的钥匙持有（EVE_120 双钥判定 / 碎片判定） */
+  keyItems?: string[];
+  /** 转移过程中新增的钥匙（EVE_030/050 检测：applySoulContract 前后对比） */
+  keysGained?: string[];
+  /** 新状态是否为碎片吐出胜利（EVE_GoddessFragment） */
+  fragmentJustSpat?: boolean;
+  /** LEVEL3+ 超醉胜利累计（EVE_080） */
+  overkillWins?: number;
+  /** 命运选择待决（EVE_230 已完成播放后 UI 出分支键） */
+  fateChoicePending?: boolean;
+  /** 地狱之门选择待决（EVE_120） */
+  hellgateChoicePending?: boolean;
+  /** 回想待决（EVE_200） */
+  hellRecallPending?: boolean;
+  /** 自灭结局达成瞬间（END06：winner=goddess 且 unlockedEndings 新增 T_ENDING_050） */
+  selfDestructJustNow?: boolean;
+  /** 结局 id 全集（用于判定END03 分流等；可选） */
+  unlockedEndings?: string[];
+  /** 阶段转移进入战斗时的关卡是否发生了变化（LevelAdvanced 对应） */
+  levelAdvanced?: boolean;
 };
 
 /** 一次性剧情事件触发判定。返回应入队的事件 id 列表（可能空）。
  *
- * 证据链（docs/剧情事件侦察.md 详录）：
- *  - CS_EVENT_000_00/01 注释「探索モードから開始」+ SeenFirstPlayHelp 跳过逻辑
- *    → EVE_000 = 首次启动开场（实测·高置信）
- *  - CS_EVENT_010_00 首行注释「ファムに初回勝利時」（= 首次战胜梵）
- *    且由 CS_Battle_Win 调用 → 第一次 continueOrLeave（高置信）
- *  - CS_EVENT_110_00「LEVEL3 の最終勝利（3 勝目）」→ level3(L2,index 2) 胜场达标
- *    首次进灵魂酒吧（高置信，但本作无钥匙系统完全还原——L3 最终胜 = levelIndex 2 且
- *    roundIndex 为该关最后一轮的胜利后）
- *  - CS_EVENT_230_00「LEVEL4 の最終勝利（3 勝目）」→ 同上 levelIndex 3（高置信）
- *  - 通关 victory：END 系列在原作由具体剧情条件分流（END02 开门/END09 关门/
- *    END10 续地狱等），本移植无探索模式与分流条件，统一映射 EVE_END02（推断·低置信）
+ * 证据链（docs/剧情事件侦察.md 详录，全部转写自 CS 脚本注释 —— 实证条目标脚本名，推断条目标推断）：
+ * 主线链：
+ *  - EVE_000 开场 / EVE_010 首胜 / EVE_110 L3 最终胜 / EVE_230 L4 最终胜（CS 注释实证·高置信）
+ *  - EVE_030 白银钥匙契约后（CS_EVENT_030_00「白銀の鍵の入手後の会話」实证）
+ *  - EVE_050 黄金钥匙契约后（CS_EVENT_050_00 实证）
+ *  - EVE_040 升 L2 首战冒头（CS_EVENT_040_01「CS_Battle_Start IF LevelAdvanced && GameLevel == 2」实证）
+ *  - EVE_060+EVE_070 升 L3 首战冒头（CS_EVENT_070_01 实证；060 吞钥演出文本已并入 EVE_060/070 管道）
+ *  - EVE_120 地狱之门对话（CS_EVENT_120_00 实证：L3 双钥坐凳 —— 由 hellgateChoicePending 驱动）
+ *  - EVE_200 回想 / EVE_220 LEVEL4 对话（CS_EVENT_200/220 实证，hellRecall 链驱动）
+ *  - EVE_080 LEVEL3+ 超醉胜利（CS_EVENT_080_00 实证）
+ *  - EVE_GoddessFragment 呕吐之吻胜利碎片吐出（CS_EVENT_GoddessFragment_00 实证）
+ *  - EVE_CHALLENGE_000 L5 首战干杯 / EVE_CHALLENGE_100 第 99 胜（CS 注释实证）
+ * 结局链（结局事件即终点演出，按分流播放）：
+ *  - END02/END03 开门脱出（CS_EVENT_END02/03 实证）/ END05 摔死 / END06 自灭 / END07 三联画
+ *  - END08 回想崩溃 / END09 封闭地狱 / END10 继续地狱（CS_EVENT_END08/09/10 实证）
  */
 export function eventsForTransition(ctx: EventTriggerContext): string[] {
   const ids: string[] = [];
+  const enter = (phase: string) => ctx.prevPhase !== phase && ctx.nextPhase === phase;
+  const keys = ctx.keyItems ?? [];
+  const gained = ctx.keysGained ?? [];
 
   // 首次启动开场（原作：new game → 探索入店 → 开场白 → 第一战）
   if (ctx.firstLaunch && !ctx.played('EVE_000')) {
     ids.push('EVE_000');
   }
 
-  // 首次胜利（任意关）：continueOrLeave 是战斗胜利结算后的分支点
-  if (ctx.prevPhase !== 'continueOrLeave' && ctx.nextPhase === 'continueOrLeave' && !ctx.played('EVE_010')) {
-    ids.push('EVE_010');
+  // ---- 钥匙契约事件（原作 CS_EVENT_030/050：GetKey 台本後の会話 —— 实证·高置信） ----
+  if (gained.includes('DA_KeyItem_Silver') && !ctx.played('EVE_030')) ids.push('EVE_030');
+  if (gained.includes('DA_KeyItem_Gold') && !ctx.played('EVE_050')) ids.push('EVE_050');
+
+  // ---- 战斗开场演出（LevelAdvanced 首战冒头 —— CS_EVENT_040_01/070_01/220_01 实证·高置信） ----
+  if (ctx.levelAdvanced && enter('playDrinkToBoard')) {
+    if (ctx.levelIndex === 1 && !ctx.played('EVE_040')) ids.push('EVE_040');
+    if (ctx.levelIndex === 2) {
+      if (!ctx.played('EVE_060')) ids.push('EVE_060');
+      if (!ctx.played('EVE_070')) ids.push('EVE_070');
+    }
+    if (ctx.levelIndex === 3 && !ctx.played('EVE_220')) ids.push('EVE_220');
+    if (ctx.levelIndex === 4 && !ctx.played('EVE_CHALLENGE_000')) ids.push('EVE_CHALLENGE_000');
   }
 
-  // L3/L4 最终胜场事件：胜利结算瞬间（continueOrLeave 出现）且 levelWinCount 达 3
-  if (ctx.nextPhase === 'continueOrLeave' && ctx.prevPhase !== 'continueOrLeave') {
-    if (ctx.levelIndex === 2 && ctx.levelWinCount >= 3 && !ctx.played('EVE_110')) {
-      ids.push('EVE_110');
-    }
-    if (ctx.levelIndex === 3 && ctx.levelWinCount >= 3 && !ctx.played('EVE_230')) {
-      ids.push('EVE_230');
-    }
+  // ---- 胜利结算系（continueOrLeave 出现瞬间） ----
+  if (enter('continueOrLeave')) {
+    // 碎片吐出最先播（CS_EVENT_GoddessFragment_00 实证：「ほかの勝利イベントより前」）
+    if (ctx.fragmentJustSpat && !ctx.played('EVE_GoddessFragment')) ids.push('EVE_GoddessFragment');
+    if (!ctx.played('EVE_010')) ids.push('EVE_010');
+    if (ctx.levelIndex === 2 && ctx.levelWinCount >= 3 && !ctx.played('EVE_110')) ids.push('EVE_110');
+    if (ctx.levelIndex === 3 && ctx.levelWinCount >= 3 && !ctx.played('EVE_230')) ids.push('EVE_230');
+    // EVE_080 超醉胜利（原作在胜利台本内替换普通台词 —— 本移植作为追加事件，推断·中置信）
+    if ((ctx.overkillWins ?? 0) > 0 && ctx.levelIndex >= 2 && !ctx.played('EVE_080')) ids.push('EVE_080');
+  }
+  // L5 第 99 胜不进 continueOrLeave 而直达 victory，CHALLENGE_100 在 victory 段处理（见下）
+
+  // ---- 地狱之门 / 回想链（选择支驱动，实证） ----
+  if (ctx.hellgateChoicePending) ids.push('EVE_120'); // 门分支是选择链本体，可重复触发（原作实证「話しかけるたびにここへ来る」）
+  if (ctx.hellRecallPending) {
+    ids.push('EVE_200'); // 回想链可重复（同地狱之门 —— 选择支驱动，非一次性演出）
   }
 
-  // 通关：结局演出（推断·低置信分流，统一 END02 脱出结局）
-  if (ctx.nextPhase === 'victory' && ctx.prevPhase !== 'victory' && !ctx.played('EVE_END02')) {
-    ids.push('EVE_END02');
+  // ---- 结局事件（按结局 id 精确分流 —— 取代旧版统一 EVE_END02 低置信映射） ----
+  if (ctx.endingId) {
+    const endingEvent: Record<string, string> = {
+      T_ENDING_000: 'EVE_020',   // END_000 永劫沉沦（平手 —— CS_EVENT_020_00 用 EVE_END01 台词，最接近的死亡演出）
+      T_ENDING_010: 'EVE_020',   // END_010/败北（原作残机尽败北为 CS_EVENT_020_00 —— 实证。EVE_020 事件即该台本）
+      T_ENDING_040: 'EVE_END05',   // END_040 DARLING DIED（实证）
+      T_ENDING_050: 'EVE_END06',     // END_050 SELF-POLLUTION（实证）
+      T_ENDING_060: 'EVE_END07',  // END_060 PANDORA（实证 —— 见 search.ts 原创替代标注）
+      T_ENDING_020: 'EVE_END02',     // END_020 RIVEDER LE STELLE（实证）
+      T_ENDING_030: 'EVE_END03',     // END_030 COCYTUS（实证）
+      T_ENDING_070: 'EVE_END08',     // END_070 BEHOLD, HELL IS WITHIN YOU（实证）
+      T_ENDING_080: 'EVE_END09',     // END_080 GODDESS REGAINED（实证）
+      T_ENDING_090: 'EVE_END10',     // END_090 PARADISE LOST（实证；StaffRoll+EPILOGUE 链由 UI 接续）
+      T_ENDING_100: 'EVE_CHALLENGE_100', // END_100 A TOAST TO HELL（实证）
+    };
+    const ev = endingEvent[ctx.endingId];
+    if (ev && !ctx.played(ev)) ids.push(ev);
+    // END10 实证顺序（CS_EVENT_END10_00）：EVE_END10 → StaffRoll → EPILOGUE。
+    // EPILOGUE 为独立事件（管道拆分 —— 线性合并会破坏实证顺序），职员表为合成事件。
+    if (ctx.endingId === 'T_ENDING_090') {
+      if (!ctx.played('EVE_STAFFROLL')) ids.push('EVE_STAFFROLL');
+      if (!ctx.played('EVE_EPILOGUE')) ids.push('EVE_EPILOGUE'); // EPILOGUE_000 系实证（CS_EVENT_END10_00）
+    }
+    if (ctx.endingId === 'T_ENDING_100' && !ctx.played('EVE_EPILOGUE_CHALLENGE')) {
+      ids.push('EVE_EPILOGUE_CHALLENGE'); // EPILOGUE_010 系实证（CS_EVENT_CHALLENGE_100_00 無音 BGM C088）
+    }
+    // END03 分流：开门脱出且集齐诅咒之魂时 END03 替代 END02（实证 IF HasEscapeSpecialSoul）
+    // —— 引擎层 reachEnding 已直接写 T_ENDING_030，此处无需特判。
   }
 
   return ids;

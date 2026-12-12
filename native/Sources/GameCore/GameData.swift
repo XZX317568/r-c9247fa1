@@ -206,17 +206,22 @@ public final class GameData {
 
     /// Ending thumbnails ported from gameData.ts `endingThumbnails`.
     public static let endingThumbnails: [(id: String, title: String)] = [
-        ("T_ENDING_000", "结局 000 · 宿醉初醒"),
-        ("T_ENDING_010", "结局 010 · 地狱酒馆常客"),
-        ("T_ENDING_020", "结局 020 · 女神的微醺"),
-        ("T_ENDING_030", "结局 030 · 银匙之约"),
-        ("T_ENDING_040", "结局 040 · 灵魂契约"),
-        ("T_ENDING_050", "结局 050 · 深渊干杯"),
-        ("T_ENDING_060", "结局 060 · 恶魔敕令"),
-        ("T_ENDING_070", "结局 070 · 傲慢之杯"),
-        ("T_ENDING_080", "结局 080 · 暴食盛宴"),
-        ("T_ENDING_090", "结局 090 · 秩序重构"),
-        ("T_ENDING_100", "结局 100 · 真结局 · 破晓之杯"),
+        // 原作结局名（CS_EVENT_ENDxx 脚本注释与  资产名实证对齐，2026-12-12 结局分流修订）：
+        // END_000 PERDITION（永劫沉沦）/ END_020 RIVEDER LE STELLE（重见繁星）/ END_030 COCYTUS（极寒冰狱）
+        // END_040 DARLING DIED / END_050 SELF-POLLUTION / END_060 PANDORA'S BOX
+        // END_070 BEHOLD, HELL IS WITHIN YOU（心生地狱）/ END_080 GODDESS REGAINED（女神重临）
+        // END_090 PARADISE LOST（失乐园）/ END_100 A TOAST TO HELL（为地狱干杯）
+        ("T_ENDING_000", "结局 000 · 永劫沉沦 PERDITION"),
+        ("T_ENDING_010", "结局 010 · 沉沦卢苏里亚 LUSSURIA"),
+        ("T_ENDING_020", "结局 020 · 重见繁星 RIVEDER LE STELLE"),
+        ("T_ENDING_030", "结局 030 · 极寒冰狱 COCYTUS"),
+        ("T_ENDING_040", "结局 040 · 达令之死 DARLING DIED"),
+        ("T_ENDING_050", "结局 050 · 自我污染 SELF-POLLUTION"),
+        ("T_ENDING_060", "结局 060 · 潘多拉之盒 PANDORA'S BOX"),
+        ("T_ENDING_070", "结局 070 · 心生地狱 BEHOLD, HELL IS WITHIN YOU"),
+        ("T_ENDING_080", "结局 080 · 女神重临 GODDESS REGAINED"),
+        ("T_ENDING_090", "结局 090 · 失乐园 PARADISE LOST"),
+        ("T_ENDING_100", "结局 100 · 为地狱干杯 A TOAST TO HELL"),
     ]
 }
 

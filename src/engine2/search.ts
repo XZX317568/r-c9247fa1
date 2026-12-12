@@ -293,7 +293,11 @@ export function inspectPoint(state: EngineState, pointId: string, random: Random
       if (!alreadySeen) {
         const paintingsSeen = [...seen, point.paintingId!];
         meta = { ...meta, paintingsSeen };
-        // END_060 PANDORA'S BOX（CS 明文：三枚目看完且未到達 END_060 的存档 → 触发）
+        // END_060 PANDORA'S BOX —— ⚠️ 原创替代方案（END07 回想链未实现前的过渡），不假装是还原：
+        // 正统链（CS 实证）为 END07_00 CS_Search_FamRoomDocuments「読む」（梵房间资料阅读前置）
+        // → END07_01 CS_Search_Painting_Bar 絵画 3 枚目 OK → T_ENDING_060。
+        // 本移植无资料阅读回想链，暂以「三枚目看完」直接触发（链简化标注 —— 触发终点正确、前置缺失）。
+        // 后续：实现 FamRoomDocuments 回想链后改为正统触发（列入 docs/剧情事件侦察.md §6.2）。
         const allSeen = ['FamRoomPainting', 'ToiletPainting', 'BarPainting'].every((p) => paintingsSeen.includes(p));
         if (allSeen && !endings.includes(asm.endingPandora)) {
           endings = [...endings, asm.endingPandora];
@@ -424,6 +428,20 @@ export function stoolContinueSearch(state: EngineState): EngineState {
 export function stoolStartBattle(state: EngineState, random: RandomFn = Math.random, asm: Assumptions = ASSUMPTIONS): EngineState {
   if (state.phase !== 'exploring' || !state.search) return state;
   const outcome = state.search.outcome;
+  // EVE_120 地狱之门拦截（CS_EVENT_120_00 实证：GameLevel == 3 && 鍵 2 つ → スツール会話分岐）。
+  // 条件：LEVEL3(levelIndex 2) 且双钥在手（胜场达标后归还 —— KeyItemsReturnedOnWin 数据链）。
+  // 每次坐凳发起胜负都拦截（原作 CS 实证：「鍵を持っている間は話しかけるたびにここへ来る」）。
+  // 结局达成后的可见性微调（原作 EndingReachedThisRun）依赖周目边界，本移植无周目概念 ——
+  // 不做抑制，保证 END_020→END_030 等顺序收集可达（标注：重复触发略多于原作·中置信）。
+  if (outcome === 'Win' && state.levelIndex === 2
+    && state.keyItems.includes(asm.keyItemSilver) && state.keyItems.includes(asm.keyItemGold)) {
+    return {
+      ...state,
+      hellgateChoicePending: true,
+      search: state.search ? { ...state.search, stool: { ...state.search.stool, seated: false } } : state.search,
+      log: [...state.log, '梵欲言又止地看着你——地狱之门的选择摆在面前（EVE_120 实证链）'],
+    };
+  }
   const base: EngineState = { ...state, search: null };
   if (outcome === 'Win') {
     const next = advanceToNextBattle(base, random, asm);
@@ -459,6 +477,8 @@ function newBattleShim(levelIndex: number, roundIndex: number, prev: EngineState
     searchMeta: prev.searchMeta,
     bartenderAlcohol: carried,
     playerLimitBase: prev.playerLimitBase,
+    hellRecallPending: prev.hellRecallPending,
+    fateChoicePending: prev.fateChoicePending,
     log: [...fresh.log, `败北再战：梵保留 ${carried} 醉意（trunc ×0.1）`],
   };
 }

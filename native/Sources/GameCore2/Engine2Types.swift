@@ -728,6 +728,16 @@ public struct E2EngineState: Equatable, Codable {
     public var searchMeta: E2SearchMeta
     /// spec §2.9 + END05：上一场败北是否为超醉（楼梯摔死抽选资格）
     public var lastDefeatWasOverkill: Bool
+    /// A11/END06：本场「冷静」累计使用次数 —— CS_EVENT_END06_00 实证「1 試合で 3 回」自灭。每场战斗重置。
+    public var cooldownUseCount: Int
+    /// 本场胜利是否为呕吐之吻转移爆杯（女神碎片吐出资格 —— CS_EVENT_GoddessFragment_00 实证）。仅胜利瞬间为 true。
+    public var fragmentJustSpat: Bool
+    /// LEVEL4 最终胜利后的命运选择待决（CS_EVENT_230_00 实证：封闭地狱→END_080 / 继续地狱→END_090）
+    public var fateChoicePending: Bool
+    /// EVE_200 回想结束后的耐魂判定待决（CS_EVENT_200/220 实证：没承受→END_070；承受→二择）
+    public var hellRecallPending: Bool
+    /// EVE_120 地狱之门选择支待决（CS_EVENT_120_00 实证：L3 双钥坐凳）
+    public var hellgateChoicePending: Bool
 
     public init(phase: E2Phase, difficulty: E2Difficulty, levelIndex: Int, roundIndex: Int,
                 turnCount: Int, playerAlcohol: Double, bartenderAlcohol: Double,
@@ -745,7 +755,10 @@ public struct E2EngineState: Equatable, Codable {
                 messages: [String], log: [String],
                 search: E2SearchState? = nil, searchMeta: E2SearchMeta = E2SearchMeta(),
                 lastDefeatWasOverkill: Bool = false,
-                trickUseCount: Int = 0, playerLevel: Int = 1) {
+                trickUseCount: Int = 0, playerLevel: Int = 1,
+                cooldownUseCount: Int = 0, fragmentJustSpat: Bool = false,
+                fateChoicePending: Bool = false, hellRecallPending: Bool = false,
+                hellgateChoicePending: Bool = false) {
         self.phase = phase
         self.difficulty = difficulty
         self.levelIndex = levelIndex
@@ -792,6 +805,11 @@ public struct E2EngineState: Equatable, Codable {
         self.lastDefeatWasOverkill = lastDefeatWasOverkill
         self.trickUseCount = trickUseCount
         self.playerLevel = playerLevel
+        self.cooldownUseCount = cooldownUseCount
+        self.fragmentJustSpat = fragmentJustSpat
+        self.fateChoicePending = fateChoicePending
+        self.hellRecallPending = hellRecallPending
+        self.hellgateChoicePending = hellgateChoicePending
     }
 
     // 存档向后兼容：confiscatedKeys 为后加字段，旧存档缺失时解码为空数组而非整体失败
@@ -844,6 +862,12 @@ public struct E2EngineState: Equatable, Codable {
         lastDefeatWasOverkill = try c.decodeIfPresent(Bool.self, forKey: .lastDefeatWasOverkill) ?? false
         trickUseCount = try c.decodeIfPresent(Int.self, forKey: .trickUseCount) ?? 0
         playerLevel = try c.decodeIfPresent(Int.self, forKey: .playerLevel) ?? 1
+        // 存档向后兼容：结局分流字段（2026-12-12 后加），旧档缺失按默认值解码
+        cooldownUseCount = try c.decodeIfPresent(Int.self, forKey: .cooldownUseCount) ?? 0
+        fragmentJustSpat = try c.decodeIfPresent(Bool.self, forKey: .fragmentJustSpat) ?? false
+        fateChoicePending = try c.decodeIfPresent(Bool.self, forKey: .fateChoicePending) ?? false
+        hellRecallPending = try c.decodeIfPresent(Bool.self, forKey: .hellRecallPending) ?? false
+        hellgateChoicePending = try c.decodeIfPresent(Bool.self, forKey: .hellgateChoicePending) ?? false
     }
 }
 
@@ -926,13 +950,32 @@ public struct E2SearchMeta: Equatable, Codable {
     public var lifePoints: Int
     /// 已累计探索段数（统计，SEARCH_COUNT 对应）
     public var searchSessions: Int
+    /// LEVEL3+ 超醉胜利累计次数（EVE_080 触发依据 —— CS_EVENT_080_00 实证）
+    public var overkillWins: Int
 
     public init(paintingsSeen: [String] = [], rabbitTotalFound: Int = 0,
-                overkillDefeats: Int = 0, lifePoints: Int = 3, searchSessions: Int = 0) {
+                overkillDefeats: Int = 0, lifePoints: Int = 3, searchSessions: Int = 0,
+                overkillWins: Int = 0) {
         self.paintingsSeen = paintingsSeen
         self.rabbitTotalFound = rabbitTotalFound
         self.overkillDefeats = overkillDefeats
         self.lifePoints = lifePoints
         self.searchSessions = searchSessions
+        self.overkillWins = overkillWins
+    }
+
+    // 存档向后兼容：overkillWins 为 2026-12-12 后加字段，旧档缺失解码为 0
+    private enum CodingKeys: String, CodingKey {
+        case paintingsSeen, rabbitTotalFound, overkillDefeats, lifePoints, searchSessions, overkillWins
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        paintingsSeen = try c.decodeIfPresent([String].self, forKey: .paintingsSeen) ?? []
+        rabbitTotalFound = try c.decodeIfPresent(Int.self, forKey: .rabbitTotalFound) ?? 0
+        overkillDefeats = try c.decodeIfPresent(Int.self, forKey: .overkillDefeats) ?? 0
+        lifePoints = try c.decodeIfPresent(Int.self, forKey: .lifePoints) ?? 3
+        searchSessions = try c.decodeIfPresent(Int.self, forKey: .searchSessions) ?? 0
+        overkillWins = try c.decodeIfPresent(Int.self, forKey: .overkillWins) ?? 0
     }
 }

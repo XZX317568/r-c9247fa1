@@ -29,9 +29,9 @@ public struct E2Assumptions {
     /// 即每次重掷随机换掉桌面一杯；被换下的酒随机插回牌堆。
     public var rerollReplacesOneGlass: Bool = true
 
-    /// A11: 自毁（冷静连用 3 次烧毁）—— IsTrickOveruseSelfDestructPending 存在已证实，计数语义在 native（§11-9）。
-    /// 低优先实现：false = 仅记录计数不触发。
-    public var a11_selfDestructEnabled: Bool = false
+    /// A11: 自毁（冷静 1 场 3 次 → END06/END_050）—— CS_EVENT_END06_00 注释实证
+    /// 「1 試合で 3 回，2026-11-04 ユーザーと決定」+ IsTrickOveruseSelfDestructPending 存在已证实。
+    public var a11_selfDestructEnabled: Bool = true
 
     /// A12: 规则效果持续轮数 —— native ApplyFamSkill 黑盒。占位：持续一轮。
     public var a12_ruleDurationOneRound: Bool = true
@@ -76,6 +76,27 @@ public struct E2Assumptions {
     public var a18_endingLose: String = "T_ENDING_010"
     public var a18_endingWinNormal: String = "T_ENDING_020"
     public var a18_endingWinHard: String = "T_ENDING_100"
+    /// END_030 极寒冰狱：集齐诅咒之魂Ⅰ~Ⅲ后「开门」分流（CS_EVENT_END02 IF HasEscapeSpecialSoul 实证）
+    public var endingCocytus: String = "T_ENDING_030"
+    /// END_070 心生地狱（CS_EVENT_END08_00 实证）
+    public var endingHellWithin: String = "T_ENDING_070"
+    /// END_080 女神重临：「封闭地狱」（CS_EVENT_END09_00 实证）
+    public var endingGoddessRegained: String = "T_ENDING_080"
+    /// END_090 失乐园：「继续地狱」，唯一带 StaffRoll+EPILOGUE（CS_EVENT_END10_00 实证）
+    public var endingParadiseLost: String = "T_ENDING_090"
+    /// 诅咒之魂资产名（END03 分流判定 —— 语义目录实测）
+    public var cursedSoulAssets: [String] = ["DA_Soul_Unique_Ice01", "DA_Soul_Unique_Ice02", "DA_Soul_Unique_Ice03"]
+    /// 女神碎片钥匙资产（CS_EVENT_GoddessFragment_00 实证）
+    public var goddessFragmentKey: String = "DA_KeyItem_GoddessFragment"
+    /// 白银/黄金钥匙资产（EVE_120 双钥判定）
+    public var keyItemSilver: String = "DA_KeyItem_Silver"
+    public var keyItemGold: String = "DA_KeyItem_Gold"
+    /// 「冷静」卡资产 —— END06 自灭计数对象（CS_EVENT_END06_00 实证）
+    public var cooldownTrickAsset: String = "DA_SkillItemV2_0003"
+    /// 呕吐之吻卡资产 —— 碎片吐出胜利方式判定（CS_EVENT_GoddessFragment_00 实证）
+    public var pukeyKissTrickAsset: String = "DA_SkillItemV2_0009"
+    /// END06 自灭触发次数（CS 注释实证「1 試合で 3 回」）
+    public var cooldownSelfDestructCount: Int = 3
 
     // MARK: - 实现补充假设（字节码无直接证据的小决策）
 
@@ -117,9 +138,9 @@ public struct E2Assumptions {
     /// 超醉阈值偏移：玩家醉意 ≥ 上限 + 此值 视为 overkill（推断·低置信）
     public var overkillThreshold: Double = 10
     /// END05 结局 id（占位 —— 原作 END_040 DARLING DIED 系列）
-    public var endingTripDeath: String = "T_ENDING_END05"
+    public var endingTripDeath: String = "T_ENDING_040"
     /// 三联画集齐结局 END_060 PANDORA'S BOX（CS_Search_Painting_* 注释证实触发链）
-    public var endingPandora: String = "T_ENDING_END060"
+    public var endingPandora: String = "T_ENDING_060"
 
     /// 探索随机灵魂点数（推断·低置信：无字节码证据，取 3 与灵魂酒吧 3 候选同量级）
     public var searchRandomSoulCount: Int = 3
