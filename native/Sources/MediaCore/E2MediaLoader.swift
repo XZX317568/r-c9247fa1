@@ -256,6 +256,58 @@ final class E2MediaLoader {
         return movieURL(name: base)
     }
 
+    // MARK: - 表情视频（video_014~067 绿幕表情/演出，fam-emotion-mapping.json 语义映射）
+
+    /// 情绪语义 → carve 文件名候选（按优先级；movieURL 内部再走 _keyed_av→_keyed→_av→原版链）。
+    /// 映射与置信度见 extracted/media/fam-emotion-mapping.json / docs/侦察-升级规则与表情映射.md。
+    /// 低置信槽位（cheer TYPEB 差分、battle_shuffle、suggest_yes）不接入。
+    ///
+    /// 抠像策略：全部要求 `_keyed` 烘焙版才播（绿幕直接暴露不可接受——同 prayer_soul 判例）。
+    ///   - video_045/047 黑液素材烘焙到深紫底 #2a1e28（黑液在黑底上不可读，实测验证；
+    ///     tools/bake_emotion_videos.sh），播放端无分支——容器是什么就播什么。
+    static let famEmotionMovieMap: [String: [String]] = [
+        // 高频核心
+        "cheer": ["video_034", "video_036"],           // 干杯（TYPEA 候选，中置信）
+        "drink_weak": ["video_035", "video_042"],      // 喝弱酒（中置信）
+        "drink_strong": ["video_041", "video_043"],    // 喝强酒融化复原（高置信）
+        // 结算
+        "puke_normal": ["video_038", "video_039"],     // 常规呕吐（中置信）
+        "puke_overkill": ["video_045"],                // 超杀呕吐 L1-3 黑液融化（高置信·帧级实证）
+        "puke_overkill_l4": ["video_047"],             // 超杀呕吐 L4 黑液恶魔（高置信·帧级实证）
+        "fam_win": ["video_050"],                      // 梵胜嘲笑玩家（低置信——接入但降级无声也无妨）
+        "result_drunk": ["video_037", "video_040"],    // 醉酒结果演出（中置信）
+        // 规则提案/反应
+        "suggest": ["video_032", "video_052"],         // 规则提案（中置信）
+        // 插入帧/前兆
+        "puke_warning": ["video_044"],                 // 捂嘴强忍循环（呕吐前兆，中置信）
+        "surprise": ["video_053", "video_020"],        // 爆杯瞬间张嘴惊讶（中置信）
+    ]
+
+    /// 待机循环池（STANDBY_A_TYPEA_01~15 ↔ video_014~028 结构实证·高置信；
+    /// 顺序未知——逐个语义对号需人工核对，故以「随机轮换」池化使用而非定死表情含义）。
+    static let famIdleVideoPool: [String] = [
+        "video_014", "video_015", "video_016", "video_017", "video_018",
+        "video_019", "video_020", "video_021", "video_022", "video_023",
+        "video_024", "video_025", "video_026", "video_027", "video_028",
+        "video_030",
+    ]
+
+    /// 表情视频 URL。策略：**只要 keyed 烘焙版**（绿幕原片不可暴露；movieURL 内部对
+    /// `video_NNN_keyed` 再探测 `_keyed_av` 音频合成版）。候选按序取第一个可用；全缺 nil（降级 flipbook）。
+    func famEmotionMovieURL(semantic: String) -> URL? {
+        guard isAvailable, let candidates = E2MediaLoader.famEmotionMovieMap[semantic] else { return nil }
+        for base in candidates {
+            if let keyed = movieURL(name: base + "_keyed") { return keyed }
+        }
+        return nil
+    }
+
+    /// 待机循环视频 URL 序列（池中已烘焙 keyed 的全体；乱序由调用方决定）。
+    func famIdleMovieURLs() -> [URL] {
+        guard isAvailable else { return [] }
+        return E2MediaLoader.famIdleVideoPool.compactMap { movieURL(name: $0 + "_keyed") }
+    }
+
     /// 玩家手部帧（player/arrays/T2DArray_xxx_sNNN.webp，绿幕需抠像 —— UI 层 chroma-key）。
     func playerHandFrame(named baseName: String) -> UIImage? {
         guard isAvailable else { return nil }

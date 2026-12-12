@@ -108,6 +108,7 @@ final class E2GameViewModel: ObservableObject {
             pendingBustCutscene = true
         }
         syncMediaPresentation(from: newState)
+        syncEmotions(prevPhase: prevPhase, newState: newState)
         syncStoryEvents(prevPhase: prevPhase, newState: newState)
     }
 
@@ -154,6 +155,113 @@ final class E2GameViewModel: ObservableObject {
 
     /// 梵当前立绘演出状态（UI 绑定）
     @Published private(set) var goddessMood: E2GoddessMood = .standby
+
+    // MARK: - 表情视频接入（fam-emotion-mapping.json；素材缺失时 E2GoddessView 全部降级 flipbook/emoji）
+
+    /// 一次性表情演出指令（语义 + 代次）。generation 单调递增保证同一语义连续触发也会重播
+    /// （SwiftUI onChange 只对值变化敏感）。低置信槽位不接（见 fam-emotion-mapping.json 置信度）。
+    struct E2EmotionCue: Equatable {
+        let semantic: String
+        let generation: Int
+    }
+
+    /// 当前待播表情演出队列头（nil = 无演出，立绘回 mood 渲染）。UI 播完调 finishEmotionCue()。
+    @Published private(set) var goddessEmotionCue: E2EmotionCue?
+    /// 播完回调用的内部队列（支持 Cheer→Drink 连续演出）
+    private var emotionQueue: [String] = []
+    private var emotionGeneration = 0
+    /// 表情演出触发去重：同一日志行不重触（与对话触发共用行去重风险——独立计数避免互相干扰）
+    private var lastEmotionLogLine: String?
+    /// 梵已消费杯数快照（强酒判定只算本 Cheer 回合新喝掉的杯，跨轮累计杯不重判）
+    private var lastEmotionBartenderConsumed = 0
+
+    /// 入队一个表情演出语义（队列空时立即开播，否则排队等前一个播完）。
+    /// 素材缺失由 UI 层探测（famEmotionMovieURL 返回 nil 即静默降级，队列照样推进——绝不阻塞）。
+    private func enqueueEmotion(_ semantic: String) {
+        emotionQueue.append(semantic)
+        if goddessEmotionCue == nil { startNextEmotion() }
+    }
+
+    private func startNextEmotion() {
+        guard let next = emotionQueue.first else {
+            goddessEmotionCue = nil
+            return
+        }
+        emotionQueue.removeFirst()
+        emotionGeneration += 1
+        goddessEmotionCue = E2EmotionCue(semantic: next, generation: emotionGeneration)
+    }
+
+    /// UI 播完/降级跳过当前表情演出（幂等）
+    func finishEmotionCue() {
+        guard goddessEmotionCue != nil else { return }
+        startNextEmotion()
+    }
+
+    /// 阶段转移/日志驱动的表情触发（高置信映射优先；触发时机凡无字节码证据均为推断）：
+    ///  - Cheer 结算日志 → cheer 演出 + 喝酒演出连续（drink_strong=融化复原，fam 喝强酒特征，高置信）
+    ///    强酒判定：梵本回合喝的任一杯酒 alcohol ≥ weakAlcoholThreshold（原作 IsFamDrinkStrong 同款口径）
+    ///  - 玩家胜利（梵醉倒）→ 常规呕吐 / 超杀黑液（LEVEL4 用 PUKE_A_06 帧级实证版）
+    ///  - 玩家败北 → 梵嘲笑（fam_win，低置信但语义唯一候选）
+    ///  - 规则提案阶段进入 → suggest 演出
+    ///  - 爆杯演出（video_005 场景版）播完 → surprise 张嘴惊讶特写（CS 爆杯注释'LEVEL3 呕吐在画面中央'
+    ///    实证表情特写存在；组合=场景版全屏 + 立绘区特写延续，不与触发逻辑冲突）
+    private func syncEmotions(prevPhase: E2Phase, newState: E2EngineState) {
+        // 战斗重开（turnCount 归 1 且阶段回上酒）：重置杯数快照与表情队列（与对话同步同一判据）
+        if newState.turnCount == 1 && newState.phase == .playDrinkToBoard && prevPhase != .playDrinkToBoard {
+            lastEmotionBartenderConsumed = 0
+            lastEmotionLogLine = nil
+            emotionQueue.removeAll()
+        }
+        // Cheer 结算：cheer + drink 连续演出（同一次 Cheer 日志只触一次）
+        if let lastLog = newState.log.last, lastLog != lastEmotionLogLine {
+            if lastLog.contains("Cheer：梵先饮") {
+                lastEmotionLogLine = lastLog
+                enqueueEmotion("cheer")
+                // 梵喝的酒是否含强酒（→ 融化复原演出；高置信映射 video_041/043）。
+                // 只算本回合新喝掉的杯（consumed 差集），跨轮累计不重判；
+                // 爆杯回合醉倒的那杯也算（consumed 标记在醉倒前已落下，仍属本回合饮用）。
+                let strongThreshold: Double = 2 // asm.weakAlcoholThreshold=2（assumptions.ts 实证值）
+                let consumedNow = newState.bartenderGlassIds
+                    .compactMap { id in newState.glasses.first(where: { $0.id == id }) }
+                    .filter { $0.consumed }
+                let newlyConsumed = consumedNow.count > lastEmotionBartenderConsumed
+                    ? Array(consumedNow.suffix(consumedNow.count - lastEmotionBartenderConsumed))
+                    : []
+                lastEmotionBartenderConsumed = consumedNow.count
+                let hadStrong = newlyConsumed.contains { glass in
+                    (data.drinkByAsset[glass.drinkAsset]?.alcohol ?? 0) >= strongThreshold
+                }
+                enqueueEmotion(hadStrong ? "drink_strong" : "drink_weak")
+            } else if lastLog.contains("梵醉倒！胜利") {
+                lastEmotionLogLine = lastLog
+                // 超醉胜利（overkillWin 口径：≥上限+10 且 LEVEL3+）→ 黑液超杀演出
+                let overkillWin = newState.levelIndex >= 2 &&
+                    newState.bartenderAlcohol >= newState.bartenderLimit + 10
+                if overkillWin {
+                    enqueueEmotion(newState.levelIndex >= 3 ? "puke_overkill_l4" : "puke_overkill")
+                } else {
+                    enqueueEmotion("puke_normal")
+                }
+            } else if lastLog.contains("玩家醉倒，失败") {
+                lastEmotionLogLine = lastLog
+                enqueueEmotion("fam_win")
+            } else if lastLog.contains("双双醉倒") {
+                lastEmotionLogLine = lastLog
+                enqueueEmotion("result_drunk")
+            }
+        }
+
+        // 规则提案阶段进入 → suggest 演出（CS_SuggestChangeRules 状态字节码证据）
+        if newState.phase == .ruleProposal && prevPhase != .ruleProposal {
+            enqueueEmotion("suggest")
+        }
+    }
+
+    /// 爆杯全屏演出播完后由 UI 调用 dismissBustCutscene 链入 —— 立绘区接 surprise 特写延续情绪
+    func enqueueBustAftermathEmotion() {
+        enqueueEmotion("surprise")
+    }
 
     /// 对话触发去重：最近一次处理过的日志行（Cheer/胜利同回合不重触）
     private var lastDialogueLogLine: String?

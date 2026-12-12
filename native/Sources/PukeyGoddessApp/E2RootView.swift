@@ -95,6 +95,9 @@ struct E2RootView: View {
                 if let url = E2MediaLoader.shared.prerenderedMovieURL(semantic: "bartender_bust") {
                     E2CutsceneVideoOverlay(url: url) {
                         vm.dismissBustCutscene()
+                        // 爆杯场景版播完 → 立绘区接 surprise 特写延续（表情视频接入；
+                        // 素材缺失静默降级，绝不阻塞）
+                        vm.enqueueBustAftermathEmotion()
                     }
                 } else {
                     Color.black.opacity(0.001)
@@ -932,7 +935,7 @@ struct E2RootView: View {
 
     private var sidePanel: some View {
         VStack(alignment: .leading, spacing: 14) {
-            E2GoddessView(mood: vm.goddessMood, height: 170)
+            E2GoddessView(mood: vm.goddessMood, emotionCue: vm.goddessEmotionCue, onEmotionFinished: { vm.finishEmotionCue() }, height: 170)
                 .background(E2Theme.cardFill, in: RoundedRectangle(cornerRadius: 12))
                 .accessibilityIdentifier("goddessPanel")
             E2DialogueOverlay()
@@ -947,7 +950,7 @@ struct E2RootView: View {
 
     /// iPhone 顶部横幅立绘区（素材缺失时降级为矮 emoji 行，不占太多纵向空间）
     private var goddessBanner: some View {
-        E2GoddessView(mood: vm.goddessMood, height: 110)
+        E2GoddessView(mood: vm.goddessMood, emotionCue: vm.goddessEmotionCue, onEmotionFinished: { vm.finishEmotionCue() }, height: 110)
             .background(E2Theme.cardFill, in: RoundedRectangle(cornerRadius: 12))
             .accessibilityIdentifier("goddessBanner")
     }

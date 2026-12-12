@@ -48,13 +48,32 @@ enum E2GoddessMood {
 
 struct E2GoddessView: View {
     let mood: E2GoddessMood
+    /// 一次性表情演出指令（nil = 无；ViewModel 队列驱动）。
+    /// 播完/素材缺失立刻回调 finishEmotionCue 让队列推进。
+    var emotionCue: E2GameViewModel.E2EmotionCue?
+    var onEmotionFinished: (() -> Void)?
     /// 立绘区高度（iPad 右栏与 iPhone 横幅用不同尺寸）
     var height: CGFloat = 150
 
     @StateObject private var player = E2FlipbookPlayer()
+    /// 待机循环池（首次进入 standby 且素材已烘焙时随机抽取乱序；进入后固定轮换）。
+    /// 低电量模式不使用视频（AVPlayer 硬解持续耗电，退回 flipbook 降级链）。
+    @State private var idleVideoURLs: [URL] = []
+
+    /// 低电量模式：视频路径整体关闭（性能约束——省电模式降级 flipbook/emoji）
+    private var lowPowerMode: Bool {
+        ProcessInfo.processInfo.isLowPowerModeEnabled
+    }
+
+    /// 当前待播一次性演出 URL（素材缺失 = nil → 立刻走降级并完成队列项）
+    private var activeEmotionURL: URL? {
+        guard let cue = emotionCue else { return nil }
+        return E2MediaLoader.shared.famEmotionMovieURL(semantic: cue.semantic)
+    }
 
     var body: some View {
         ZStack {
+            // 底层：flipbook/emoji（现有行为原样保留，表情视频在其上层叠加/替换）
             if player.hasMedia {
                 if let frame = player.currentFrame {
                     Image(uiImage: frame)
@@ -69,11 +88,51 @@ struct E2GoddessView: View {
             } else {
                 placeholder
             }
+
+            // 一次性表情演出（优先级最高，黑底视频覆盖立绘区——素材缺失不创建即降级）
+            if let cue = emotionCue, let url = activeEmotionURL, !lowPowerMode {
+                E2EmotionLayerView(urls: [url], mode: .once) {
+                    onEmotionFinished?()
+                }
+                .id(cue.generation) // generation 变化强制重建重播
+                .frame(maxWidth: .infinity)
+                .frame(height: height)
+                .clipped()
+                .accessibilityLabel("梵的表情演出")
+            } else if emotionCue == nil, mood == .standby, !idleVideoURLs.isEmpty, !lowPowerMode {
+                // 待机活立绘：STANDBY 循环池轮换（video_014~028+030 乱序循环；
+                // 首尾帧连续性实测近似无缝——手绘 idle 轻微摆动被循环衔接掩盖，
+                // 且池轮换天然分散注意力，见 docs/表情视频接入报告）
+                E2EmotionLayerView(urls: idleVideoURLs, mode: .loop)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: height)
+                    .clipped()
+                    .accessibilityLabel("梵的待机动画")
+            }
         }
         .frame(maxWidth: .infinity)
         .frame(height: height)
-        .onAppear { player.play(mood: mood) }
+        .onAppear {
+            player.play(mood: mood)
+            prepareIdlePool()
+            finishEmotionIfMissing()
+        }
         .onChange(of: mood) { _, newMood in player.play(mood: newMood) }
+        .onChange(of: emotionCue) { _, _ in finishEmotionIfMissing() }
+    }
+
+    /// 待机池准备：只取已烘焙 keyed 的（loader 已过滤）；乱序一次固定（每次进入 standby 不重洗，
+    /// 避免 onAppear 抖动——乱序新鲜感靠重启 app 自然获得，战斗中 loop 轮换已足够多样）。
+    private func prepareIdlePool() {
+        guard idleVideoURLs.isEmpty else { return }
+        idleVideoURLs = E2MediaLoader.shared.famIdleMovieURLs().shuffled()
+    }
+
+    /// 素材缺失的表情演出立即完成（不创建视频层，队列不阻塞——降级约束）
+    private func finishEmotionIfMissing() {
+        guard emotionCue != nil, activeEmotionURL == nil || lowPowerMode else { return }
+        // 延迟到下一 runloop 避免在 view update 周期内修改 @Published
+        DispatchQueue.main.async { onEmotionFinished?() }
     }
 
     /// 占位降级：emoji + 渐变底，与全局占位美术风格一致

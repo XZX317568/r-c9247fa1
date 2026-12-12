@@ -152,3 +152,87 @@ final class E2MovieLoaderTests: XCTestCase {
         XCTAssertNotNil(loader2.prerenderedMovieURL(semantic: "bartender_bust"))
     }
 }
+
+// MARK: - 表情视频探测（fam-emotion-mapping.json 语义；video_014~067 keyed 烘焙版）
+
+final class E2EmotionMovieLoaderTests: XCTestCase {
+
+    private var tempRoot: URL!
+    private var loader: E2MediaLoader!
+
+    override func setUp() {
+        super.setUp()
+        tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("pg-emotion-test-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+        loader = E2MediaLoader(rootOverride: tempRoot)
+    }
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: tempRoot)
+        tempRoot = nil
+        loader = nil
+        super.tearDown()
+    }
+
+    private func writeFakeMovie(named name: String) {
+        let dir = tempRoot.appendingPathComponent("movies", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var data = Data([0x00, 0x00, 0x00, 0x18])
+        data.append(contentsOf: "ftypisom".utf8)
+        data.append(contentsOf: [0x00, 0x00, 0x00, 0x00])
+        data.append(contentsOf: "isommp42".utf8)
+        try? data.write(to: dir.appendingPathComponent(name + ".mp4"))
+    }
+
+    func testEmotionMissingWhenMediaAbsent() {
+        let missing = E2MediaLoader(rootOverride: tempRoot.appendingPathComponent("nope", isDirectory: true))
+        XCTAssertNil(missing.famEmotionMovieURL(semantic: "cheer"))
+        XCTAssertTrue(missing.famIdleMovieURLs().isEmpty)
+    }
+
+    func testEmotionRequiresKeyedVersion() {
+        // 绿幕原片未烘焙不可播（避免绿幕直接暴露；同 prayer_soul 判例）
+        writeFakeMovie(named: "video_034")
+        XCTAssertNil(loader.famEmotionMovieURL(semantic: "cheer"))
+        // keyed 烘焙后可播
+        writeFakeMovie(named: "video_034_keyed")
+        XCTAssertEqual(loader.famEmotionMovieURL(semantic: "cheer")?.lastPathComponent, "video_034_keyed.mp4")
+    }
+
+    func testEmotionCandidateFallbackOrder() {
+        // cheer 候选 [034, 036]：034 缺失时降级 036
+        writeFakeMovie(named: "video_036_keyed")
+        XCTAssertEqual(loader.famEmotionMovieURL(semantic: "cheer")?.lastPathComponent, "video_036_keyed.mp4")
+    }
+
+    func testKeyedAVPreferredForEmotion() {
+        // _keyed_av 音频合成版优先于 _keyed（movieURL 探测链表情语义同样生效）
+        writeFakeMovie(named: "video_041_keyed")
+        writeFakeMovie(named: "video_041_keyed_av")
+        XCTAssertEqual(loader.famEmotionMovieURL(semantic: "drink_strong")?.lastPathComponent, "video_041_keyed_av.mp4")
+    }
+
+    func testUnknownEmotionSemanticReturnsNil() {
+        writeFakeMovie(named: "video_034_keyed")
+        XCTAssertNil(loader.famEmotionMovieURL(semantic: "nonexistent"))
+    }
+
+    func testIdlePoolOnlyKeyedFiles() {
+        // 待机池只包含已烘焙 keyed 的素材
+        writeFakeMovie(named: "video_014_keyed")
+        writeFakeMovie(named: "video_018_keyed")
+        writeFakeMovie(named: "video_018") // 未烘焙不进池
+        let urls = loader.famIdleMovieURLs()
+        XCTAssertEqual(urls.count, 2)
+        XCTAssertTrue(urls.allSatisfy { $0.lastPathComponent.hasSuffix("_keyed.mp4") })
+    }
+
+    func testOverkillMappingsUseBlackLiquidVideos() {
+        // 黑液超杀演出：045（L1-3）/047（L4）帧级实证映射（高置信）
+        writeFakeMovie(named: "video_045_keyed")
+        writeFakeMovie(named: "video_047_keyed")
+        XCTAssertEqual(loader.famEmotionMovieURL(semantic: "puke_overkill")?.lastPathComponent, "video_045_keyed.mp4")
+        XCTAssertEqual(loader.famEmotionMovieURL(semantic: "puke_overkill_l4")?.lastPathComponent, "video_047_keyed.mp4")
+    }
+}
