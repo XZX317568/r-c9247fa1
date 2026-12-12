@@ -485,6 +485,10 @@ final class E2GameViewModel: ObservableObject {
 
     func contractSoul(_ asset: String) {
         apply(Engine2.contractSoul(data: data, state: state, soulAsset: asset))
+        // CS_Search_AcquireSoul 祈祷演出：灵魂酒吧契约同样播 prayer_soul（keyed 缺失静默跳过）
+        if E2MediaLoader.shared.prerenderedMovieURL(semantic: E2CutsceneVideo.prayerSoul.semantic) != nil {
+            searchPresentationPublished = .soulPrayerVideo
+        }
     }
 
     func leaveSoulBar() {
@@ -564,8 +568,18 @@ extension E2GameViewModel {
             apply(E2SearchEngine.moveToScene(state, scene: .toilet))
             return
         case "DoorToBar":
-            // END05 抽选在引擎内（败北超醉资格）
+            // END05 抽选在引擎内（败北超醉资格）；抽中/未抽中都过场楼梯视频——
+            // CS_Search_DoorToBar：回吧台必经楼梯间（T_PRERENDER_TOILET_STAIRS[_DEATH]）。
+            // 时序简化标注：原作在楼梯行进中插入环境演出（Wait 0.2/2.9 节奏细节），
+            // 这里只保留主序列「视频 → 落定」，细节演出未还原。
+            let before = state
             apply(E2SearchEngine.useDoorToBar(state))
+            if state.phase == .gameOver && before.phase == .exploring {
+                // END05 摔死：9s 坠落视频（素材缺失静默跳过直接进结算）
+                searchPresentationPublished = .stairsVideo(death: true)
+            } else if state.phase == .exploring && state.search?.stool.seated == true && before.search?.stool.seated != true {
+                searchPresentationPublished = .stairsVideo(death: false)
+            }
             return
         case "FamRoomExit":
             apply(E2SearchEngine.moveToScene(state, scene: .bar))
@@ -615,11 +629,20 @@ extension E2GameViewModel {
         }
         apply(next)
         if isKeySoul {
-            // CS_Search_GetKey 台本：演出链完成后由 searchFinishKeyAcquire 展示 item-get
-            searchPresentationPublished = .keyAcquire(soulAsset: soulAsset)
+            // CS_Search_GetKey 台本：先祈祷视频（video_083 银 / video_084 金，高置信映射），
+            // 播完进 keyAcquire 演出链（钥匙揭示）。素材缺失时该 case 立即自行跳过。
+            searchPresentationPublished = .keyPrayerVideo(soulAsset: soulAsset)
         } else {
-            searchPresentationPublished = .none
+            // CS_Search_AcquireSoul：普通魂也有祈祷演出（T_PLAYER_PRAY_SOUL_A → video_079）。
+            // video_079 全程绿幕，未烘焙 keyed 版时直接不播（静默收尾）。
+            searchPresentationPublished = .soulPrayerVideo
         }
+    }
+
+    /// 钥匙魂祈祷视频播完 → 进钥匙揭示浮层
+    func searchFinishPrayerVideo(soulAsset: String) {
+        guard case .keyPrayerVideo = searchPresentationPublished else { return }
+        searchPresentationPublished = .keyAcquire(soulAsset: soulAsset)
     }
 
     /// 钥匙演出链收尾：展示 item-get 浮层（真实 T_KEY 图 —— 用户决策）

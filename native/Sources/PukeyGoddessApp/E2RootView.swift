@@ -83,7 +83,9 @@ struct E2RootView: View {
             }
 
             // spec §6.5 探索模式演出浮层（item-get / TIPS / 回想 / 兔子 / 灵魂契约）
-            if vm.state.phase == .exploring {
+            // 按 presentation 状态而非阶段渲染：END05 楼梯摔死视频在 phase 已切 gameOver 后仍须播放；
+            // 灵魂酒吧契约的祈祷视频在 soulBar 阶段也走同一浮层。
+            if vm.searchPresentation != .none {
                 E2SearchPresentationOverlay(vm: vm)
             }
 

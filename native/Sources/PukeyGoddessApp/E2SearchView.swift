@@ -12,8 +12,9 @@
 //  素材接入（用户决策）：
 //   - 钥匙 item-get 用真实 T_KEY_I_xx 道具图
 //   - 回想/剧情漫画帧 T_EVENT_xxx_yyy 直接显示
-//   - 祈祷/楼梯 mp4 走 E2VideoOverlayView（AVPlayer）——原作视频 carve 文件名
-//     video_NNN.mp4 内容对应关系未建，接口已留好，未建映射时静默降级漫画帧/emoji
+//   - 祈祷/楼梯 mp4 走 E2CutsceneVideoOverlay（E2VideoPlayer.swift，AVPlayerLayer）。
+//     P0 映射已建（video-manifest.json 高置信）：祈祷 083/084/079、楼梯 008/009；
+//     绿幕类需 keyed 烘焙版（黑底合成），素材缺失一律静默降级漫画帧/跳过
 //
 
 import SwiftUI
@@ -21,39 +22,34 @@ import UIKit
 import AVKit
 import AVFoundation
 
-// MARK: - 视频播放包装（留接口：名称映射未建时无视频可播，UI 层降级）
+// MARK: - 视频播放：E2CutsceneVideoOverlay 已迁移至 E2VideoPlayer.swift（P0 演出接入）
 
-struct E2VideoOverlayView: UIViewControllerRepresentable {
-    let url: URL
-    var onFinish: () -> Void
+/// 演出视频语义（E2MediaLoader.prerenderedMovieURL 可查的真实映射）
+enum E2CutsceneVideo {
+    /// 祈祷视频（祈祷钥匙魂：crime 银 / punishment 金；普通魂：soul）
+    case prayerCrime, prayerPunishment, prayerSoul
+    /// 楼梯过场（正常回吧台 / END05 摔死）
+    case stairsNormal, stairsDeath
 
-    func makeUIViewController(context: Context) -> AVPlayerViewController {
-        let controller = AVPlayerViewController()
-        let player = AVPlayer(url: url)
-        controller.player = player
-        controller.showsPlaybackControls = false
-        context.coordinator.observation = NotificationCenter.default.addObserver(
-            forName: .AVPlayerItemDidPlayToEndTime,
-            object: player.currentItem,
-            queue: .main
-        ) { _ in onFinish() }
-        player.play()
-        return controller
-    }
-
-    func updateUIViewController(_ uiViewController: AVPlayerViewController, context: Context) {}
-
-    static func dismantleUIViewController(_ uiViewController: AVPlayerViewController, coordinator: Coordinator) {
-        uiViewController.player?.pause()
-        if let obs = coordinator.observation {
-            NotificationCenter.default.removeObserver(obs)
+    var semantic: String {
+        switch self {
+        case .prayerCrime: return "prayer_crime"
+        case .prayerPunishment: return "prayer_punishment"
+        case .prayerSoul: return "prayer_soul"
+        case .stairsNormal: return "stairs_normal"
+        case .stairsDeath: return "stairs_death"
         }
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    final class Coordinator {
-        var observation: NSObjectProtocol?
+    /// 展示标题（覆盖层角落标签）
+    var caption: String {
+        switch self {
+        case .prayerCrime: return "T_PRERENDER_CRIME · 白银祈祷"
+        case .prayerPunishment: return "T_PRERENDER_PUNISHMENT · 黄金祈祷"
+        case .prayerSoul: return "T_PLAYER_PRAY_SOUL_A · 灵魂祈祷"
+        case .stairsNormal: return "T_PRERENDER_TOILET_STAIRS · 回吧台"
+        case .stairsDeath: return "T_PRERENDER_TOILET_STAIRS_DEATH · END05"
+        }
     }
 }
 
@@ -67,6 +63,12 @@ enum E2SearchPresentationUI: Equatable {
     case flavor(text: String)
     case soulOffer(soulAsset: String)
     case keyAcquire(soulAsset: String)   // 契约演出链进行中（祈祷→钥匙揭示）
+    /// 祈祷视频 → 播完进 keyAcquire 演出链（钥匙揭示）
+    case keyPrayerVideo(soulAsset: String)
+    /// 普通魂祈祷视频 → 播完直接收尾（CS_Search_AcquireSoul）
+    case soulPrayerVideo
+    /// 楼梯过场 → 播完落定（normal 已入座 / death 已 gameOver）
+    case stairsVideo(death: Bool)
 }
 
 // MARK: - 主视图
@@ -358,6 +360,60 @@ struct E2SearchPresentationOverlay: View {
             soulOfferOverlay(soulAsset)
         case .keyAcquire(let soulAsset):
             keyAcquireOverlay(soulAsset)
+        case .keyPrayerVideo(let soulAsset):
+            cutsceneOverlay(prayerVideoForKeySoul(soulAsset), captionKey: "祈祷仪式 —— 银与罪，金与罚") {
+                vm.searchFinishPrayerVideo(soulAsset: soulAsset)
+            }
+        case .soulPrayerVideo:
+            cutsceneOverlay(.prayerSoul, captionKey: "祈祷 —— 灵魂回应了你") {
+                vm.searchDismissPresentation()
+            }
+        case .stairsVideo:
+            cutsceneOverlay(stairsVideoKind(), captionKey: "") {
+                vm.searchDismissPresentation()
+            }
+        }
+    }
+
+    /// 钥匙魂对应的祈祷视频种类（CS_Search_GetKey_Silver/Gold）
+    private func prayerVideoForKeySoul(_ soulAsset: String) -> E2CutsceneVideo {
+        let soul = vm.soul(soulAsset)
+        let script = soul?.acquireScript ?? ""
+        if script.contains("Gold") { return .prayerPunishment }
+        if script.contains("Silver") { return .prayerCrime }
+        // 未知钥匙魂（女神碎片等）：crime 是通用祈祷相框，降级选它
+        return .prayerCrime
+    }
+
+    private func stairsVideoKind() -> E2CutsceneVideo {
+        if case .stairsVideo(let death) = vm.searchPresentation {
+            return death ? .stairsDeath : .stairsNormal
+        }
+        return .stairsNormal
+    }
+
+    /// 演出视频覆盖层：loader 解析失败（素材缺失）时立即回调跳过——绝不空屏卡住
+    private func cutsceneOverlay(_ kind: E2CutsceneVideo, captionKey: String,
+                                 onFinish: @escaping () -> Void) -> some View {
+        Group {
+            if let url = E2MediaLoader.shared.prerenderedMovieURL(semantic: kind.semantic) {
+                ZStack(alignment: .bottom) {
+                    E2CutsceneVideoOverlay(url: url, onFinish: onFinish)
+                    if !captionKey.isEmpty {
+                        Text(captionKey)
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.6))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(.black.opacity(0.45), in: Capsule())
+                            .padding(.bottom, 20)
+                    }
+                }
+            } else {
+                // 素材缺失静默降级：展示占位一瞬由 VM 时序接管（见 searchDismissPresentation）
+                Color.black.opacity(0.001)
+                    .onAppear { onFinish() }
+            }
         }
     }
 
@@ -597,8 +653,8 @@ struct E2SearchPresentationOverlay: View {
     //  祈祷 → 饮酒 → 吐血 → 钥匙揭示。mp4 走接口（映射未建降级漫画帧——用户决策允许）
 
     private func keyAcquireOverlay(_ soulAsset: String) -> some View {
-        // 祈祷视频接口：T_PRERENDER 系列 carve 文件名 video_NNN.mp4 内容对应未建（标注）。
-        // 有映射时 AVPlayer 播放；无映射时漫画帧 T_EVENT_030 族（祈祷/钥匙情节帧）降级。
+        // 祈祷视频已在 keyPrayerVideo 阶段播放（素材缺失时跳过直接到这里）。
+        // 此浮层是钥匙揭示前的定格——漫画帧 T_EVENT_030 族（祈祷/钥匙情节帧）+ 饮酒文案。
         let prayerImg = E2MediaLoader.shared.comicFrame(named: "T_EVENT_030_010")
         return baseOverlay {
             VStack(spacing: 10) {
@@ -619,7 +675,7 @@ struct E2SearchPresentationOverlay: View {
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.85))
                     .multilineTextAlignment(.center)
-                Text("(祈祷/饮酒 mp4 接口已留：movies/video_NNN.mp4 映射未建)")
+                Text("(祈祷 mp4：video_083/084，无声——真音频 binka 未解码，标注)")
                     .font(.caption2)
                     .foregroundStyle(.white.opacity(0.3))
                 E2PrimaryButton(title: "收下钥匙", accessibilityId: "btnSearchOverlayOk") {

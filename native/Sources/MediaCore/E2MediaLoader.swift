@@ -198,13 +198,45 @@ final class E2MediaLoader {
     }
 
     /// 视频文件 URL（movies/<name>.mp4，h264 预渲染，iOS 原生可播放）。
-    /// 文件名映射在调用方维护（原作视频 carve 文件名为 video_NNN.mp4，
-    /// 内容对应关系未建——见 docs/素材接入指南，留接口后续接）。
+    /// 文件名映射在调用方维护（原作视频 carve 文件名为 video_NNN.mp4）。
     func movieURL(name: String) -> URL? {
         guard isAvailable else { return nil }
         let url = mediaRoot.appendingPathComponent("movies", isDirectory: true)
             .appendingPathComponent(name + ".mp4")
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    // MARK: P0 预渲染演出视频（video-manifest.json 高置信映射，见 docs/素材接入指南）
+
+    /// 语义 → carve 文件名映射（extracted/media/movies/video-manifest.json 实测确认）。
+    ///  - prayer_crime/punishment（银/金钥匙祈祷）：开头绿幕、中段切入古典油画/刑罚插画背景，
+    ///    全帧直播即可（绿幕段是原作合成管线中间态，烘焙抠像版 keyed 也存在时优先）
+    ///  - prayer_soul（灵魂祈祷）：全程绿幕 + 双手，必须播放 `_keyed` 烘焙版
+    ///    （ffmpeg chromakey → 黑底合成；不抠像时绿幕直接暴露给玩家，不可接受）
+    ///  - stairs_normal/death：无绿幕（实测绿占比 0%），直接全帧播放
+    static let prerenderedMovieMap: [String: String] = [
+        "prayer_crime": "video_083",
+        "prayer_punishment": "video_084",
+        "prayer_soul": "video_079",
+        "stairs_normal": "video_008",
+        "stairs_death": "video_009",
+    ]
+
+    /// 需要绿幕抠像烘焙的语义（`movies/video_NNN_keyed.mp4` 优先；缺失时降级规则因语义而异）
+    static let greenscreenSemantics: Set<String> = ["prayer_soul", "prayer_crime", "prayer_punishment"]
+
+    /// 按语义解析演出视频 URL。策略：
+    ///  - keyed 烘焙版（video_NNN_keyed.mp4）存在 → 用它（绿幕已替换为黑底）
+    ///  - 绿幕类视频无 keyed 版：
+    ///      prayer_crime/punishment 回退原版（绿幕仅开头数帧，中段背景画可接受，标注降级）
+    ///      prayer_soul 不回退（全程绿幕无法看）→ nil 走漫画帧降级
+    ///  - 非绿幕类直接用原版
+    ///  - 文件缺失一律 nil（调用方走现有漫画帧/emoji/无过场降级路径）
+    func prerenderedMovieURL(semantic: String) -> URL? {
+        guard isAvailable, let base = E2MediaLoader.prerenderedMovieMap[semantic] else { return nil }
+        if let keyed = movieURL(name: base + "_keyed") { return keyed }
+        if semantic == "prayer_soul" { return nil } // 全程绿幕，未烘焙不播
+        return movieURL(name: base)
     }
 
     /// 玩家手部帧（player/arrays/T2DArray_xxx_sNNN.webp，绿幕需抠像 —— UI 层 chroma-key）。
