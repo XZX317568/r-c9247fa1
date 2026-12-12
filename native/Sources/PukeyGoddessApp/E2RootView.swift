@@ -131,6 +131,16 @@ struct E2RootView: View {
                 E2GrowthOverlay()
                     .zIndex(5)
             }
+
+            // 标题画面（261207_Bacchus_fr1/fr2/fr3_loop 原作标题循环视频 —— 素材名直证）。
+            // 无存档冷启动（且非截图测试）时覆盖全屏；点入触发 EVE_000 开场流。
+            // 素材缺失静默降级为纯文字标题（E2TitleScreenView 内部处理）。
+            if vm.showsTitleScreen {
+                E2TitleScreenView {
+                    vm.dismissTitleScreen()
+                }
+                .zIndex(10)
+            }
         }
         .onAppear { vm.syncMediaPresentationOnce() }
     }
@@ -1143,6 +1153,52 @@ private struct E2GrowthOverlay: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
+        }
+    }
+}
+
+// MARK: - 标题画面（261207_Bacchus_fr1/fr2/fr3_loop 原作标题循环 —— 素材名直证）
+
+/// 全屏标题：loop 视频池循环轮换（E2EmotionLayerView loop 模式复用——AVQueuePlayer 池轮换）；
+/// 素材缺失（未放入 Documents/media/movies）时纯文字+渐变降级。点按任意处进入游戏。
+private struct E2TitleScreenView: View {
+    let onEnter: () -> Void
+    @State private var loopURLs: [URL] = []
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            if !loopURLs.isEmpty {
+                E2EmotionLayerView(urls: loopURLs, mode: .loop)
+                    .ignoresSafeArea()
+            } else {
+                // 素材缺失降级：暗紫渐变底（标注 —— fr3 未转换时池内仅 fr1/fr2/color，不阻塞）
+                LinearGradient(colors: [Color(red: 0.16, green: 0.06, blue: 0.14), .black],
+                               startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea()
+            }
+            VStack(spacing: 18) {
+                Spacer()
+                Text("PUKEY GODDESS")
+                    .font(.system(size: 34, weight: .black, design: .serif))
+                    .foregroundStyle(.white.opacity(0.95))
+                    .shadow(color: .purple.opacity(0.8), radius: 12)
+                Text("SHOT TRICK")
+                    .font(.system(size: 20, weight: .bold, design: .serif))
+                    .foregroundStyle(.purple.opacity(0.9))
+                    .shadow(color: .black, radius: 6)
+                Spacer()
+                Text("— 轻触进入酒吧 —")
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.75))
+                    .padding(.bottom, 60)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { onEnter() }
+        .accessibilityIdentifier("titleScreen")
+        .onAppear {
+            loopURLs = E2MediaLoader.shared.titleLoopMovieURLs()
         }
     }
 }

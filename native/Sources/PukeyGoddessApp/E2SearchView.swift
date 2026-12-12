@@ -559,12 +559,24 @@ struct E2SearchPresentationOverlay: View {
         let lines = E2DialogueData.shared.groupEntries(memoryEventId).map { $0.zh }
         let frames = paintingComicFrames(memoryEventId)
         let img = frames.compactMap { E2MediaLoader.shared.comicFrame(named: $0) }.first
+        // 探索氛围曲名（VM 注入 searchBgm；bgm160 回想结束后恢复 —— Redmine #881 实证流）
+        let ambient = vm.currentLevelSearchBgm
         return E2RecallPlaybackOverlay(
             title: title,
             lines: lines,
             image: img,
             memoryEventId: memoryEventId,
-            onClose: onClose
+            ambientBgmName: ambient,
+            onClose: {
+                // 回想结束恢复探索氛围曲（CS 实证「音量を下げずに曲を替える」）；
+                // ambient 缺失时停 BGM 静默降级，下一次 VM 状态变化重建
+                if let ambient {
+                    E2AudioManager.shared.playBgm(named: ambient)
+                } else {
+                    E2AudioManager.shared.stopBgm()
+                }
+                onClose()
+            }
         )
     }
 
@@ -575,18 +587,11 @@ struct E2SearchPresentationOverlay: View {
         let copy: (title: String, text: String) = {
             switch confirmEventId {
             case "SYS_DIALOGUE_FEMMEART_01":
-                return ("画中的少女", "TIPS 里添上了这幅画的备忘。
-画中的景象似曾相识——其余的画，还在某处等着你。
-（SYS_DIALOGUE_FEMMEART_01 · 原文未登记，近似文案标注）")
+                return ("画中的少女", "TIPS 里添上了这幅画的备忘。\n画中的景象似曾相识——其余的画，还在某处等着你。\n（SYS_DIALOGUE_FEMMEART_01 · 原文未登记，近似文案标注）")
             case "SYS_DIALOGUE_FEMMEART_02":
-                return ("第二幅画", "TIPS 里添上了这幅画的备忘。
-连锁的记忆又接上了一段。最后一幅，在吧台。
-（SYS_DIALOGUE_FEMMEART_02 · 原文未登记，近似文案标注）")
+                return ("第二幅画", "TIPS 里添上了这幅画的备忘。\n连锁的记忆又接上了一段。最后一幅，在吧台。\n（SYS_DIALOGUE_FEMMEART_02 · 原文未登记，近似文案标注）")
             default:
-                return ("最后的画", "三联画齐聚了。
-TIPS 里添上了这幅画的备忘——但指尖离不开画框。
-有什么东西，正从画的另一端看过来。
-（SYS_DIALOGUE_FEMMEART_03 · 原文未登记，近似文案标注）")
+                return ("最后的画", "三联画齐聚了。\nTIPS 里添上了这幅画的备忘——但指尖离不开画框。\n有什么东西，正从画的另一端看过来。\n（SYS_DIALOGUE_FEMMEART_03 · 原文未登记，近似文案标注）")
             }
         }()
         return baseOverlay {
@@ -614,8 +619,7 @@ TIPS 里添上了这幅画的备忘——但指尖离不开画框。
                 Text("📜 梵的资料")
                     .font(.headline.bold())
                     .foregroundStyle(.orange)
-                Text("桌上摊着与梵的过去有关的资料。
-翻开它，也许就再也回不到现在的关系了。")
+                Text("桌上摊着与梵的过去有关的资料。\n翻开它，也许就再也回不到现在的关系了。")
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.85))
                     .multilineTextAlignment(.center)
@@ -1053,6 +1057,16 @@ struct E2RecallPlaybackOverlay: View {
     @State private var lineIndex = 0
     @State private var breathing = false
 
+    /// bgm160 回想曲接入（CS_Search_Painting_* 实证「絵画の回想はすべて bgm160」Redmine #881 / PAF-673）。
+    /// 素材缺失（未放入 Documents/media/bgm）时 playBgm 内部静默降级 —— 沿用探索氛围曲。
+    private func startRecallBgm() {
+        E2AudioManager.shared.playBgm(named: "bgm160")
+    }
+
+    /// 回想中恢复用的探索氛围曲名（调用方注入 VM.currentLevelSearchBgm；
+    /// 恢复逻辑在构造处 onClose 包装内 —— 本字段仅供呈现层诊断/未来扩展）
+    var ambientBgmName: String? = nil
+
     var body: some View {
         ZStack {
             Color.black.opacity(0.85)
@@ -1070,7 +1084,7 @@ struct E2RecallPlaybackOverlay: View {
                             .frame(maxHeight: 220)
                             .scaleEffect(breathing ? 1.03 : 1.0)
                             .animation(.easeInOut(duration: 3.2).repeatForever(autoreverses: true), value: breathing)
-                            .onAppear { breathing = true }
+                            .onAppear { breathing = true; startRecallBgm() }
                     } else {
                         Text("🖼️")
                             .font(.system(size: 72))

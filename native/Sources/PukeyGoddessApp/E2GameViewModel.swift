@@ -510,14 +510,37 @@ final class E2GameViewModel: ObservableObject {
         syncMediaPresentation(from: state)
         // 开场事件 EVE_000：无存档首次启动才触发（原作 CS_EVENT_000 为 new game 开场，高置信）。
         // 截图测试冷启动跳过（否则遮挡 btnAcceptBoard，CI 截图管线受阻——任务约束）。
-        if isFirstLaunch && !skipIntroForScreenshots {
+        // 标题画面存续期间不触发 EVE_000 —— 由 dismissTitleScreen（点入标题）统一触发，
+        // 避免开场事件在标题层下播放（任务：标题 loop 接入）。
+        if isFirstLaunch && !skipIntroForScreenshots && !showsTitleScreen {
             isFirstLaunch = false
             if !saveStore.loadPlayedEvents().contains("EVE_000") {
                 eventQueue.enqueue("EVE_000")
                 startNextEventIfIdle()
             }
-        } else {
+        } else if !showsTitleScreen {
             isFirstLaunch = false
+        }
+    }
+
+    // MARK: - 标题画面（261207_Bacchus loop —— 原作标题循环视频素材名直证）
+
+    /// 无存档冷启动且非截图测试时显示标题画面。截图管线（PG_WIPE_SAVE）跳过——
+    /// 否则标题遮挡 btnAcceptBoard 阻断 CI（与 skipIntroForScreenshots 同约束）。
+    var showsTitleScreen: Bool {
+        !hasRun && !skipIntroForScreenshots
+    }
+
+    /// 点入标题 → 进入第一战局（引擎已是 freshBattle）+ 触发开场事件流。
+    /// 标题 BGM（推断·低置信：原作标题曲未见 CS 证据；bgm010 为编号最前且入店曲 ——
+    /// CS_EVENT_000_00 入店实证用 bgm010，标题是否同曲无证据，缺失时静默降级）。
+    func dismissTitleScreen() {
+        guard showsTitleScreen else { return }
+        hasRun = true
+        E2AudioManager.shared.playBgm(named: "bgm010")
+        if !saveStore.loadPlayedEvents().contains("EVE_000") {
+            eventQueue.enqueue("EVE_000")
+            startNextEventIfIdle()
         }
     }
 
@@ -822,6 +845,11 @@ extension E2GameViewModel {
         E2AudioManager.shared.updateSoulBarBgm(level: level)
     }
 
+    /// 当前关卡的 searchBgm 曲名（回想浮层恢复氛围用 —— CS Redmine #881 实证流）
+    var currentLevelSearchBgm: String? {
+        data.levels.indices.contains(state.levelIndex) ? data.levels[state.levelIndex].searchBgm : nil
+    }
+
     func searchInspectPoint(_ pointId: String) {
         guard state.phase == .exploring else { return }
         let asm = E2Assumptions()
@@ -875,7 +903,8 @@ extension E2GameViewModel {
             searchPresentationPublished = .flavor(text: text)
         case .soulOffer(let soulAsset):
             searchPresentationPublished = .soulOffer(soulAsset: soulAsset)
-        case .none, .stoolChoice:
+        case .none, .stoolChoice, .barDrink:
+            // barDrink 不经过通用 inspect（useBarDrink 专用入口 —— searchBarDrink）
             break
         }
     }

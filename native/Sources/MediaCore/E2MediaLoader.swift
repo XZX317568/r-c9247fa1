@@ -246,6 +246,23 @@ final class E2MediaLoader {
     /// 需要绿幕抠像烘焙的语义（`movies/video_NNN_keyed.mp4` 优先；缺失时降级规则因语义而异）
     static let greenscreenSemantics: Set<String> = ["prayer_soul", "prayer_crime", "prayer_punishment"]
 
+    // MARK: - 标题 loop（261207_Bacchus_fr1/fr2/fr3_loop —— 原作标题画面循环视频）
+
+    /// 标题 loop 候选文件名（按序探测）。素材清单只有 fr1/fr2 与 loop1_color ——
+    /// fr3 未转换（降级标注：loop 池缺一段不阻塞，按可用段轮换）。
+    static let titleLoopCandidates: [String] = [
+        "261207_Bacchus_fr1_loop_10s",
+        "261207_Bacchus_fr2_loop_10s",
+        "261207_Bacchus_fr3_loop_10s", // 未转换 —— 探测自然跳过
+        "261207_Bacchus_loop1_color_6s",
+    ]
+
+    /// 标题 loop 视频 URL 池（已转换存在的全体；全缺返回空数组 → 调用方纯视觉降级）。
+    func titleLoopMovieURLs() -> [URL] {
+        guard isAvailable else { return [] }
+        return E2MediaLoader.titleLoopCandidates.compactMap { movieURL(name: $0) }
+    }
+
     /// 按语义解析演出视频 URL。策略（movieURL 内部对每个名字再做 _av 优先探测）：
     ///  - 优先级链：`_keyed_av` → `_keyed` → `_av` → 原版无声
     ///  - 绿幕类视频无 keyed 版：
