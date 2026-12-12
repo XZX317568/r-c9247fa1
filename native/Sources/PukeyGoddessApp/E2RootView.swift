@@ -59,14 +59,20 @@ struct E2RootView: View {
                 // iPhone：上下堆叠；竖屏内容沿主轴分布，避免顶部挤压底部空白
                 ScrollView {
                     VStack(spacing: 12) {
-                        hud
-                        goddessBanner
-                        E2DialogueOverlay()
-                        diceBanner
-                        glassesGrid(columns: 3)
-                        actionPanel
-                        handPanel()
-                        logPanel
+                        if vm.state.phase == .exploring {
+                            // spec §6.5：探索期只保留 HUD（醉意/硬币可参考）+ 探索面板
+                            hud
+                            actionPanel
+                        } else {
+                            hud
+                            goddessBanner
+                            E2DialogueOverlay()
+                            diceBanner
+                            glassesGrid(columns: 3)
+                            actionPanel
+                            handPanel()
+                            logPanel
+                        }
                     }
                     .frame(maxWidth: vSize == .compact ? .infinity : meterMaxWidth)
                     .frame(maxWidth: .infinity)
@@ -74,6 +80,11 @@ struct E2RootView: View {
                     .padding(.vertical, 8)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+            }
+
+            // spec §6.5 探索模式演出浮层（item-get / TIPS / 回想 / 兔子 / 灵魂契约）
+            if vm.state.phase == .exploring {
+                E2SearchPresentationOverlay(vm: vm)
             }
 
             // 剧情事件全屏播放层（开场/首胜/结局等一次性事件；缺失素材静默降级）
@@ -262,6 +273,8 @@ struct E2RootView: View {
             tpCardChoicePanel
         case .continueOrLeave:
             continueOrLeavePanel
+        case .exploring:
+            E2SearchView(vm: vm)
         case .soulBar:
             soulBarPanel
         case .gameOver:

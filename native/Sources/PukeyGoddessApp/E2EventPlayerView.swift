@@ -49,10 +49,23 @@ struct E2EventPlayerView: View {
                     Spacer(minLength: 8)
 
                     // 中央：梵的 flipbook 演出（缺素材降级 emoji）
-                    E2EventFlipbookView(flipbookName: line.flipbook, loop: line.loop)
-                        .frame(height: 300)
-                        .padding(.horizontal, 24)
-                        .id(line.key) // 换句即换演出绑定（同 flipbook 不重载——view 内部按名去重）
+                    // spec §6.5 + @ChangeComicImage 适配（用户决策）：
+                    // 行 key 对应 comic/T_EVENT_xxn_0nn.webp 漫画帧时叠加显示
+                    // （帧命名规律 EVE_<x>__<y> → T_EVENT_<x>_<y>，首个万位帧 —— 推断·中置信）；
+                    // 素材缺失静默降级原有 flipbook/emoji 路径。
+                    ZStack {
+                        E2EventFlipbookView(flipbookName: line.flipbook, loop: line.loop)
+                        if let comic = comicFrameImage(for: line.key) {
+                            Image(uiImage: comic)
+                                .resizable()
+                                .scaledToFit()
+                                .shadow(radius: 12)
+                                .transition(.opacity)
+                        }
+                    }
+                    .frame(height: 300)
+                    .padding(.horizontal, 24)
+                    .id(line.key) // 换句即换演出绑定（同 flipbook 不重载——view 内部按名去重）
 
                     Spacer(minLength: 8)
 
@@ -287,4 +300,26 @@ final class E2EventPlayerController: ObservableObject {
             self.advanceLine()
         }
     }
+}
+
+
+// MARK: - 漫画帧解析（@ChangeComicImage 适配 —— 用户决策 spec §6.5）
+
+/// 行 key → comic/T_EVENT_xxn_0nn.webp 漫画帧。
+/// 命名规律（推断·中置信）：EVE_000_000 → 无帧 / EVE_000_020 → T_EVENT_000_020 直接对应；
+/// 行序号与帧序号一致时精确命中，未命中回退同族首个帧（该事件族的任意漫画帧 —— 近似@ChangeComicImage 起始帧）。
+/// 素材缺失返回 nil，播放器静默降级 flipbook/emoji。
+private func comicFrameImage(for lineKey: String) -> UIImage? {
+    let loader = E2MediaLoader.shared
+    // 1. 精确命中：T_EVENT_<族>_<序号>（EVE_000_020 → T_EVENT_000_020）
+    let direct = "T_EVENT_" + lineKey.replacingOccurrences(of: "EVE_", with: "")
+    if let img = loader.comicFrame(named: direct) { return img }
+    // 2. 事件族首帧：000/010/020/030/040/050/060 族的首个 3 位序号帧
+    let parts = lineKey.split(separator: "_")
+    guard parts.count == 3 else { return nil }
+    let family = String(parts[1])
+    for seq in ["001", "000", "010", "005"] {
+        if let img = loader.comicFrame(named: "T_EVENT_\(family)_\(seq)") { return img }
+    }
+    return nil
 }

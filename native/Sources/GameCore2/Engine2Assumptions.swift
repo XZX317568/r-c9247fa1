@@ -100,6 +100,35 @@ public struct E2Assumptions {
     /// 特殊酒混入强池的基础概率（炼狱七宗罪 ×2）
     public var specialDrinkBaseChance: Double = 0.25
 
+    // MARK: - spec §6.5 探索模式（2D 适配；触发语义凡推断均在此标注）
+
+    /// 探索模式开关：true = 战斗胜利/败北后进入探索（默认路径）；false = 旧版直接 soulBar / 立即再战（降级路径）
+    public var searchModeEnabled: Bool = true
+
+    /// 探索次数上限（DA_MainGameRule MaxSearchAvailableCount=4 数据已证实）。
+    /// 恢复语义（推断·中置信）：每次进入探索重置为 4 —— SearchAvailableCountDenominator=5
+    /// 精确语义未知（native 黑盒），记录不做消费（占位理解：总池 5 中取 4 可用）。
+    public var searchMaxActions: Int = 4
+
+    /// 探索次数消耗表（CS 注释直接证实「使わない」的点为 0，其余推断·低置信为 1）
+    public var searchCostInspect: Int = 1
+    public var searchCostFreePoints: [String] = ["KeyItemSilver", "KeyItemGold", "KeyItemGoddessFragment",
+        "PaintingBar", "PaintingToilet", "PaintingFamRoom", "Rabbit", "DoorToToilet", "FamRoomExit", "Stool"]
+
+    /// 楼梯摔死（END05 / END_040 系）：超醉败北后从厕所回吧台时抽选。
+    /// 概率（CS_Search_DoorToBar 注释证实「確率はゲームルール」但数值未在解析数据中找到 —— 按注释实现并标注：未到達 50% / 到達後 5%）
+    public var tripDeathRateFirst: Double = 0.5
+    public var tripDeathRateAfter: Double = 0.05
+    /// 超醉阈值偏移：玩家醉意 ≥ 上限 + 此值 视为 overkill（推断·低置信）
+    public var overkillThreshold: Double = 10
+    /// END05 结局 id（占位 —— 原作 END_040 DARLING DIED 系列）
+    public var endingTripDeath: String = "T_ENDING_END05"
+    /// 三联画集齐结局 END_060 PANDORA'S BOX（CS_Search_Painting_* 注释证实触发链）
+    public var endingPandora: String = "T_ENDING_END060"
+
+    /// 探索随机灵魂点数（推断·低置信：无字节码证据，取 3 与灵魂酒吧 3 候选同量级）
+    public var searchRandomSoulCount: Int = 3
+
     public init() {}
 
     /// TS `ASSUMPTIONS` 默认值单例

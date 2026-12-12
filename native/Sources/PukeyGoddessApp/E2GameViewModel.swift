@@ -21,6 +21,8 @@ final class E2GameViewModel: ObservableObject {
     @Published private(set) var discardSelection: [Int] = []
     /// 最近一次战斗是否新开局（用于 intro 界面）
     @Published private(set) var hasRun = false
+    /// spec §6.5 探索模式演出浮层状态（E2SearchPresentationOverlay 驱动）
+    @Published private(set) var searchPresentationPublished: E2SearchPresentationUI = .none
 
     /// 剧情事件播放协调器（UI 层驱动；触发逻辑在此 VM，队列状态机镜像 TS EventQueue）
     let eventController = E2EventPlayerController()
@@ -170,7 +172,8 @@ final class E2GameViewModel: ObservableObject {
         }
 
         // --- 音频 ---
-        if newState.phase == .soulBar {
+        if newState.phase == .soulBar || newState.phase == .exploring {
+            // spec §6.5：探索为酒吧氛围 BGM（推断·低置信：原作 BGM_SearchMode 未转换，沿用灵魂酒吧分档）
             audio.updateSoulBarBgm(level: level)
         } else if newState.phase != .gameOver && newState.phase != .victory {
             audio.updateBattleBgm(level: level, bartenderAlcohol: newState.bartenderAlcohol)
@@ -531,5 +534,126 @@ final class E2GameViewModel: ObservableObject {
     /// 最近的日志（新条目在后）
     func recentLog(_ count: Int = 3) -> [String] {
         Array(state.log.suffix(count))
+    }
+}
+
+// MARK: - spec §6.5 探索模式 UI 接线
+
+extension E2GameViewModel {
+
+    var searchPresentation: E2SearchPresentationUI { searchPresentationPublished }
+
+    /// 场景导航（自由移动，不耗次数 —— 推断）
+    func searchMoveTo(_ scene: E2SearchScene) {
+        guard state.phase == .exploring else { return }
+        apply(E2SearchEngine.moveToScene(state, scene: scene))
+    }
+
+    /// 通用热点调查（消费次数由引擎内 effectiveCost 控制）
+    func searchInspectPoint(_ pointId: String) {
+        guard state.phase == .exploring else { return }
+        let asm = E2Assumptions()
+        // 凳子是特殊入口（胜负选择面板）——不走通用 inspect
+        if pointId == "Stool" {
+            apply(E2SearchEngine.sitOnStool(state))
+            return
+        }
+        // 场景切换门（原作门改动线，非 DoorToBar 专用）——推断·低置信
+        switch pointId {
+        case "DoorToToilet":
+            apply(E2SearchEngine.moveToScene(state, scene: .toilet))
+            return
+        case "DoorToBar":
+            // END05 抽选在引擎内（败北超醉资格）
+            apply(E2SearchEngine.useDoorToBar(state))
+            return
+        case "FamRoomExit":
+            apply(E2SearchEngine.moveToScene(state, scene: .bar))
+            return
+        default:
+            break
+        }
+        let result = E2SearchEngine.inspectPoint(state, pointId: pointId, random: e2SystemRandom, asm: asm)
+        apply(result.state)
+        switch result.presentation {
+        case .itemGet(let keyItemAsset, let titleKey, let textKey):
+            searchPresentationPublished = .itemGet(keyItemAsset: keyItemAsset, titleKey: titleKey, textKey: textKey)
+        case .tips:
+            searchPresentationPublished = .tips
+        case .painting(let paintingId, let memoryEventId, let tipId):
+            searchPresentationPublished = .painting(paintingId: paintingId, memoryEventId: memoryEventId, tipId: tipId)
+        case .rabbit(let coins, let memoKey):
+            searchPresentationPublished = .rabbit(coins: coins, memoKey: memoKey)
+        case .flavor(let text):
+            searchPresentationPublished = .flavor(text: text)
+        case .soulOffer(let soulAsset):
+            searchPresentationPublished = .soulOffer(soulAsset: soulAsset)
+        case .none, .stoolChoice:
+            break
+        }
+    }
+
+    /// 调查灵魂光点 → 契约选择浮层
+    func searchInteractSoul(_ soulAsset: String) {
+        guard state.phase == .exploring else { return }
+        let result = E2SearchEngine.interactSoul(state, soulAsset: soulAsset)
+        if case .soulOffer(let asset) = result.presentation {
+            searchPresentationPublished = .soulOffer(soulAsset: asset)
+        }
+    }
+
+    /// 契约灵魂（探索内）——钥匙魂走契约演出链（祈祷→钥匙揭示），普通魂直接应用
+    func searchContractSoul(_ soulAsset: String) {
+        guard state.phase == .exploring else { return }
+        guard let soul = data.soulByAsset[soulAsset] else { return }
+        let isKeySoul = soul.acquireScript?.contains("GetKey") == true
+        let next = E2SearchEngine.contractSoulInSearch(data: data, state: state, soulAsset: soulAsset)
+        guard next.ownedSouls != state.ownedSouls || next.keyItems != state.keyItems else {
+            // 契约失败（硬币不足等）——关浮层
+            searchPresentationPublished = .none
+            return
+        }
+        apply(next)
+        if isKeySoul {
+            // CS_Search_GetKey 台本：演出链完成后由 searchFinishKeyAcquire 展示 item-get
+            searchPresentationPublished = .keyAcquire(soulAsset: soulAsset)
+        } else {
+            searchPresentationPublished = .none
+        }
+    }
+
+    /// 钥匙演出链收尾：展示 item-get 浮层（真实 T_KEY 图 —— 用户决策）
+    func searchFinishKeyAcquire() {
+        guard case .keyAcquire = searchPresentationPublished else { return }
+        // 已获得的钥匙进 item-get（最新一把）
+        if let newestKey = state.keyItems.last {
+            let infoMap: [String: (String, String)] = [
+                "DA_KeyItem_Silver": ("SYS_00KEY_01_00", "SYS_00KEY_01_01"),
+                "DA_KeyItem_Gold": ("SYS_00KEY_02_00", "SYS_00KEY_02_01"),
+                "DA_KeyItem_GoddessFragment": ("SYS_00KEY_03_00", "SYS_00KEY_03_01"),
+            ]
+            let info = infoMap[newestKey] ?? ("SYS_00KEY_01_00", "SYS_00KEY_01_01")
+            searchPresentationPublished = .itemGet(keyItemAsset: newestKey, titleKey: info.0, textKey: info.1)
+        } else {
+            searchPresentationPublished = .none
+        }
+    }
+
+    /// 关闭演出浮层
+    func searchDismissPresentation() {
+        searchPresentationPublished = .none
+    }
+
+    /// 凳子胜负：发起战斗（胜推进/败再战，引擎内分派）
+    func searchStoolBattle() {
+        guard state.phase == .exploring else { return }
+        searchPresentationPublished = .none
+        apply(E2SearchEngine.stoolStartBattle(data: data, state: state, random: e2SystemRandom, asm: E2Assumptions()))
+    }
+
+    /// 起身继续探索
+    func searchStoolContinue() {
+        guard state.phase == .exploring else { return }
+        apply(E2SearchEngine.stoolContinueSearch(state))
     }
 }

@@ -191,6 +191,8 @@ private struct RawSoul: Decodable {
     let NextRoundEffect: [String: AnyCodable]?
     let iconFlipbook: String?
     let menuIconFlipbook: String?
+    let fixedSpotCandidates: [String]?
+    let acquireScript: String?
 }
 
 // MARK: - Normalized dataset (mirror of data.ts exports)
@@ -432,7 +434,12 @@ public final class E2GameData {
                 passiveEffect: passiveEffect,
                 nextRoundEffect: nextRoundEffect,
                 iconFlipbook: s.iconFlipbook,
-                menuIconFlipbook: s.menuIconFlipbook
+                menuIconFlipbook: s.menuIconFlipbook,
+                fixedSpotCandidates: (s.fixedSpotCandidates ?? []).map { raw in
+                    // 枚举前缀剥除（EBCS_SearchModeInteractPointID::WallMirror → WallMirror）——与 TS data.ts 对齐
+                    raw.replacingOccurrences(of: "EBCS_SearchModeInteractPointID::", with: "")
+                },
+                acquireScript: s.acquireScript
             )
         }
         self.soulByAsset = Dictionary(uniqueKeysWithValues: souls.map { ($0.asset, $0) })

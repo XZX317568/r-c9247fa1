@@ -684,7 +684,10 @@ final class Engine2Tests: XCTestCase {
         s.phase = .gameOver
         s.winner = .goddess
         s.bartenderAlcohol = 25
-        let retry = Engine2.retryAfterDefeat(data: data, state: s, random: rng(0.5))
+        // spec §6.5：默认路径下败北进入探索（见 E2SearchTests）；此处验证旧版降级路径语义
+        var legacyAsm = E2Assumptions()
+        legacyAsm.searchModeEnabled = false
+        let retry = Engine2.retryAfterDefeat(data: data, state: s, random: rng(0.5), asm: legacyAsm)
         XCTAssertEqual(retry.bartenderAlcohol, 2) // trunc(25×0.1)=2
         XCTAssertEqual(retry.playerAlcohol, 0)
         XCTAssertEqual(retry.phase, .playDrinkToBoard)
@@ -1166,7 +1169,10 @@ final class Engine2Tests: XCTestCase {
         s.bartenderGlassIds = [1]
         s = atPlayerPick(s)
         let won = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.99))
-        let left = Engine2.chooseLeave(data: data, state: won, random: rng(0.5))
+        // spec §6.5：默认路径下离开酒吧进入探索（见 E2SearchTests）；此处验证灵魂酒吧降级路径
+        var legacyAsm = E2Assumptions()
+        legacyAsm.searchModeEnabled = false
+        let left = Engine2.chooseLeave(data: data, state: won, random: rng(0.5), asm: legacyAsm)
         XCTAssertEqual(left.phase, .soulBar)
         XCTAssertEqual(left.soulOffers.count, 3)
     }

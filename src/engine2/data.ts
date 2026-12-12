@@ -158,7 +158,7 @@ export const souls: SoulDef[] = (catalog.souls as any[]).map((s) => {
     appearOn: s.appearOn ?? null,
     guaranteedWhenAvailable: s.bGuaranteedWhenAvailable === true,
     fixedSpotCandidates: ((s.fixedSpotCandidates ?? []) as string[]).map((x) => String(x).replace(/^EBCS_SearchModeInteractPointID::/, '')),
-    acquireScript: refAsset(s.AcquireScript ?? s.acquireScript),
+    acquireScript: (typeof s.acquireScript === 'string' ? s.acquireScript : refAsset(s.AcquireScript)) ?? null,
     appearCondition: {
       requiredSoulIDs: ac.RequiredSoulIDs,
       minGameLevel: ac.MinGameLevel,

@@ -180,6 +180,40 @@ final class E2MediaLoader {
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
+    // MARK: - spec §6.5 探索模式新增：漫画帧 / 道具图 / 视频
+
+    /// 漫画帧（comic/T_EVENT_xxx_yyy.webp）—— 对应原作 StartComic/ChangeComicImage 演出。
+    /// 素材缺失返回 nil，调用方降级 emoji/占位。
+    func comicFrame(named baseName: String) -> UIImage? {
+        guard isAvailable else { return nil }
+        let dir = mediaRoot.appendingPathComponent("comic", isDirectory: true)
+        return imageInDirectory(dir, baseName: baseName)
+    }
+
+    /// 道具图（props/T_KEY_I_xx.webp 等）—— 钥匙 item-get 用真实素材（用户决策）。
+    func propImage(named baseName: String) -> UIImage? {
+        guard isAvailable else { return nil }
+        let dir = mediaRoot.appendingPathComponent("props", isDirectory: true)
+        return imageInDirectory(dir, baseName: baseName)
+    }
+
+    /// 视频文件 URL（movies/<name>.mp4，h264 预渲染，iOS 原生可播放）。
+    /// 文件名映射在调用方维护（原作视频 carve 文件名为 video_NNN.mp4，
+    /// 内容对应关系未建——见 docs/素材接入指南，留接口后续接）。
+    func movieURL(name: String) -> URL? {
+        guard isAvailable else { return nil }
+        let url = mediaRoot.appendingPathComponent("movies", isDirectory: true)
+            .appendingPathComponent(name + ".mp4")
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    /// 玩家手部帧（player/arrays/T2DArray_xxx_sNNN.webp，绿幕需抠像 —— UI 层 chroma-key）。
+    func playerHandFrame(named baseName: String) -> UIImage? {
+        guard isAvailable else { return nil }
+        let dir = mediaRoot.appendingPathComponent("player/arrays", isDirectory: true)
+        return imageInDirectory(dir, baseName: baseName)
+    }
+
     // MARK: - 内部
 
     private func imageInDirectory(_ dir: URL, baseName: String) -> UIImage? {

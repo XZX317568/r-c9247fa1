@@ -1,0 +1,471 @@
+//
+//  Engine2Search.swift
+//  GameCore2 — spec §6.5 探索模式（Search Mode）2D 适配，与 TS search.ts 1:1 镜像。
+//
+//  证据链（凡推断必标注）：
+//   - 灵魂出现：AppearCondition + FixedSpotCandidates（数据已证实：
+//     白银/黄金钥匙魂固定 WallMirror，Ice01 固定 ToiletMirror，Lose 出现）
+//   - 楼梯摔死 END05：CS_Search_DoorToBar 注释（超醉败北后回吧台抽选，
+//     未到达 50%/到达后 5%——游戏规则数据资产中未检索到数值字段，按注释实现·低置信）
+//   - 探索次数：MaxSearchAvailableCount=4（数据已证实）；消耗点除明文「使わない」外均为推断
+//   - 钥匙展示：「持っていて置き場所に見えているときだけ調べられる」（CS 明文）
+//
+
+import Foundation
+
+// MARK: - 交互点目录
+
+public enum E2InteractPointKind: String, Equatable, Codable {
+    case door       // 场景切换/回吧台（触发战斗）
+    case soulMirror // 镜子：固定灵魂出现点
+    case keyDisplay // 已持有钥匙的展示台（调查显示 item-get 信息，不消耗次数 —— CS 明文）
+    case bookshelf  // 书堆：TIPS 教程列表
+    case painting   // 挂画收集（三联画顺序解锁 —— CS_Search_Painting_* 明文）
+    case rabbit     // 兔子彩蛋（+50 硬币+memo，TROPHY_32 —— CS_Search_Rabbit 明文）
+    case stool      // 凳子：坐下面谈（胜负选择）
+    case famroom    // 梵房间系列（memo/documents 纵贯线外，占位调查文本）
+    case flavor     // 氛围调查点
+}
+
+public struct E2InteractPointDef: Equatable {
+    public let id: String
+    public let scene: E2SearchScene
+    public let kind: E2InteractPointKind
+    public let label: String
+    /// 探索次数消耗（0/1；asm.searchCostFreePoints 覆盖为 0）
+    public let cost: Int
+    /// 画收集：三联画 id（数据可证实 RefreshPaintingDisplays 顺序解锁）
+    public let paintingId: String?
+    /// 钥匙展示点对应的钥匙资产（DA_KeyItem_*）
+    public let keyItemAsset: String?
+
+    public init(id: String, scene: E2SearchScene, kind: E2InteractPointKind, label: String,
+                cost: Int, paintingId: String? = nil, keyItemAsset: String? = nil) {
+        self.id = id
+        self.scene = scene
+        self.kind = kind
+        self.label = label
+        self.cost = cost
+        self.paintingId = paintingId
+        self.keyItemAsset = keyItemAsset
+    }
+}
+
+/// 交互演出载荷（UI 层消费；引擎状态之外的呈现数据）—— 与 TS InteractResult.presentation 对齐
+public enum E2InteractPresentation: Equatable {
+    case none
+    case itemGet(keyItemAsset: String, titleKey: String, textKey: String)
+    case tips
+    case painting(paintingId: String, memoryEventId: String, tipId: String)
+    case rabbit(coins: Int, memoKey: String)
+    case flavor(text: String)
+    case soulOffer(soulAsset: String)
+    case stoolChoice
+}
+
+public struct E2InteractResult: Equatable {
+    public let state: E2EngineState
+    public let presentation: E2InteractPresentation
+
+    public init(state: E2EngineState, presentation: E2InteractPresentation) {
+        self.state = state
+        self.presentation = presentation
+    }
+}
+
+public enum E2SearchEngine {
+
+    /// 原作 14 交互点的 2D 适配目录（场景归属按原命名推断·高置信）—— 与 TS interactPoints 逐项对齐
+    public static let interactPoints: [E2InteractPointDef] = [
+        // --- 吧台区 ---
+        .init(id: "Stool", scene: .bar, kind: .stool, label: "吧台凳", cost: 0),
+        .init(id: "Bookshelf", scene: .bar, kind: .bookshelf, label: "桌上的书堆", cost: 1),
+        .init(id: "PaintingBar", scene: .bar, kind: .painting, label: "铠甲旁的挂画", cost: 0, paintingId: "BarPainting"),
+        .init(id: "KeyItemSilver", scene: .bar, kind: .keyDisplay, label: "桌上的白银钥匙", cost: 0, keyItemAsset: "DA_KeyItem_Silver"),
+        .init(id: "KeyItemGold", scene: .bar, kind: .keyDisplay, label: "桌上的黄金钥匙", cost: 0, keyItemAsset: "DA_KeyItem_Gold"),
+        .init(id: "KeyItemGoddessFragment", scene: .bar, kind: .keyDisplay, label: "台座上的女神碎片", cost: 0, keyItemAsset: "DA_KeyItem_GoddessFragment"),
+        .init(id: "WallMirror", scene: .bar, kind: .soulMirror, label: "墙上的镜子", cost: 1),
+        .init(id: "BackDoor", scene: .bar, kind: .flavor, label: "后门", cost: 1),
+        .init(id: "BarCounterDoor", scene: .bar, kind: .flavor, label: "吧台内侧的门", cost: 1),
+        .init(id: "DoorToToilet", scene: .bar, kind: .door, label: "去厕所", cost: 0),
+        // --- 厕所走廊 ---
+        .init(id: "PaintingToilet", scene: .toilet, kind: .painting, label: "厕所的挂画", cost: 0, paintingId: "ToiletPainting"),
+        .init(id: "ToiletMirror", scene: .toilet, kind: .soulMirror, label: "厕所的镜子", cost: 1),
+        .init(id: "ToiletDoor", scene: .toilet, kind: .flavor, label: "厕所隔间门", cost: 1),
+        .init(id: "Rabbit", scene: .toilet, kind: .rabbit, label: "角落的兔子", cost: 0),
+        .init(id: "DoorToBar", scene: .toilet, kind: .door, label: "回吧台", cost: 0),
+        // --- 梵房间 ---
+        .init(id: "FamRoomDocuments", scene: .famRoom, kind: .famroom, label: "梵的资料", cost: 1),
+        .init(id: "FamRoomMemo", scene: .famRoom, kind: .famroom, label: "梵的备忘", cost: 1),
+        .init(id: "PaintingFamRoom", scene: .famRoom, kind: .painting, label: "梵房间的挂画", cost: 0, paintingId: "FamRoomPainting"),
+        .init(id: "FamRoomExit", scene: .famRoom, kind: .door, label: "离开梵房间", cost: 0),
+    ]
+
+    public static func point(_ id: String) -> E2InteractPointDef? {
+        interactPoints.first { $0.id == id }
+    }
+
+    // MARK: - 可见性 / 可用性
+
+    /// 钥匙展示点的可见性（CS 明文：「持っていて置き場所に見えているときだけ調べられる」）
+    private static func keyDisplayVisible(_ point: E2InteractPointDef, state: E2EngineState) -> Bool {
+        guard let asset = point.keyItemAsset else { return false }
+        return state.keyItems.contains(asset)
+    }
+
+    /// 三联画顺序解锁（CS_Search_Painting_* 明文）
+    public static func paintingVisible(_ point: E2InteractPointDef, state: E2EngineState) -> Bool {
+        guard let paintingId = point.paintingId else { return false }
+        let seen = state.searchMeta.paintingsSeen
+        if paintingId == "FamRoomPainting" { return true }
+        if paintingId == "ToiletPainting" { return seen.contains("FamRoomPainting") }
+        return seen.contains("ToiletPainting") // BarPainting
+    }
+
+    /// 交互点当前可见性
+    public static func pointVisible(_ point: E2InteractPointDef, state: E2EngineState) -> Bool {
+        guard let search = state.search, point.scene == search.scene else { return false }
+        if point.kind == .keyDisplay { return keyDisplayVisible(point, state: state) }
+        if point.kind == .painting { return paintingVisible(point, state: state) }
+        return true
+    }
+
+    static func effectiveCost(_ point: E2InteractPointDef, asm: E2Assumptions) -> Int {
+        if asm.searchCostFreePoints.contains(point.id) { return 0 }
+        return point.cost > 0 ? asm.searchCostInspect : 0
+    }
+
+    /// 探索次数是否足够消费该点（cost 0 永远可用；次数尽时收费点变灰）
+    public static func pointEnabled(_ point: E2InteractPointDef, state: E2EngineState, asm: E2Assumptions = .standard) -> Bool {
+        guard let search = state.search else { return false }
+        let cost = effectiveCost(point, asm: asm)
+        return cost == 0 || search.actionsLeft >= cost
+    }
+
+    // MARK: - 灵魂出现（spec §6 AppearCondition + FixedSpotCandidates）
+
+    /// 氛围随机点（2D 适配决策）
+    private static let ambientSpots: [(spotId: String, scene: E2SearchScene)] = [
+        ("BarCounter", .bar),
+        ("BarShelf", .bar),
+        ("BarCorner", .bar),
+        ("ToiletSink", .toilet),
+        ("ToiletStall", .toilet),
+        ("FamRoomDesk", .famRoom),
+    ]
+
+    /// 固定点场景归属（WallMirror 在吧台；ToiletMirror 在厕所。枚举名直推·高置信）
+    private static let fixedSpotScene: [String: E2SearchScene] = [
+        "WallMirror": .bar,
+        "ToiletMirror": .toilet,
+    ]
+
+    /// 生成本次探索的灵魂落点（规则推断·中置信 —— 出现机制本体在 native SearchModeSubsystem）。
+    /// 与 TS rollSoulSpots 逐项对齐。
+    public static func rollSoulSpots(data: E2GameData, state: E2EngineState, outcome: E2SearchOutcome,
+                                     random: E2Random, asm: E2Assumptions = .standard) -> [E2SoulSpot] {
+        let outcomeString = outcome == .win ? "Win" : "Lose"
+        let eligible = data.souls.filter { soul in
+            Engine2.soulAvailable(data: data, soulAsset: soul.asset, state: state)
+                && (soul.appearOn == nil || soul.appearOn == outcomeString)
+        }
+        var spots: [E2SoulSpot] = []
+
+        // 固定点优先（白银/黄金钥匙魂 WallMirror，Ice01 ToiletMirror —— 数据已证实）
+        for soul in eligible where !soul.fixedSpotCandidates.isEmpty {
+            guard let spotId = soul.fixedSpotCandidates.first else { continue }
+            spots.append(E2SoulSpot(
+                soulAsset: soul.asset,
+                spotId: spotId,
+                scene: fixedSpotScene[spotId] ?? (outcome == .win ? .bar : .toilet),
+                fixed: true
+            ))
+        }
+
+        // 随机氛围点（去重落点，数量上限 asm.searchRandomSoulCount —— 推断·低置信）
+        var rest = eligible.filter { $0.fixedSpotCandidates.isEmpty }
+            .map { (item: $0.asset, weight: max(1, $0.drawWeight ?? asm.a15_soulDefaultWeight)) }
+        var freeAmbient = ambientSpots
+        while spots.filter({ !$0.fixed }).count < asm.searchRandomSoulCount, !rest.isEmpty, !freeAmbient.isEmpty {
+            let picked = Engine2.pickWeighted(rest, random: random)
+            rest.removeAll { $0.item == picked }
+            let spotIndex = min(Int(Engine2.clampRoll(random) * Double(freeAmbient.count)), freeAmbient.count - 1)
+            let spot = freeAmbient.remove(at: spotIndex)
+            spots.append(E2SoulSpot(soulAsset: picked, spotId: spot.spotId, scene: spot.scene, fixed: false))
+        }
+        return spots
+    }
+
+    // MARK: - 进入探索
+
+    /// 进入探索模式（CS_Search_StartFromWin/Lose 对应）。
+    /// 胜利：吧台出生；败北：厕所侧出生（WarpPlayer Point=Lose 数据可证实）。
+    /// 次数重置为 MaxSearchAvailableCount=4（恢复语义推断·中置信，见 assumptions）。
+    public static func enterSearch(data: E2GameData, state: E2EngineState, outcome: E2SearchOutcome,
+                                   random: E2Random = e2SystemRandom, asm: E2Assumptions = .standard) -> E2EngineState {
+        let spots = rollSoulSpots(data: data, state: state, outcome: outcome, random: random, asm: asm)
+        var next = state
+        next.phase = .exploring
+        next.search = E2SearchState(
+            scene: outcome == .win ? .bar : .toilet,
+            outcome: outcome,
+            actionsLeft: asm.searchMaxActions,
+            soulSpots: spots
+        )
+        next.searchMeta.searchSessions += 1
+        next.log.append(outcome == .win ? "胜利后探索开始（吧台区）" : "败北后探索开始（厕所侧）")
+        return next
+    }
+
+    // MARK: - 场景导航（自由移动，门不消耗次数 —— 推断）
+
+    public static func moveToScene(_ state: E2EngineState, scene: E2SearchScene) -> E2EngineState {
+        guard state.phase == .exploring, var search = state.search else { return state }
+        var next = state
+        search.scene = scene
+        search.stool.seated = false
+        next.search = search
+        next.log.append("移动：\(scene == .bar ? "吧台区" : scene == .toilet ? "厕所走廊" : "梵房间")")
+        return next
+    }
+
+    // MARK: - 消费探索次数
+
+    private static func consumeActions(_ state: E2EngineState, count: Int) -> E2EngineState {
+        guard count > 0, var search = state.search else { return state }
+        var next = state
+        search.actionsLeft = max(0, search.actionsLeft - count)
+        next.search = search
+        return next
+    }
+
+    // MARK: - 调查交互点
+
+    /// 钥匙展示点的 item-get 数据（CS_Search_KeyItem_* 明文：Title/Text 为 Text_Item 表 SYS_00KEY 键）
+    private static let keyDisplayInfo: [String: (titleKey: String, textKey: String)] = [
+        "DA_KeyItem_Silver": ("SYS_00KEY_01_00", "SYS_00KEY_01_01"),
+        "DA_KeyItem_Gold": ("SYS_00KEY_02_00", "SYS_00KEY_02_01"),
+        "DA_KeyItem_GoddessFragment": ("SYS_00KEY_03_00", "SYS_00KEY_03_01"),
+    ]
+
+    /// 三联画回想事件与 TIPS memo 映射（CS_Search_Painting_* 明文）
+    private static let paintingInfo: [String: (memoryEventId: String, tipId: String)] = [
+        "FamRoomPainting": ("PAST_000", "PaintingMemo01"),
+        "ToiletPainting": ("PAST_010", "PaintingMemo02"),
+        "BarPainting": ("PAST_020", "PaintingMemo03"),
+    ]
+
+    private static func flavorText(_ pointId: String) -> String {
+        switch pointId {
+        case "BackDoor": return "通往后巷的门。锁得很牢，门缝里渗进一丝冷风。"
+        case "BarCounterDoor": return "吧台内侧的小门。梵不在的时候紧紧关着。"
+        case "ToiletDoor": return "厕所的隔间门。里面很安静。"
+        default: return "……没什么特别的。"
+        }
+    }
+
+    /// 调查交互点（通用入口；门/凳子/灵魂走专用函数）。与 TS inspectPoint 逐项对齐。
+    public static func inspectPoint(_ state: E2EngineState, pointId: String,
+                                    random: E2Random = e2SystemRandom,
+                                    asm: E2Assumptions = .standard) -> E2InteractResult {
+        guard let point = point(pointId), state.phase == .exploring, state.search != nil else {
+            return E2InteractResult(state: state, presentation: .none)
+        }
+        guard pointVisible(point, state: state), pointEnabled(point, state: state, asm: asm) else {
+            return E2InteractResult(state: state, presentation: .none)
+        }
+        let cost = effectiveCost(point, asm: asm)
+        let noop = E2InteractResult(state: state, presentation: .none)
+
+        switch point.kind {
+        case .keyDisplay:
+            // CS_Search_KeyItem_* 明文：调查显示名称+说明，OK 返回，不消耗次数
+            guard let asset = point.keyItemAsset, let info = keyDisplayInfo[asset] else { return noop }
+            var next = consumeActions(state, count: cost)
+            next.log.append("查看钥匙：\(point.label)")
+            return E2InteractResult(state: next, presentation: .itemGet(keyItemAsset: asset, titleKey: info.titleKey, textKey: info.textKey))
+
+        case .bookshelf:
+            // CS_Search_Tips：打开 TIPS 列表 + 翻书音
+            var next = consumeActions(state, count: cost)
+            next.log.append("打开桌上的书堆（TIPS 列表）")
+            return E2InteractResult(state: next, presentation: .tips)
+
+        case .painting:
+            // CS_Search_Painting_* 明文：回想 + MarkPaintingSeen + MarkTipAcquired；重复看不消耗（CS 明文）
+            guard let paintingId = point.paintingId, let info = paintingInfo[paintingId] else { return noop }
+            var next = state
+            var extraLogs: [String] = []
+            if !next.searchMeta.paintingsSeen.contains(paintingId) {
+                next.searchMeta.paintingsSeen.append(paintingId)
+                // END_060 PANDORA'S BOX（CS 明文：三枚目看完且未到达 END_060 的存档 → 触发）
+                let allSeen = ["FamRoomPainting", "ToiletPainting", "BarPainting"].allSatisfy { next.searchMeta.paintingsSeen.contains($0) }
+                if allSeen && !next.unlockedEndings.contains(asm.endingPandora) {
+                    next.unlockedEndings.append(asm.endingPandora)
+                    extraLogs.append("三联画集齐：END_060 PANDORA'S BOX 解锁")
+                }
+            }
+            next = consumeActions(next, count: cost)
+            next.log.append("凝视挂画：回想 \(info.memoryEventId)")
+            next.log.append(contentsOf: extraLogs)
+            return E2InteractResult(state: next, presentation: .painting(paintingId: paintingId, memoryEventId: info.memoryEventId, tipId: info.tipId))
+
+        case .rabbit:
+            // CS_Search_Rabbit 明文：+50 硬币 + memo；不消耗次数；本次探索内防重（一周目一只的完整语义未还原，标注）
+            guard let search = state.search, !search.rabbitFound else { return noop }
+            var next = consumeActions(state, count: cost)
+            next.coins += 50
+            next.search?.rabbitFound = true
+            next.searchMeta.rabbitTotalFound += 1
+            next.log.append("发现兔子！+50 硬币")
+            return E2InteractResult(state: next, presentation: .rabbit(coins: 50, memoKey: "SYS_BAR_DISCOVERYUSAGI"))
+
+        case .flavor:
+            var next = consumeActions(state, count: cost)
+            next.log.append("调查：\(point.label)")
+            return E2InteractResult(state: next, presentation: .flavor(text: flavorText(point.id)))
+
+        case .famroom:
+            // 梵房间资料/备忘：纵贯线外（END07 回想链未实现）——占位调查文本，标注
+            var next = consumeActions(state, count: cost)
+            next.log.append("调查：\(point.label)（梵房间回想链未实现，占位）")
+            return E2InteractResult(state: next, presentation: .flavor(text: "梵私人的物品。现在还不是翻看的时候。（END07 未实现）"))
+
+        default:
+            return noop
+        }
+    }
+
+    // MARK: - 灵魂交互与契约（CS_Search_InteractSoul/AcquireSoul/GetKey_*）
+
+    /// 当前场景中的灵魂落点列表（UI 渲染依据）
+    public static func soulsInScene(_ state: E2EngineState, scene: E2SearchScene) -> [E2SoulSpot] {
+        state.search?.soulSpots.filter { $0.scene == scene } ?? []
+    }
+
+    /// 调查灵魂（InteractSoul 对应：魂のセリフ → 選択肢「契約する / やめる」）。
+    /// 不消耗次数（推断·低置信：灵魂交互是核心经济行为，CS 无消耗记载）。
+    public static func interactSoul(_ state: E2EngineState, soulAsset: String) -> E2InteractResult {
+        guard state.phase == .exploring, let search = state.search,
+              search.soulSpots.contains(where: { $0.soulAsset == soulAsset }) else {
+            return E2InteractResult(state: state, presentation: .none)
+        }
+        return E2InteractResult(state: state, presentation: .soulOffer(soulAsset: soulAsset))
+    }
+
+    /// 契约灵魂（AcquireSoul 对应；祈祷→饮酒演出为 UI 层，钥匙魂走 GetKey 台本）。
+    /// 引擎层：校验硬币 → applySoulContract 共用效果 → 落点移除。
+    /// 钥匙魂 AcquireEffect.GrantKeyItems 即得钥匙（数据已证实），随后钥匙实体化在桌上展示点。
+    public static func contractSoulInSearch(data: E2GameData, state: E2EngineState, soulAsset: String) -> E2EngineState {
+        guard state.phase == .exploring, state.search != nil,
+              let soul = data.soulByAsset[soulAsset],
+              state.search!.soulSpots.contains(where: { $0.soulAsset == soulAsset }),
+              state.coins >= soul.requiredCoin else { return state }
+        var next = Engine2.applySoulContract(data: data, state: state, soulAsset: soulAsset)
+        next.search?.soulSpots.removeAll { $0.soulAsset == soulAsset }
+        if soul.acquireScript?.contains("GetKey") == true {
+            next.log.append("钥匙魂契约完成：\(soul.name)（GetKey 演出 —— 祈祷/饮酒/吐血/钥匙揭示）")
+        } else {
+            next.log.append("灵魂契约完成：\(soul.name)")
+        }
+        return next
+    }
+
+    // MARK: - 凳子（CS_Serach_ConfirmFinishSearch → FamTalk_Normal 适配）
+
+    /// 坐上凳子：进入胜负选择（「勝負する / 探索を続ける」两键；一杯つきあってよ 纵贯线外不实现）
+    public static func sitOnStool(_ state: E2EngineState) -> E2EngineState {
+        guard state.phase == .exploring, state.search != nil else { return state }
+        var next = state
+        next.search?.stool.seated = true
+        next.log.append("在吧台凳上坐下。梵看了过来。")
+        return next
+    }
+
+    /// 凳子选择：继续探索（离开凳子）
+    public static func stoolContinueSearch(_ state: E2EngineState) -> E2EngineState {
+        guard state.phase == .exploring, state.search != nil else { return state }
+        var next = state
+        next.search?.stool.seated = false
+        next.log.append("起身继续探索")
+        return next
+    }
+
+    /// 凳子选择：勝負する（StartMainGame）—— 发起下一场战斗。
+    /// 胜利探索：advanceToNextBattle 关卡推进（与 leaveSoulBar 同一晋级逻辑，数据已证实）；
+    /// 败北探索：同关同轮再战（梵保留 trunc×0.1 —— spec §2.9 DecreseFamAlcohol）。
+    public static func stoolStartBattle(data: E2GameData, state: E2EngineState,
+                                        random: E2Random = e2SystemRandom,
+                                        asm: E2Assumptions = .standard) -> E2EngineState {
+        guard state.phase == .exploring, let search = state.search else { return state }
+        var base = state
+        base.search = nil
+        if search.outcome == .win {
+            var next = Engine2.advanceToNextBattle(data: data, state: base, random: random, asm: asm)
+            next.log.append("（探索结束：从凳子发起胜负）")
+            return next
+        }
+        // 败北再战：spec §2.9 梵保留 trunc×0.1
+        let carried = (state.bartenderAlcohol * 0.1).rounded(.towardZero)
+        var next = retryBattle(data: data, state: base, carried: carried, random: random, asm: asm)
+        next.lastBattleLost = false
+        next.log.append("（探索结束：败北再战）")
+        return next
+    }
+
+    /// 内部：再战开局（与 retryAfterDefeat 同语义，但从探索路径调用）。
+    /// 实现注：openBattle 的钥匙没收逻辑依赖 levelChanged —— 同关重战（同 levelIndex）天然不触发没收，
+    /// 因此可直接复用 openBattle（标注·实现补充，与 TS newBattleShim 语义等价）。
+    private static func retryBattle(data: E2GameData, state: E2EngineState, carried: Double,
+                                    random: E2Random, asm: E2Assumptions) -> E2EngineState {
+        openBattleForSearch(data: data, state: state, carried: carried, random: random, asm: asm)
+    }
+
+    /// openBattle 是 Engine2 私有实现 —— 通过内部桥接调用同关同轮重开（见 retryBattle 注释）
+    private static func openBattleForSearch(data: E2GameData, state: E2EngineState, carried: Double,
+                                            random: E2Random, asm: E2Assumptions) -> E2EngineState {
+        Engine2.openBattleExposed(data: data, state: state, levelIndex: state.levelIndex,
+                                  roundIndex: state.roundIndex, bartenderAlcohol: carried,
+                                  random: random, asm: asm,
+                                  logMsg: "败北再战：梵保留 \(carried == carried.rounded() ? String(Int(carried)) : String(carried)) 醉意（trunc ×0.1）")
+    }
+
+    // MARK: - 吧台门（CS_Search_DoorToBar；END05 楼梯摔死）
+
+    /// 回吧台（厕所走廊的「回吧台」门 —— CS_Search_DoorToBar 适配）。
+    ///  - 通常：消 1 次数（推断·低置信）→ 入座待胜负
+    ///  - 败北超醉探索：上楼梯抽摔死 —— 未到达 50% / 到达后 5%（注释实现·低置信）
+    ///    抽中 → END05 解锁 + gameOver（不再返回战斗 —— CS 明文「戻らない」）
+    public static func useDoorToBar(_ state: E2EngineState,
+                                    random: E2Random = e2SystemRandom,
+                                    asm: E2Assumptions = .standard) -> E2EngineState {
+        guard state.phase == .exploring, let search = state.search, search.scene == .toilet else { return state }
+
+        // END05 楼梯摔死抽选（CS_Search_DoorToBar 注释：
+        // 「プレイヤーがオーバーキル負けしたとき、階段で転倒死する（END_040。未到達は 50%、到達後は 5%。確率はゲームルール）」
+        // —— 游戏规则数据资产中未检索到数值字段，按注释数值实现并标注低置信）
+        if search.outcome == .lose && state.lastDefeatWasOverkill {
+            let reachedBefore = state.unlockedEndings.contains(asm.endingTripDeath)
+            let rate = reachedBefore ? asm.tripDeathRateAfter : asm.tripDeathRateFirst
+            if Engine2.clampRoll(random) < rate {
+                var next = state
+                next.phase = .gameOver
+                next.winner = .goddess
+                next.search = nil
+                next.lastBattleLost = true
+                if !reachedBefore {
+                    next.unlockedEndings.append(asm.endingTripDeath)
+                }
+                next.log.append("楼梯上脚下一滑——END05 転倒死（抽选 \(Int((rate * 100).rounded()))% 命中）")
+                return next
+            }
+        }
+
+        // 通常路径：回吧台入座待胜负。次数消耗：推断·低置信定为 1
+        var next = consumeActions(state, count: asm.searchCostFreePoints.contains("DoorToBar") ? 0 : 1)
+        next.search?.scene = .bar
+        next.search?.stool.seated = true
+        next.log.append("推开吧台的门回到座位")
+        return next
+    }
+}

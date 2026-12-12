@@ -387,12 +387,17 @@ public struct E2SoulDef: Equatable {
     public var iconFlipbook: String?
     /// 酒吧菜单头像 flipbook 资产名（源自 DA_Soul.MenuIconFlipbook）
     public var menuIconFlipbook: String?
+    /// spec §6.5 探索模式：固定出现点候选（数据已证实，如 WallMirror/ToiletMirror；空 = 随机点）
+    public var fixedSpotCandidates: [String]
+    /// 契约时播放的获取台本（数据已证实：白银/黄金钥匙魂为 CS_Search_GetKey_*）
+    public var acquireScript: String?
 
     public init(asset: String, id: String, name: String, requiredCoin: Int,
                 drawWeight: Double?, appearOn: String?, guaranteedWhenAvailable: Bool,
                 appearCondition: E2SoulAppearCondition, acquireEffect: E2SoulAcquireEffect,
                 passiveEffect: E2SoulPassiveEffect, nextRoundEffect: E2SoulNextRoundEffect,
-                iconFlipbook: String? = nil, menuIconFlipbook: String? = nil) {
+                iconFlipbook: String? = nil, menuIconFlipbook: String? = nil,
+                fixedSpotCandidates: [String] = [], acquireScript: String? = nil) {
         self.asset = asset
         self.id = id
         self.name = name
@@ -406,6 +411,8 @@ public struct E2SoulDef: Equatable {
         self.nextRoundEffect = nextRoundEffect
         self.iconFlipbook = iconFlipbook
         self.menuIconFlipbook = menuIconFlipbook
+        self.fixedSpotCandidates = fixedSpotCandidates
+        self.acquireScript = acquireScript
     }
 }
 
@@ -583,7 +590,8 @@ public enum E2Phase: String, Equatable, Codable {
     case discardMode        // spec §2.6 手牌超限强制弃牌
     case ruleProposal       // spec §2.7 女神规则提案（Accept/付费 Change 两键）
     case tpCardChoice       // spec §2.8 TP 满 3 免费 3 选 1 技能卡
-    case soulBar            // spec §6 灵魂酒吧（胜利后）
+    case soulBar            // spec §6 灵魂酒吧（胜利后；探索模式关闭时的降级路径）
+    case exploring          // spec §6.5 探索模式（战斗胜利/败北后的酒吧探索）
     case continueOrLeave    // spec §2.10/§8 BustBartender 继续/离开选择
     case gameOver
     case victory
@@ -704,6 +712,12 @@ public struct E2EngineState: Equatable, Codable {
     public var unlockedEndings: [String]
     public var messages: [String]
     public var log: [String]
+    /// spec §6.5 探索模式状态（nil = 不在探索中；存档可续玩 ResumeSearchMode）
+    public var search: E2SearchState?
+    /// spec §6.5 探索模式跨段持久层
+    public var searchMeta: E2SearchMeta
+    /// spec §2.9 + END05：上一场败北是否为超醉（楼梯摔死抽选资格）
+    public var lastDefeatWasOverkill: Bool
 
     public init(phase: E2Phase, difficulty: E2Difficulty, levelIndex: Int, roundIndex: Int,
                 turnCount: Int, playerAlcohol: Double, bartenderAlcohol: Double,
@@ -718,7 +732,9 @@ public struct E2EngineState: Equatable, Codable {
                 waitingOn: E2RoundStarter?, drinkDeck: [String], rerollCount: Int,
                 famRuleChangeCount: Int, tpCardOptions: [String], discardReturnPhase: E2Phase?,
                 lastBattleLost: Bool, winner: E2Winner?, unlockedEndings: [String],
-                messages: [String], log: [String]) {
+                messages: [String], log: [String],
+                search: E2SearchState? = nil, searchMeta: E2SearchMeta = E2SearchMeta(),
+                lastDefeatWasOverkill: Bool = false) {
         self.phase = phase
         self.difficulty = difficulty
         self.levelIndex = levelIndex
@@ -760,6 +776,9 @@ public struct E2EngineState: Equatable, Codable {
         self.unlockedEndings = unlockedEndings
         self.messages = messages
         self.log = log
+        self.search = search
+        self.searchMeta = searchMeta
+        self.lastDefeatWasOverkill = lastDefeatWasOverkill
     }
 
     // 存档向后兼容：confiscatedKeys 为后加字段，旧存档缺失时解码为空数组而非整体失败
@@ -806,5 +825,99 @@ public struct E2EngineState: Equatable, Codable {
         unlockedEndings = try c.decode([String].self, forKey: .unlockedEndings)
         messages = try c.decode([String].self, forKey: .messages)
         log = try c.decode([String].self, forKey: .log)
+        // 存档向后兼容：探索模式字段为后加字段，旧存档缺失时按默认值解码
+        search = try c.decodeIfPresent(E2SearchState.self, forKey: .search)
+        searchMeta = try c.decodeIfPresent(E2SearchMeta.self, forKey: .searchMeta) ?? E2SearchMeta()
+        lastDefeatWasOverkill = try c.decodeIfPresent(Bool.self, forKey: .lastDefeatWasOverkill) ?? false
+    }
+}
+
+// MARK: - spec §6.5 探索模式（2D 适配）类型
+
+/// 场景页：吧台区 / 厕所走廊 / 梵房间（2D 适配，原作为 3D 第一人称自由行走）
+public enum E2SearchScene: String, Equatable, Codable {
+    case bar, toilet, famRoom
+}
+
+/// 本次探索由胜利还是败北触发（CS_Search_StartFromWin/Lose 对应）
+public enum E2SearchOutcome: String, Equatable, Codable {
+    case win = "Win"
+    case lose = "Lose"
+}
+
+/// 灵魂在探索场景中的落点（FixedSpotCandidates 固定点或随机氛围点）
+public struct E2SoulSpot: Equatable, Codable {
+    public var soulAsset: String
+    /// 交互点 id（原枚举 EBCS_SearchModeInteractPointID，如 WallMirror）或 2D 适配氛围点 id
+    public var spotId: String
+    public var scene: E2SearchScene
+    public var fixed: Bool
+
+    public init(soulAsset: String, spotId: String, scene: E2SearchScene, fixed: Bool) {
+        self.soulAsset = soulAsset
+        self.spotId = spotId
+        self.scene = scene
+        self.fixed = fixed
+    }
+}
+
+/// 凳子选择的待决状态（CS_Serach_ConfirmFinishSearch → CS_Search_FamTalk_Normal 适配）
+public struct E2StoolChoice: Equatable, Codable {
+    /// 是否已入座（点开凳子后进入选择态）
+    public var seated: Bool
+    /// 「一杯つきあってよ」本次探索是否已用（探索 1 回に 1 度，数据可证实）
+    public var barDrinkUsed: Bool
+
+    public init(seated: Bool = false, barDrinkUsed: Bool = false) {
+        self.seated = seated
+        self.barDrinkUsed = barDrinkUsed
+    }
+}
+
+public struct E2SearchState: Equatable, Codable {
+    public var scene: E2SearchScene
+    public var outcome: E2SearchOutcome
+    /// 剩余探索次数（DA_MainGameRule MaxSearchAvailableCount=4 数据已证实）
+    public var actionsLeft: Int
+    /// 灵魂落点（进入探索时生成；契约后移除）
+    public var soulSpots: [E2SoulSpot]
+    public var sessionViewedPoints: [String]
+    /// 兔子彩蛋：本次探索已触发
+    public var rabbitFound: Bool
+    public var stool: E2StoolChoice
+
+    public init(scene: E2SearchScene, outcome: E2SearchOutcome, actionsLeft: Int,
+                soulSpots: [E2SoulSpot], sessionViewedPoints: [String] = [],
+                rabbitFound: Bool = false, stool: E2StoolChoice = E2StoolChoice()) {
+        self.scene = scene
+        self.outcome = outcome
+        self.actionsLeft = actionsLeft
+        self.soulSpots = soulSpots
+        self.sessionViewedPoints = sessionViewedPoints
+        self.rabbitFound = rabbitFound
+        self.stool = stool
+    }
+}
+
+/// 探索模式跨探索段持久层（存档可续玩：ResumeSearchMode 语义）
+public struct E2SearchMeta: Equatable, Codable {
+    /// 三联画已看（FamRoomPainting/ToiletPainting/BarPainting —— 数据可证实顺序解锁链）
+    public var paintingsSeen: [String]
+    /// 兔子已累计发现次数（收藏要素）
+    public var rabbitTotalFound: Int
+    /// 超醉（overkill）败北次数 —— TripDeath 楼梯摔死抽选资格（END05）
+    public var overkillDefeats: Int
+    /// 残机（LP）——仅记录不消耗（DecreaseLP 属 meta 层未实现，任务约束）
+    public var lifePoints: Int
+    /// 已累计探索段数（统计，SEARCH_COUNT 对应）
+    public var searchSessions: Int
+
+    public init(paintingsSeen: [String] = [], rabbitTotalFound: Int = 0,
+                overkillDefeats: Int = 0, lifePoints: Int = 3, searchSessions: Int = 0) {
+        self.paintingsSeen = paintingsSeen
+        self.rabbitTotalFound = rabbitTotalFound
+        self.overkillDefeats = overkillDefeats
+        self.lifePoints = lifePoints
+        self.searchSessions = searchSessions
     }
 }

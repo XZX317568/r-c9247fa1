@@ -1004,12 +1004,14 @@ public enum Engine2 {
 
         // ---- spec §2.4 第 8 步：Busted 检查分派 —— 玩家爆优先判、双倒最内层（严格按字节码嵌套方向） ----
         if playerBust {
+            // spec §6.5 END05：超醉（≥上限+10，推断·低置信阈值）败北 —— 楼梯摔死抽选资格标记
+            let overkill = playerAlcohol >= playerLimitFinal + asm.overkillThreshold
             if bartenderBust {
                 // BustBoth：双倒平手
-                return finishGame(base, winner: .draw, asm: asm)
+                return finishGame(base, winner: .draw, asm: asm, overkill: overkill)
             }
             // BustPlayer：失败
-            return finishGame(base, winner: .goddess, asm: asm)
+            return finishGame(base, winner: .goddess, asm: asm, overkill: overkill)
         }
         if bartenderBust {
             // spec §2.10 BustBartender：胜利 + CalcVictoryCoinReward（§11-2 native 黑盒占位）+ 继续/离开选择
@@ -1140,7 +1142,7 @@ public enum Engine2 {
         return next
     }
 
-    static func finishGame(_ state: E2EngineState, winner: E2Winner, asm: E2Assumptions) -> E2EngineState {
+    static func finishGame(_ state: E2EngineState, winner: E2Winner, asm: E2Assumptions, overkill: Bool = false) -> E2EngineState {
         // spec §8 + (A18): 结局解锁点沿用原型
         let ending = winner == .draw ? asm.a18_endingDraw : asm.a18_endingLose
         var next = state
@@ -1148,10 +1150,17 @@ public enum Engine2 {
         next.winner = winner
         // spec §2.9：玩家失败 —— 标记以在再战时为梵保留 trunc(×0.1) 醉意
         if winner == .goddess { next.lastBattleLost = true }
+        // spec §6.5 END05：超醉败北资格（overkill 时累计，仅败北计数 —— 平手不计入超醉败北，推断）
+        if winner == .goddess && overkill {
+            next.lastDefeatWasOverkill = true
+            next.searchMeta.overkillDefeats += 1
+        } else {
+            next.lastDefeatWasOverkill = false
+        }
         if !next.unlockedEndings.contains(ending) {
             next.unlockedEndings.append(ending)
         }
-        next.log.append(winner == .draw ? "双双醉倒，平手" : "玩家醉倒，失败")
+        next.log.append(winner == .draw ? "双双醉倒，平手" : "玩家醉倒，失败\(winner == .goddess && overkill ? "（超醉 overkill）" : "")")
         return next
     }
 
@@ -1338,6 +1347,13 @@ public enum Engine2 {
 
     /// 开启一场新战斗（连战/下一轮/再战共用）：重掷骰子（spec §2.1）、1stCheers 复位、
     /// 玩家醉意每场清零（spec §2.9 数据证实 SetCurrentAlcohol(0)）、重建牌堆上 3 杯
+    /// spec §6.5 探索模式桥接：败北再战（同关同轮）需要复用 openBattle —— 包内内部入口
+    public static func openBattleExposed(data: E2GameData, state: E2EngineState, levelIndex: Int, roundIndex: Int,
+                                         bartenderAlcohol: Double, random: E2Random, asm: E2Assumptions, logMsg: String) -> E2EngineState {
+        openBattle(data: data, state: state, levelIndex: levelIndex, roundIndex: roundIndex,
+                   bartenderAlcohol: bartenderAlcohol, random: random, asm: asm, logMsg: logMsg)
+    }
+
     static func openBattle(data: E2GameData, state: E2EngineState, levelIndex: Int, roundIndex: Int,
                            bartenderAlcohol: Double, random: E2Random, asm: E2Assumptions, logMsg: String) -> E2EngineState {
         let diceRoll = rollDice(random)
@@ -1411,6 +1427,11 @@ public enum Engine2 {
     public static func chooseLeave(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom,
                                    asm: E2Assumptions = .standard) -> E2EngineState {
         guard state.phase == .continueOrLeave else { return state }
+        // spec §6.5：探索模式开启（默认）时进入探索（原作结构：战斗→探索→契约在探索中进行）；
+        // 关闭时走旧版灵魂酒吧（降级/调试路径，保持向后兼容）。
+        if asm.searchModeEnabled {
+            return E2SearchEngine.enterSearch(data: data, state: state, outcome: .win, random: random, asm: asm)
+        }
         let offers = drawSoulOffers(data: data, state: state, appearOn: "Win", random: random, asm: asm)
         var next = state
         next.phase = .soulBar
@@ -1425,6 +1446,11 @@ public enum Engine2 {
     public static func retryAfterDefeat(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom,
                                         asm: E2Assumptions = .standard) -> E2EngineState {
         guard state.phase == .gameOver, state.winner == .goddess else { return state }
+        // spec §6.5：探索模式开启（默认）时，败北后不直接再战 —— 进入败北探索
+        // （CS_Search_StartFromLose，厕所侧出生）；旧版立即再战保留为降级路径。
+        if asm.searchModeEnabled {
+            return E2SearchEngine.enterSearch(data: data, state: state, outcome: .lose, random: random, asm: asm)
+        }
         let carried = (state.bartenderAlcohol * 0.1).rounded(.towardZero)
         var next = openBattle(data: data, state: state, levelIndex: state.levelIndex, roundIndex: state.roundIndex,
                               bartenderAlcohol: carried, random: random, asm: asm,
@@ -1521,6 +1547,13 @@ public enum Engine2 {
     public static func leaveSoulBar(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom,
                                     asm: E2Assumptions = .standard) -> E2EngineState {
         guard state.phase == .soulBar else { return state }
+        return advanceToNextBattle(data: data, state: state, random: random, asm: asm)
+    }
+
+    /// spec §1/§2.10: 战斗后推进到下一局（探索模式与灵魂酒吧共用的关卡推进逻辑）。
+    /// 已是最后关卡则直接返回 victory 状态（spec §8/A18）。
+    public static func advanceToNextBattle(data: E2GameData, state: E2EngineState, random: E2Random = e2SystemRandom,
+                                           asm: E2Assumptions = .standard) -> E2EngineState {
         let level = data.levels.indices.contains(state.levelIndex) ? data.levels[state.levelIndex] : data.levels[0]
         let isFinalRoundOfLevel = state.roundIndex >= level.rounds.count - 1
 
