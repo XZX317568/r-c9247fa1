@@ -27,7 +27,7 @@ public enum E2InteractPointKind: String, Equatable, Codable {
     case flavor     // 氛围调查点
 }
 
-public struct E2InteractPointDef: Equatable {
+public struct E2InteractPointDef: Equatable, Identifiable {
     public let id: String
     public let scene: E2SearchScene
     public let kind: E2InteractPointKind

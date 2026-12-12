@@ -196,11 +196,11 @@ struct E2SearchView: View {
         let spots = E2SearchEngine.soulsInScene(vm.state, scene: search?.scene ?? .bar)
         return HStack(spacing: 14) {
             Spacer()
-            ForEach(Array(spots.enumerated()), id: \\.element.id) { idx, spot in
+            ForEach(spots, id: \.soulAsset) { spot in
                 Button {
                     vm.searchInteractSoul(spot.soulAsset)
                 } label: {
-                    soulGlowView(spot, index: idx)
+                    soulGlowView(spot)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("searchSoul-\(spot.soulAsset)")
@@ -210,7 +210,7 @@ struct E2SearchView: View {
         .padding(.bottom, 12)
     }
 
-    private func soulGlowView(_ spot: E2SoulSpot, index: Int) -> some View {
+    private func soulGlowView(_ spot: E2SoulSpot) -> some View {
         let soul = vm.soul(spot.soulAsset)
         let icon = soul.flatMap { s -> UIImage? in
             if let menuName = s.menuIconFlipbook { return E2MediaLoader.shared.ghostIcon(flipbookName: menuName) }
@@ -235,7 +235,6 @@ struct E2SearchView: View {
                 .foregroundStyle(.cyan.opacity(0.9))
                 .lineLimit(1)
         }
-        .offset(x: CGFloat(index - 1) * 30)
     }
 
     // MARK: 热点面板：当前场景可见交互点（收费点次数尽变灰 —— 用户指定）
@@ -248,7 +247,7 @@ struct E2SearchView: View {
                 stoolChoicePanel
             } else {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                    ForEach(points, id: \\.id) { point in
+                    ForEach(points, id: \.id) { point in
                         hotspotButton(point)
                     }
                 }
@@ -627,6 +626,18 @@ struct E2SearchPresentationOverlay: View {
                     vm.searchFinishKeyAcquire()
                 }
             }
+        }
+    }
+
+    private func tipRow(_ title: String, _ body: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption.bold())
+                .foregroundStyle(.orange)
+            Text(body)
+                .font(.caption2)
+                .foregroundStyle(.white.opacity(0.8))
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

@@ -1507,11 +1507,19 @@ public enum Engine2 {
     public static func contractSoul(data: E2GameData, state: E2EngineState, soulAsset: String) -> E2EngineState {
         guard state.phase == .soulBar, state.soulOffers.contains(soulAsset) else { return state }
         guard let soul = data.soulByAsset[soulAsset], state.coins >= soul.requiredCoin else { return state }
+        var next = applySoulContract(data: data, state: state, soulAsset: soulAsset)
+        next.soulOffers = state.soulOffers.filter { $0 != soulAsset }
+        return next
+    }
+
+    /// spec §6: 契约效果应用（阶段无关的纯效果层 —— 灵魂酒吧与探索模式共用）。
+    /// AcquireEffect 即得 + PassiveEffect 常驻 + NextRoundEffect 下一轮。调用方负责前置校验。
+    public static func applySoulContract(data: E2GameData, state: E2EngineState, soulAsset: String) -> E2EngineState {
+        guard let soul = data.soulByAsset[soulAsset] else { return state }
 
         var next = state
         next.coins = state.coins - soul.requiredCoin
         next.ownedSouls.append(soulAsset)
-        next.soulOffers = state.soulOffers.filter { $0 != soulAsset }
         next.log.append("契约灵魂「\(soul.name)」")
 
         // AcquireEffect（spec §6 契约即得）
