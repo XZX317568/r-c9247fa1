@@ -67,6 +67,9 @@ struct E2GoddessView: View {
     @State private var pukeWarningActive = false
     /// 前兆抽查计时器（5s 一档 · 25% 概率 —— 推断：原作无证据，取「偶发可见不喧宾夺主」节奏）
     @State private var pukeWarningTimer: Timer?
+    /// 醉意比例的引用盒（Timer 闭包捕获 struct 快照会冻结 var 值 —— 盒内读最新值）。
+    /// 用 @StateObject 保持跨 render 同一实例（@State 持有 class 亦可，但语义上状态对象更明确）。
+    @StateObject private var drunkRatioBox = E2DrunkRatioBox()
 
     /// 低电量模式：视频路径整体关闭（性能约束——省电模式降级 flipbook/emoji）
     private var lowPowerMode: Bool {
@@ -134,6 +137,7 @@ struct E2GoddessView: View {
             player.play(mood: mood)
             prepareIdlePool()
             finishEmotionIfMissing()
+            drunkRatioBox.value = bartenderDrunkRatio
             startPukeWarningTimer()
         }
         .onDisappear {
@@ -141,6 +145,7 @@ struct E2GoddessView: View {
             pukeWarningTimer = nil
         }
         .onChange(of: mood) { _, newMood in player.play(mood: newMood) }
+        .onChange(of: bartenderDrunkRatio) { _, newRatio in drunkRatioBox.value = newRatio }
         .onChange(of: emotionCue) { _, _ in finishEmotionIfMissing() }
     }
 
@@ -151,7 +156,8 @@ struct E2GoddessView: View {
         pukeWarningTimer?.invalidate()
         pukeWarningTimer = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: true) { _ in
             Task { @MainActor in
-                guard bartenderDrunkRatio >= 0.6, mood == .standby, emotionCue == nil,
+                // 醉意/状态经引用盒读最新值（闭包捕获的 struct 快照内 var 是冻结副本）
+                guard drunkRatioBox.value >= 0.6, mood == .standby, emotionCue == nil,
                       !lowPowerMode, !pukeWarningActive,
                       E2MediaLoader.shared.famEmotionMovieURL(semantic: "puke_warning") != nil else { return }
                 guard Double.random(in: 0..<1) < 0.25 else { return }
@@ -184,6 +190,11 @@ struct E2GoddessView: View {
             .frame(maxWidth: .infinity)
             .frame(height: height)
     }
+}
+
+/// 醉意比例引用盒（puke_warning 抽查计时器读最新值 —— 闭包冻结副本问题规避）
+final class E2DrunkRatioBox: ObservableObject {
+    @Published var value = 0.0
 }
 
 /// flipbook 帧播放器：Timer 驱动，循环播放；素材缺失时 hasMedia=false（视图层降级）。
