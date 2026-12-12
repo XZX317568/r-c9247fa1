@@ -427,3 +427,150 @@ node batch_impl.js <名字> <thunk1> [thunk2...] # 批量：thunk→自动定位
 12. FamDefeatSealedOnCheer 🟡（新增）
 13. GetSuggestedFamSkillPartnerID ✅（新增）
 — 剩余未启动：Drink effects 多态区段（大）、BCS_NegaPulseSubsystem。
+
+---
+
+# 第三轮：成长系统（XP/LP/醉意上限/自毁）2026-12-13
+
+> **方法论修正（重要）**：前两轮用 groups.txt **第一份**数组（延迟注册 thunk）作为入口；本轮确认该数组指向的是注册胶水而非 exec thunk。**第二份数组才是 exec thunk**（FFrame 参数读取 → 尾调用实现）。轮盘：simple getter 的 exec thunk 内联实现（`mov eax,[rcx+off]` 直读），复杂函数的 thunk 末尾 `call`/`jmp` 到 `0x144e0xxxx` 区的实现本体。新工具：`reverse/disasm_raw.js`（任意 rva 直反，`NORET=1` 可跨 early-ret 看全函数）。
+> 对象布局（BCS_PlayerProgressSubsystem / 存档数据对象，`this`）关键偏移本轮锁定：
+> `+0x234`手牌上限基础 · `+0x238`🟡未名（AddBattleXP clamp 相关） · `+0x23c`醉意上限基础 · `+0x240`醉意上限修正(加算) · `+0x244`LP当前 · `+0x248`LP最大 · `+0x24c`玩家等级 · `+0x250`RawTotalXP · `+0x254`难度XP列选择byte · `+0x258`RunAlcoholConsumed累计 · `+0x264`灵魂容量 · `+0x268`灵魂种类 · `+0x274`挑战模式计数 · `+0x278/+0x27c`初始诡卡数基础+加成 · `+0x2d0`难度/关卡数据对象 · `+0x2d8`玩家等级表(DT_PlayerLevelStatus)引用
+
+## 20. XP/经验系统 ✅（核心公式完全破解）
+
+### 20.1 XP 就是饮酒量，1:1，无任何转换系数
+
+**`AddBattleXP(amount)`**（exec thunk rva `0x4d19ef0` → 参数helper impl `0x4e023f0`）：
+```
+if amount <= 0: return
+this[+0x258] = 0                                        // 清零"本回合增量"缓存（🟡）
+this[+0x250] = clamp(this[+0x250] + amount, 0, int32max)  // ✅ RawTotalXP += amount，仅此而已
+广播 TotalXP 变化事件（+0x158 multicast）
+然后尝试升级：newXP vs 表累计需求（见 20.3）
+```
+- ✅ **喝酒→XP 无系数、无倍率、无曲线**：CS_Battle_Win 蓝图把「この試合で飲んだ分」（本场喝的酒精总量）原样传进 AddBattleXP，native 只做饱和累加。**难点不在转换而在升级判定与 XP 表。**
+- 🟡 `+0x258` 在 `AddRunAlcoholConsumed` 里反而是**累加**（impl `0x4e02960`：`if edx>0: [+0x258]+=edx` 饱和 + dirty 广播）——同一偏移两处语义冲突，可能 AddBattleXP 开头那次写入读的是别的语义（🟡 或为先清零再重算的模式）。**诚实标注：+0x258 的归属未钉死。**
+
+### 20.2 XP 表的行查找与"难度列"（✅ 全确定）
+
+`GetLevelRow(level)` impl `0x4e07fb0`：从 `this[+0x2d8]`（DT_PlayerLevelStatus DataTable）按行名查找行结构体。
+**每行 XP 需求有两个字段**：`row[+8]`（低难度用）与 `row[+0xc]`（高难度用）。选择逻辑（✅ 直读，`raw_XPtoNext_full.txt`）：
+```
+if 挑战模式(obj[+0x2d0]非空 且 obj[+0x100]>1 且 this[+0x19c]==obj[+0x100]): useHard = 1
+else: useHard = this[+0x254]   // 难度byte
+xpCost(row) = useHard==1 ? (row[+0xc] >= 0 ? row[+0xc] : row[+8]) : row[+8]
+```
+- ✅ **高难度/挑战模式下读取 `+0xc` 列；该列为负数时回退 `+8` 列**。DT_PlayerLevelStatus 的双列结构与"难度越高升级越慢"的设计吻合。
+
+### 20.3 升级判定与 XPToNextLevel（✅）
+
+`GetXPToNextLevel` impl `0x4e08a10`：
+```
+if playerLevel >= maxLevel: return 0
+sum = 0
+for lv in 1..playerLevel:  sum += xpCost(GetLevelRow(lv))     // 累计到当前等级所需
+nextCost = xpCost(GetLevelRow(playerLevel + 1))
+return max(0, sum + nextCost - GetTotalXP())
+```
+`GetTotalXP` impl `0x4e07bf0`：普通模式返回 `GetRawTotalXP`（=`[+0x250]` ✅ 直读）。挑战模式有修正（`0x4e07c50` 起）：`[+0x274]+1` 计数与 `[+0x1dc]` 相等且 `[+0x1e0]!=0` 时返回 **4**（🟡 疑为"最终回合锁定显示满级"）；否则经 `0x4de3c30` 查表取值 `eax=[+4]`，非正时回退 RawTotalXP 🟡。
+`AddPlayerLevel(n)`（thunk 内联 ✅）：`[+0x24c] = clamp([+0x24c]+n, 1, GetMaxPlayerLevel())`。
+`GetMaxPlayerLevel` impl `0x4e084f0`：行数取自 DataTable（`[+0x2d8]` 表行数，**默认 0x14=20** ✅ 表缺失时），再被难度对象 `obj[+0x160]` clamp（`min(20, objMax)`）——✅ **20 级上限表驱动证实**。
+
+### 20.4 升级时参数落表（LevelUpParamDiff）
+
+`GetLevelUpParamDiff(fromLv, toLv, &out)` impl `0x4e08040`：取两行 `GetLevelRow` 然后调用 `0x4e00a70` 做**逐字段差分**（🟡 逐字段拷贝/相减，喂给成长画面"手牌+1 醉意上限+1"的 UI）。`GetLevelParams` impl `0x4e07ee0`：单行拷贝出 6 项参数。级别应用本体（把表值写进 +0x23c/+0x234/+0x248 等字段的函数）在 `ApplyGameOverGrowth`（impl `0x4e02b60` 链）🟡——本轮未完全展开，**升级写值路径的确切调用点开放**。
+
+## 21. LP（残机）系统 ✅🟡
+
+```
+GetLP     = [+0x244] 直读 ✅          GetMaxLP = [+0x248] 直读 ✅
+SetLP(v)  impl 0x4e0f960:  [+0x244] = clamp(v, 0, [+0x248])，变化则广播 +0xc0 ✅
+AddLP(n)  impl 0x4e02950:  SetLP([+0x244] + n)（内部直接加再 jmp SetLP）✅
+DecreaseLP impl 0x4e06390: SetLP([+0x244] - 1)；[+0x199]=0 ✅  ← 注意：无下限检查之外的任何条件！
+ResetLP   impl 0x4e0d560:  SetLP([+0x248])（回满）✅
+```
+- ✅ **LP 是纯整数计数器：消费=减1，重置=回满到上限，上限[+0x248]由等级表(LP 0→3)写入**。
+- 🟡 `DecreaseLP` 同时清零 `[+0x199]`（疑为"继续/复活已用"边沿标志）。**消费场景不在这些函数内**——DecreaseLP 的调用方在蓝图/别的 native（摔死免死/爆杯免败属 UI 流程层）。native 层只能确认：**LP>0 与否的判定不在 DecreaseLP 里做**（它无脑减1），所以"LP=0 时不可继续"的判断在调用方。`IsTrickOveruseSelfDestructPending` 与 LP 无关（见 §23）。
+- 🟡 ResetLP 前半段（`0x4e0d570`）带条件：`[+0x3f0]==1` 且非挑战模式时走 `jmp -0x1d70` 的另一条路（🟡 疑为"酒神模式下 LP 不重置"或回标题特殊处理），否则清 `[+0x418]/[+0x419]` 标志、`[+0x1b0]` 归零、广播 `0x4e0af10`。细节未展开。
+
+## 22. 醉意上限裁决：14 vs 15 ✅（矛盾解决）
+
+```
+GetBaseAlcoholMax impl 0x4e072b0:  return clamp32([+0x23c] + [+0x240])   ✅
+  // +0x23c = 等级表写入的"基础上限"（SetAlcoholMax 写入处）
+  // +0x240 = 加算修正（AddAlcoholMax 累加：灵魂/效果/道具）
+GetAlcoholMax impl 0x4e07000: 遍历 [+0x470] TSet 收集所有"上限修正对象"（稀疏集迭代）🟡
+  → 实际生效值由内部函数 0x4e04d00 计算：
+EffectiveAlcoholMax impl 0x4e04d00 (✅ 完整直读):
+  v = [+0x240] + [+0x23c]                        // 基础+修正
+  soulObj = helper(0x4e086f0)()                  // 灵魂/修正持有者
+  if soulObj: v += soulObj[+0x248] + soulObj[+0x2b0]   // 灵魂侧两项加成
+  cap = obj[+0x2d0] ? obj[+0x2d0][+0xd8] : int32max    // ✅ 难度/关卡数据的上限硬帽
+  return clamp(v, 0, max(0, cap))
+SetAlcoholMax(v) impl 0x4e0f4d0: [+0x240] = min(v, cap) - [+0x23c]   ✅ 注意！写的是 +0x240（修正项），反算出修正=目标-基础
+```
+**裁决**：
+- ✅ **生效路径是表驱动 + 修正叠加 + 硬帽**：`InitialAlcoholMax=14`（规则资产）与等级表 L1=15 **不冲突**——它们写入的是**不同字段**。等级表 L1 的 15 进 `[+0x23c]`（基础）；规则资产/初始化的 14 若生效只能走 `SetAlcoholMax`→`[+0x240]`（修正=14−15=**−1**）。🟡 推测：**14 是"新手保护"或某模式覆盖值，把 L1 的 15 压到 14**；或者 14 是另一难度表的值。两者经加算合成，无需二选一。
+- ✅ 上限还有第三层：**难度/关卡数据的硬帽 `obj[+0xd8]`**（ceil），任何叠加都不能超过它。
+- ✅ RefreshEffectiveAlcoholMax：`[+0x1e8]` 缓存有效值，变化时广播 `+0xa0`；`[+0x1ec]` 为暂停刷新标志。
+
+## 23. 自毁计数归属（钉死）✅🟡
+
+`IsTrickOveruseSelfDestructPending` impl `0x4def890`（✅ 主体直读）：
+```
+edi = playerStatus[+0x12c]             // ← 玩家侧 AlcoholMax（DrinkerStatus 偏移，§1 同源）
+要求：非挑战模式、[rbx+0x240]!=0（🟡 NegaPulse/模式对象存在）
+return edi <= 0                         // ✅ 醉意上限被压到 0 即"自毁待发"
+```
+- ✅ **推翻上轮猜测的一半**：`IsTrickOveruseSelfDestructPending` 本身**不是"用卡 3 次计数"**——它是「**醉意上限 ≤ 0**」判定！自毁的机制是：诡卡滥用把玩家的**醉意上限**压到 0（归零即死）。
+- 真正的计数在 `NotifyTrickUsed` impl `0x4defc10`（✅ 主体）：
+  - 调用前必过 `CanUseTrick`（`0x4dea6f0`，§11）；rdi = trick 对象，`rdi[+0x34]` = **trick 自身 ID/索引**，`this[+0x48c]` = 上次用的 trick（-1 初始化）
+  - 每张卡的**使用次数**存在 `this[+0x328]` TMap（key=`trick+0x34`，`0x199430` AddOrEmplace）✅
+  - 扫描 `rdi[+0xb0]/[+0xdc]` 的 TSet（元素 0xa8 字节，`byte[0]==1` 为激活）🟡——该 TSet 是 trick 对象内部的效果/计数表；`cmp edx,-1` 链是稀疏集遍历
+  - `this[+0x568]/+0x56c` = 本次使用记录（trick 索引+ID），`+0x578/+0x580/+0x584` = 第二槽（🟡 疑为"本回合已用/自毁进度"双槽）
+- 第三块（impl `0x4defac0`，紧随 Pending 之后）：`this[+0x1d8]` 全局序号递增，写入 record `+0xa8`；`trick[+0xac]` 拷入 record `+0xac`；`helper 0x4dee0d0(trick)` 返回该 trick 的**允许次数**（TSet 查找：`[+0x178]` 表按 key 取 `[+8]` 值），`min(16, 允许次数)` 与 `trick[+0xac]`（已用次数）比较 ✅ ——**`SelfDestructUseCount=3` 就是 helper 0x4dee0d0 从 trick 资产 TSet 里读到的 per-trick 阈值；超用判定=`trick[+0xac] >= min(16, threshold)`**。
+- ✅ **最终模型**：每张诡卡有自己的已用计数 `trick[+0xac]` 与资产阈值（DA 里 SelfDestructUseCount=3）；超用 → 醉意上限被压（惩罚效果）→ `IsTrickOveruseSelfDestructPending` 通过 `[+0x12c]<=0` 检出 → 自毁演出。计数器字段在 **trick 对象 +0xac**，不在 subsystem。置信度：字段归属 ✅，阈值=3 的消费点 ✅，"压上限"的中间链路 🟡（NotifyTrickUsed 尾部 `0x4de9290`/`0x4df7b20` 未展开）。
+
+## 24. NegaScale / NegaPulse 🟡（部分）
+
+`GetNegaScale(idx)` impl `0x4df8c50`（✅ 直读）：`return clamp01(this[+0xa8 + idx*4])`——**每难度一档的 scale 数组**，0..1。
+紧随其后的共享 helper（`0x4df8c70`，✅）揭示"档位加成"通用公式：
+```
+总加成 = max(组1和, 组2和, 组3和) 其中每组 = 4个float字段相加（仅当组启用byte!=0）
+       + max(1, [+0x120]) - 1) * [+0x124]      // 层数 × 每层系数
+```
+🟡 应用于 NegaPulse 时：`+0x120` 疑为"NegaPulse 叠加层数"、`+0x124` 每层增量。**TP 加倍本体未逆出**（BCS_NegaPulseSubsystem 的触发器函数本轮未展开，仍是 ❌）。DA_NegaPulse 参数在 parsed_assets，触发条件建议实机或下一轮专攻 `0x4df8d80` 起的对象遍历区。
+
+## 25. 其他成长参数（全部直读 ✅）
+
+| 函数 | 实现 | 结论 |
+|---|---|---|
+| GetHandLimit | impl `0x4e07e00` | `[+0x234]` + soulObj`[+0x250]`，floor 0 ✅（与 §10 的 `+0x234` 完全互证）|
+| GetInitialActiveTrickCount | thunk 内联 | `clamp([+0x278]+[+0x27c], 0, 5)` ✅ **初始诡卡数上限 5** |
+| GetSoulCapacity / Variety | thunk 内联 | `[+0x264]` / `[+0x268]` 直读 ✅ |
+| GetCumulativeXPTable | impl `0x4e07630` | 按 20.2 的 xpCost 规则**逐行累加**生成累计表（out TArray）✅ 成长画面"经验条"数据源 |
+| GetXPProgressInCurrentLevel | impl `0x4e08830` | out 两个值都 = `max(1, xpCost(currentLevel行))` 🟡（形状怪：两个输出相同，疑为 progress/needed 的简化实现或本轮解读有漏——诚实标注）|
+| ApplyGameOverGrowth | thunk→`0x4e02b60` | 入口确认，内部未展开 ❌（败北成长：即使 game over 也结算 XP 的函数，值得下轮专攻）|
+
+## 26. 第三轮卡点与未解
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| +0x258 字段归属 | 🟡 | AddBattleXP 清零 vs AddRunAlcoholConsumed 累加，两解读冲突 |
+| 升级写值路径（表→+0x23c/+0x248 的调用点） | ❌ | 在 ApplyGameOverGrowth/SetPlayerLevel 链内，未展开 |
+| 挑战模式 TotalXP=4 特判 | 🟡 | 形状确定语义猜测 |
+| LP 消费场景 | 🟡 | native 只提供计数器；扣 LP 的触发在调用方（蓝图层）
+| NegaPulse TP 加倍 | ❌ | 仅解出 NegaScale/档位公式，触发器未逆 |
+| GetXPProgressInCurrentLevel 双输出相同 | 🟡 | 待实机对照 |
+| +0x19c 杯数/醉意矛盾（上轮遗留） | 🟡 | 本轮无新证据，维持标注 |
+
+## 27. 复现指南（第三轮增补）
+
+```
+cd E:\游戏移植\酒鬼\reverse
+node disasm_raw.js <名字> <rva十六进制> [长度]   # 任意实现本体直反
+NORET=1 node disasm_raw.js ...                   # 跨过 early-ret 看全函数
+# exec thunk 在 groups.txt 的【第二份】同名数组（一般 rva 0x4d1xxxx-0x4d2xxxx 区）
+# 实现本体在 0x4e0xxxx-0x4e1xxxx 区；getter 多内联在 thunk 内
+# 产出证据文件：impl_X2_*.txt（thunk 全量）/ raw_*_impl.txt（本体）/ first_*.txt（thunk 首函数）
+```
