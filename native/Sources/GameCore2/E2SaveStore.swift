@@ -30,6 +30,7 @@ public final class E2SaveStore {
 
     public func clear() {
         defaults.removeObject(forKey: key)
+        clearPlayedEvents()
     }
 
     /// Unlocked endings persist across playthroughs under their own key.
@@ -41,5 +42,26 @@ public final class E2SaveStore {
 
     public func loadEndings() -> [String] {
         defaults.stringArray(forKey: E2SaveStore.endingsKey) ?? []
+    }
+
+    /// 已播放过的一次性剧情事件 id（EVE_000 开场等；跨周目持久，与结局同生命周期）。
+    /// 截图测试冷启动（PG_WIPE_SAVE）会清掉全部 defaults —— 由 VM 层决定跳过开场事件，
+    /// 不在这里做特判，保持存档语义纯粹。
+    public static let playedEventsKey = "pukey.native.playedEvents.v2"
+
+    public func markEventPlayed(_ id: String) {
+        var played = loadPlayedEvents()
+        if !played.contains(id) {
+            played.append(id)
+            defaults.set(played, forKey: E2SaveStore.playedEventsKey)
+        }
+    }
+
+    public func loadPlayedEvents() -> [String] {
+        defaults.stringArray(forKey: E2SaveStore.playedEventsKey) ?? []
+    }
+
+    public func clearPlayedEvents() {
+        defaults.removeObject(forKey: E2SaveStore.playedEventsKey)
     }
 }

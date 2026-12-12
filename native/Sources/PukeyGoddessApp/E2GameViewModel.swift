@@ -22,13 +22,23 @@ final class E2GameViewModel: ObservableObject {
     /// 最近一次战斗是否新开局（用于 intro 界面）
     @Published private(set) var hasRun = false
 
+    /// 剧情事件播放协调器（UI 层驱动；触发逻辑在此 VM，队列状态机镜像 TS EventQueue）
+    let eventController = E2EventPlayerController()
+    private var eventQueue = E2EventQueue()
+    /// 是否为冷启动首次启动（无存档）——开场事件 EVE_000 触发依据（原作 CS_EVENT_000 证据）
+    private var isFirstLaunch = false
+    /// 截图测试冷启动标记：跳过开场事件（保证 btnAcceptBoard 不被遮挡，CI 截图管线不受影响）
+    private let skipIntroForScreenshots: Bool
+
     let data: E2GameData
     private let saveStore = E2SaveStore()
 
     init() {
         // UI 截图测试通过该环境变量要求冷启动（忽略并清除旧存档），
         // 保证 CI 截图管线每次从同一初始局面出发。
-        if ProcessInfo.processInfo.environment["PG_WIPE_SAVE"] == "1" {
+        let wipeForScreenshots = ProcessInfo.processInfo.environment["PG_WIPE_SAVE"] == "1"
+        self.skipIntroForScreenshots = wipeForScreenshots
+        if wipeForScreenshots {
             saveStore.clear()
         }
         let data = E2GameData.shared
@@ -43,6 +53,16 @@ final class E2GameViewModel: ObservableObject {
             self.hasRun = true
         } else {
             self.state = Self.freshBattle(data: data, difficulty: .normal, endings: saveStore.loadEndings())
+            self.isFirstLaunch = true
+        }
+        // 事件播完：落存档标记 + 出队下一个
+        eventController.onFinished = { [weak self] in
+            guard let self else { return }
+            if let id = self.eventQueue.activeId {
+                self.saveStore.markEventPlayed(id)
+            }
+            self.eventQueue.finishActive()
+            self.startNextEventIfIdle()
         }
     }
 
@@ -63,10 +83,51 @@ final class E2GameViewModel: ObservableObject {
         if newState.phase != .selectTrickCard {
             pendingTrickIndex = nil
         }
+        let prevPhase = state.phase
         state = newState
         saveStore.save(newState)
         saveStore.saveEndings(newState.unlockedEndings)
         syncMediaPresentation(from: newState)
+        syncStoryEvents(prevPhase: prevPhase, newState: newState)
+    }
+
+    // MARK: - 剧情事件触发（置信度分级见 Engine2EventData.swift / docs/剧情事件侦察.md）
+
+    /// 引擎阶段转移 → 一次性剧情事件入队。
+    /// 开场事件（firstLaunch）不走这里——它在首次界面出现时由 syncMediaPresentationOnce 触发。
+    private func syncStoryEvents(prevPhase: E2Phase, newState: E2EngineState) {
+        let played = saveStore.loadPlayedEvents()
+        let playedSet = Set(played)
+        let ctx = E2EventTriggerContext(
+            firstLaunch: false,
+            levelIndex: newState.levelIndex,
+            levelWinCount: newState.levelWinCount,
+            prevPhase: prevPhase.rawValue,
+            nextPhase: newState.phase.rawValue,
+            winner: newState.winner?.rawValue,
+            played: { playedSet.contains($0) },
+            endingId: newState.unlockedEndings.last
+        )
+        for id in E2EventTriggers.eventsForTransition(ctx) {
+            eventQueue.enqueue(id)
+        }
+        startNextEventIfIdle()
+    }
+
+    /// 队列空闲时开播下一个事件；事件演出期间压低战斗对话（清空队列防遮挡）
+    private func startNextEventIfIdle() {
+        guard !eventController.isPresenting else { return }
+        guard let id = eventQueue.next() else { return }
+        guard let event = E2EventData.shared.event(id), !event.lines.isEmpty else {
+            // 数据缺失：静默降级——标记已播并跳过，绝不卡死流程
+            saveStore.markEventPlayed(id)
+            eventQueue.finishActive()
+            startNextEventIfIdle()
+            return
+        }
+        E2DialoguePlayer.shared.clear()
+        E2AudioManager.shared.stopBgm()
+        eventController.start(event: event)
     }
 
     // MARK: - 素材呈现（立绘状态 + BGM/事件音 + 剧情语音字幕；素材缺失全部静默降级）
@@ -167,6 +228,17 @@ final class E2GameViewModel: ObservableObject {
             }
         }
         lastPhase = newState.phase
+
+        // Bar_Femme 低语（胜败后的探索间歇台词；原作 CS_Search_FamTalk_Normal/StartFromWin/Lose 证据，
+        // 本移植无探索模式 —— 映射到战斗流对应节点，触发点为推断·中置信）：
+        //  - 进入灵魂酒吧（胜利后）→ BAR_F_START000_PHASE000 随机一句
+        //  - 败北再战开局（gameOver → 上酒）→ BAR_F_START010_PHASE000 随机一句
+        if newState.phase == .soulBar && lastPhase != .soulBar {
+            dialogue.enqueue(dialogue.barFemmeCue(group: "BAR_F_START000_PHASE000"))
+        }
+        if lastPhase == .gameOver && newState.phase == .playDrinkToBoard {
+            dialogue.enqueue(dialogue.barFemmeCue(group: "BAR_F_START010_PHASE000"))
+        }
     }
 
     /// 玩家出牌时同步触发音效与语音字幕（在 playTrick / tapGlassForTrickTarget 的 apply 路径外显式调用）
@@ -184,6 +256,17 @@ final class E2GameViewModel: ObservableObject {
     /// 启动/进入界面时同步一次媒体呈现（BGM 不会自动起播——引擎状态恢复没有经过 apply）
     func syncMediaPresentationOnce() {
         syncMediaPresentation(from: state)
+        // 开场事件 EVE_000：无存档首次启动才触发（原作 CS_EVENT_000 为 new game 开场，高置信）。
+        // 截图测试冷启动跳过（否则遮挡 btnAcceptBoard，CI 截图管线受阻——任务约束）。
+        if isFirstLaunch && !skipIntroForScreenshots {
+            isFirstLaunch = false
+            if !saveStore.loadPlayedEvents().contains("EVE_000") {
+                eventQueue.enqueue("EVE_000")
+                startNextEventIfIdle()
+            }
+        } else {
+            isFirstLaunch = false
+        }
     }
 
     // MARK: - 开局 / 重开

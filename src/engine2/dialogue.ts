@@ -223,6 +223,15 @@ export function battleCue(ctx: DialogueTriggerContext, family: string): Dialogue
   return { source: `battle:${family}`, keys: [key] };
 }
 
+/** Bar_Femme 低语：组内随机一句（原作 CS_Search_FamTalk_Normal 的 RANDOM+WEIGHT 实测证据；
+ *  本移植触发点映射为推断 —— 见 docs/剧情事件侦察.md） */
+export function barFemmeCue(ctx: DialogueTriggerContext, group: string): DialogueCue | null {
+  const keys = ctx.catalog.variantKeys(group).filter((k) => ctx.catalog.entry(k));
+  if (keys.length === 0) return null;
+  const rnd = ctx.random ?? Math.random;
+  return { source: `barfemme:${group}`, keys: [keys[Math.floor(rnd() * keys.length)]] };
+}
+
 /** 玩家出牌语音：技能资产 → BATTLE_TRICK 家族（命名对照，推断·高置信） */
 export function trickCue(ctx: DialogueTriggerContext, skillAsset: string): DialogueCue | null {
   const family = ctx.catalog.data.trickVoiceBySkillAsset[skillAsset];

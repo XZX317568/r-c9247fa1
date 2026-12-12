@@ -45,7 +45,7 @@ const TABLES = [
   { file: 'DA_LocalizeTextData_Event.json', table: 'event', audioDir: null },
   { file: 'DA_LocalizeTextData_Past.json', table: 'past', audioDir: null },
   { file: 'DA_LocalizeTextData_EndingCall.json', table: 'endingcall', audioDir: null },
-  { file: 'DA_LocalizeTextData_Bar_Femme.json', table: 'bar_femme', audioDir: null },
+  { file: 'DA_LocalizeTextData_Bar_Femme.json', table: 'bar_femme', audioDir: 'bar_femme' },
 ];
 
 function loadLocEntries(file) {

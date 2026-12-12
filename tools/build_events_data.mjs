@@ -1,0 +1,192 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+// build_events_data.mjs —— 剧情事件播放层数据管道
+//
+// 输入：
+//  - extracted/parsed_events/**/CS_EVENT_*.json（UeAssetInspector 解析的 ChobiScript，
+//    内含 CBS_ScriptAsset.SourceText 原始脚本源码 —— 事件序列的金钥匙，实测可读）
+//  - extracted/parsed_data/**/DA_FamAnim_*.json（动画资产 → flipbook 映射；事件专用
+//    为 FlipbookFront/Back，常规待机演出实为 MediaSource 视频——已转换的 flipbook
+//    只有 extracted/media/flipbooks/ 里 25 组，其余静默降级）
+//  - app/src/generated/dialogueData.json（文本库，EVE/PAST/END key → 中文文本）
+//
+// 输出：app/src/generated/eventsData.json + app/native/Resources/eventsData.json
+//  每事件：{ id, title, lines: [{ key, text, anim, flipbook, loop }] }
+//  lines 按脚本中 @Dialogue 出现顺序；anim 为该句之前最近的 @PlayFamAnim 资产。
+//  非 EVE/PAST/END 表的 UI 提示类 key（SYS_*）不进剧情 lines（它们原是选择支/按钮文案）。
+//
+// 触发逻辑（引擎/VM 层的消费约定，见 docs/剧情事件侦察.md）：
+//  - eventId 形如 "EVE_000" / "EVE_010" / "END02" 等；多段脚本（_00/_01）合并为一个事件。
+
+function resolveInput(rel) {
+  const direct = path.resolve(rel);
+  if (fs.existsSync(direct)) return { base: '', full: direct };
+  const nested = path.resolve('ios_port', rel);
+  return { base: 'ios_port', full: nested };
+}
+const probe = resolveInput('extracted/parsed_events');
+const basePrefix = probe.base;
+function outPath(rel) {
+  return basePrefix ? path.resolve(basePrefix, rel) : path.resolve(rel);
+}
+const eventsRoot = path.join(probe.full, 'PUKEY_GODDESS_SHOT_TRICK/Content/Bacchus/EventScript/Event');
+const parsedDataRoot = outPath('extracted/parsed_data/PUKEY_GODDESS_SHOT_TRICK/Content/Bacchus');
+const flipbookMediaRoot = outPath('extracted/media/flipbooks');
+const dialogueDataFile = outPath('app/src/generated/dialogueData.json');
+const outFile = outPath('app/src/generated/eventsData.json');
+const outNative = outPath('app/native/Resources/eventsData.json');
+
+// ---- 文本库 ----
+const dialogueData = JSON.parse(fs.readFileSync(dialogueDataFile, 'utf8'));
+const textByKey = new Map(dialogueData.entries.map((e) => [e.key, e.zh]));
+
+// ---- flipbook 素材清单（运行侧载目录名 = 文件夹名）----
+const flipbookFolders = new Set(
+  fs.existsSync(flipbookMediaRoot)
+    ? fs.readdirSync(flipbookMediaRoot).filter((f) => fs.statSync(path.join(flipbookMediaRoot, f)).isDirectory())
+    : []
+);
+
+// ---- DA_FamAnim 资产 → flipbook 名（front；back 本作演出为背面剪影，播放层只用 front 层）----
+function walk(dir, acc = []) {
+  if (!fs.existsSync(dir)) return acc;
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, ent.name);
+    if (ent.isDirectory()) walk(p, acc);
+    else if (ent.name.endsWith('.json')) acc.push(p);
+  }
+  return acc;
+}
+const animToFlipbook = new Map(); // DA_FamAnim_X → { flipbook, loop, kind }
+for (const file of walk(parsedDataRoot)) {
+  if (!path.basename(file).startsWith('DA_FamAnim_')) continue;
+  const name = path.basename(file, '.json');
+  try {
+    const arr = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const asset = arr.find((e) => e.Type === 'BCS_FamAnimationDataAsset');
+    const fam = asset?.Properties?.FamAnimationData;
+    if (!fam) continue;
+    if (fam.FlipbookFront?.AssetPathName) {
+      const fb = fam.FlipbookFront.AssetPathName.split('/').pop().split('.')[0];
+      animToFlipbook.set(name, { flipbook: fb, loop: !!fam.bLooping, kind: 'flipbook' });
+    } else if (fam.MediaSource) {
+      // 常规演出实为视频（FileMediaSource），本次未转换——标注 kind 供降级
+      animToFlipbook.set(name, { flipbook: null, loop: !!fam.bLooping, kind: 'video' });
+    }
+  } catch { /* 损坏文件跳过 */ }
+}
+
+// 待机/干杯等视频演出 → 已转换 flipbook 的近似映射（推断·标注于报告）。
+// 这些视频未转换，但语义上有对应 flipbook 组，播放层借此降级演出而非纯占位。
+const videoFallback = (daName) => {
+  if (/Cheer/.test(daName)) return 'PF_FAM_CHEERS_A_TYPEA';
+  if (/Puke/.test(daName)) return 'PF_FAM_PUKE_A_02_FRONT';
+  if (/Win/.test(daName)) return 'PF_FAM_WIN_A_TYPEA_FRONT';
+  return 'PF_FAM_STANDBY_A_TYPEC_02_FRONT'; // 待机家族统一降级到循环待机
+};
+
+// ---- CS 脚本解析 ----
+// 从 SourceText 提取线性演出流：@PlayFamAnim / @Dialogue ST("...","KEY")，忽略其余指令。
+// 推断·中置信：原作事件是漫画/3D 混合演出，本层只还原「台词+梵动画」两要素的相对顺序。
+function parseScriptLines(sourceText) {
+  const steps = [];
+  let currentAnim = null;
+  const re = /^[ \t]*@(PlayFamAnim|Dialogue)\b([^\n]*)/gm;
+  let m;
+  while ((m = re.exec(sourceText)) !== null) {
+    const [, cmd, rest] = m;
+    if (cmd === 'PlayFamAnim') {
+      // 形态：ASSET(DA_FamAnim_X) 或 Bacchus.Anim.Fam.* 或直接文本
+      const am = rest.match(/ASSET\((\w+)\)/) || rest.match(/\b(DA_FamAnim_\w+)/);
+      if (am) {
+        currentAnim = am[1];
+      } else {
+        // Bacchus.Anim.Fam.MainGame.Cheers 这类 gameplay tag —— 映射命名推断
+        const tag = rest.match(/Bacchus\.Anim\.Fam\.[\w.]+/);
+        if (tag) {
+          const t = tag[0];
+          if (/Cheers/.test(t)) currentAnim = 'TAG:Cheers';
+          else if (/Win/.test(t)) currentAnim = 'TAG:Win';
+          else currentAnim = 'TAG:Standby';
+        }
+      }
+    } else if (cmd === 'Dialogue') {
+      const km = rest.match(/ST\("DA_LocalizeTextData_(\w+)",\s*"([^"]+)"\)/);
+      if (km) {
+        steps.push({ key: km[2], table: km[1], anim: currentAnim });
+      }
+    }
+  }
+  return steps;
+}
+
+function resolveFlipbook(anim) {
+  if (!anim) return { flipbook: null, loop: true };
+  if (anim === 'TAG:Cheers') return { flipbook: 'PF_FAM_CHEERS_A_TYPEA', loop: true };
+  if (anim === 'TAG:Win') return { flipbook: 'PF_FAM_WIN_A_TYPEA_FRONT', loop: true };
+  if (anim === 'TAG:Standby') return { flipbook: 'PF_FAM_STANDBY_A_TYPEC_02_FRONT', loop: true };
+  const info = animToFlipbook.get(anim);
+  if (!info) return { flipbook: null, loop: true };
+  if (info.kind === 'flipbook') return { flipbook: info.flipbook, loop: info.loop };
+  return { flipbook: videoFallback(anim), loop: true };
+}
+
+// 事件聚合：按事件目录把 CS_EVENT_<id>_NN 的 steps 顺序合并
+const events = new Map(); // eventKey(目录名) → lines[]
+const scriptsMeta = [];
+if (fs.existsSync(eventsRoot)) {
+  for (const file of walk(eventsRoot)) {
+    const rel = path.relative(eventsRoot, file).replace(/\\/g, '/');
+    const dirName = rel.split('/')[0]; // EVENT_010
+    const arr = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const sa = arr.find((e) => e.Type === 'CBS_ScriptAsset');
+    const st = sa?.Properties?.SourceText || '';
+    const steps = parseScriptLines(st);
+    if (!steps.length) continue;
+    const evKey = dirName.replace(/^EVENT_/, 'EVE_');
+    if (!events.has(evKey)) events.set(evKey, []);
+    const bucket = events.get(evKey);
+    for (const s of steps) {
+      // 只收剧情文本表（Event/Past/EndingCall）且库里有的 key；SYS_* 等为 UI 文案（实测混杂，过滤）
+      if (!/^(EVE|PAST|END)/.test(s.key)) continue;
+      const text = textByKey.get(s.key);
+      if (!text) continue;
+      // 去重：同事件内相邻重复 key（CHOICE 分支重汇合）只留首个（推断·低置信）
+      if (bucket.length && bucket[bucket.length - 1].key === s.key) continue;
+      const { flipbook, loop } = resolveFlipbook(s.anim);
+      bucket.push({ key: s.key, text, anim: s.anim ?? null, flipbook, loop });
+    }
+    scriptsMeta.push({ script: rel, lines: steps.length });
+  }
+}
+
+// 排序稳定化：lines 按 EVE key 的句尾号再排序会破坏跨段交错，
+// 保持脚本顺序（实测 EVE_120_00 内 000→060 按序出现，交错是分支合流，取首次出现）。
+const outEvents = {};
+let totalLines = 0;
+for (const [id, lines] of [...events.entries()].sort()) {
+  const seen = new Set();
+  const uniq = lines.filter((l) => (seen.has(l.key) ? false : (seen.add(l.key), true)));
+  outEvents[id] = { id, lines: uniq };
+  totalLines += uniq.length;
+}
+
+const payload = {
+  schema: 1,
+  generated: new Date().toISOString(),
+  notes: '由 tools/build_events_data.mjs 生成。lines 按原作 ChobiScript SourceText 线性提取；anim/flipbook 为最近的 @PlayFamAnim 映射，缺失或视频演出降级到待机/语义近似 flipbook；无任何素材时 UI 降级 emoji。',
+  events: outEvents,
+};
+
+fs.mkdirSync(path.dirname(outFile), { recursive: true });
+fs.writeFileSync(outFile, JSON.stringify(payload, null, 1));
+fs.mkdirSync(path.dirname(outNative), { recursive: true });
+fs.writeFileSync(outNative, JSON.stringify(payload));
+
+console.log(`events: ${Object.keys(outEvents).length}, lines: ${totalLines}`);
+console.log('anim assets resolved:', animToFlipbook.size, 'flipbook folders:', flipbookFolders.size);
+console.log('out:', outFile);
+for (const [id, ev] of Object.entries(outEvents)) {
+  console.log(` ${id}: ${ev.lines.length} lines, first=${ev.lines[0]?.key}`);
+}

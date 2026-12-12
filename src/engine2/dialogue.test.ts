@@ -170,3 +170,28 @@ describe('触发推断（无字节码证据，推断级见报告）', () => {
     expect(trickCue(ctx, 'DA_SkillItemV2_9999')).toBeNull();
   });
 });
+
+// ---- Bar_Femme（第二批接入；对照 Swift barFemmeCue） ----
+import { barFemmeCue } from './dialogue';
+
+describe('barFemmeCue 低语', () => {
+  it('BAR_F_START000_PHASE000 组随机一句且 key 属于该组', () => {
+    const cue = barFemmeCue(
+      { catalog, bartenderAlcohol: 0, bartenderLimit: 14, random: seqRandom([0]) },
+      'BAR_F_START000_PHASE000'
+    );
+    expect(cue).not.toBeNull();
+    expect(cue!.keys).toHaveLength(1);
+    expect(cue!.keys[0].startsWith('BAR_F_START000_PHASE000_')).toBe(true);
+    expect(cue!.source).toBe('barfemme:BAR_F_START000_PHASE000');
+  });
+
+  it('NEXTBATTLE 组有 10+ 变体（原作探索闲谈池实测）', () => {
+    const keys = catalog.variantKeys('BAR_F_NEXTBATTLE_PHASE000');
+    expect(keys.length).toBeGreaterThanOrEqual(10);
+  });
+
+  it('不存在的组返回 null（静默降级）', () => {
+    expect(barFemmeCue({ catalog, bartenderAlcohol: 0, bartenderLimit: 14 }, 'BAR_F_NOPE')).toBeNull();
+  });
+});

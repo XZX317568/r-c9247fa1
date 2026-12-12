@@ -75,6 +75,9 @@ struct E2RootView: View {
                 }
                 .scrollBounceBehavior(.basedOnSize)
             }
+
+            // 剧情事件全屏播放层（开场/首胜/结局等一次性事件；缺失素材静默降级）
+            E2EventPlayerView(controller: vm.eventController)
         }
         .onAppear { vm.syncMediaPresentationOnce() }
     }

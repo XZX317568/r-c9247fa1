@@ -17,6 +17,7 @@ targets:
       - path: Resources/gameRules.json
       - path: Resources/semanticsCatalog.json
       - path: Resources/dialogueData.json
+      - path: Resources/eventsData.json
     settings:
       base:
         INFOPLIST_FILE: Info.plist
@@ -41,6 +42,7 @@ targets:
       - path: Resources/gameRules.json
       - path: Resources/semanticsCatalog.json
       - path: Resources/dialogueData.json
+      - path: Resources/eventsData.json
     settings:
       base:
         SWIFT_VERSION: "5.9"

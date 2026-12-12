@@ -6191,7 +6191,7 @@
       "phase": "000",
       "sentence": "000",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_START000_PHASE000_010",
@@ -6200,7 +6200,7 @@
       "phase": "000",
       "sentence": "010",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_START000_PHASE000_020",
@@ -6209,7 +6209,7 @@
       "phase": "000",
       "sentence": "020",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_START000_PHASE000_030",
@@ -6218,7 +6218,7 @@
       "phase": "000",
       "sentence": "030",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_START000_PHASE000_040",
@@ -6227,7 +6227,7 @@
       "phase": "000",
       "sentence": "040",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_START000_PHASE000_050",
@@ -6236,7 +6236,7 @@
       "phase": "000",
       "sentence": "050",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_START000_PHASE000_060",
@@ -6245,7 +6245,7 @@
       "phase": "000",
       "sentence": "060",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_START000_PHASE000_070",
@@ -6254,7 +6254,7 @@
       "phase": "000",
       "sentence": "070",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_START000_PHASE000_080",
@@ -6263,7 +6263,7 @@
       "phase": "000",
       "sentence": "080",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_START000_PHASE000_090",
@@ -6272,7 +6272,7 @@
       "phase": "000",
       "sentence": "090",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_START000_PHASE000_100",
@@ -6281,7 +6281,7 @@
       "phase": "000",
       "sentence": "100",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_START010_PHASE000_000",
@@ -6290,7 +6290,7 @@
       "phase": "000",
       "sentence": "000",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_START010_PHASE000_010",
@@ -6299,7 +6299,7 @@
       "phase": "000",
       "sentence": "010",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_START010_PHASE000_020",
@@ -6308,7 +6308,7 @@
       "phase": "000",
       "sentence": "020",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_START010_PHASE000_030",
@@ -6317,7 +6317,7 @@
       "phase": "000",
       "sentence": "030",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_START010_PHASE000_040",
@@ -6326,7 +6326,7 @@
       "phase": "000",
       "sentence": "040",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_START010_PHASE000_050",
@@ -6335,7 +6335,7 @@
       "phase": "000",
       "sentence": "050",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_START010_PHASE000_060",
@@ -6344,7 +6344,7 @@
       "phase": "000",
       "sentence": "060",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_NEXTBATTLE_PHASE000_000",
@@ -6353,7 +6353,7 @@
       "phase": "000",
       "sentence": "000",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_NEXTBATTLE_PHASE000_010",
@@ -6362,7 +6362,7 @@
       "phase": "000",
       "sentence": "010",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_NEXTBATTLE_PHASE000_020",
@@ -6371,7 +6371,7 @@
       "phase": "000",
       "sentence": "020",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_NEXTBATTLE_PHASE000_030",
@@ -6380,7 +6380,7 @@
       "phase": "000",
       "sentence": "030",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_NEXTBATTLE_PHASE000_040",
@@ -6389,7 +6389,7 @@
       "phase": "000",
       "sentence": "040",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_NEXTBATTLE_PHASE000_050",
@@ -6398,7 +6398,7 @@
       "phase": "000",
       "sentence": "050",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_NEXTBATTLE_PHASE000_060",
@@ -6407,7 +6407,7 @@
       "phase": "000",
       "sentence": "060",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_NEXTBATTLE_PHASE000_070",
@@ -6416,7 +6416,7 @@
       "phase": "000",
       "sentence": "070",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_NEXTBATTLE_PHASE000_080",
@@ -6425,7 +6425,7 @@
       "phase": "000",
       "sentence": "080",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_NEXTBATTLE_PHASE000_090",
@@ -6434,7 +6434,7 @@
       "phase": "000",
       "sentence": "090",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_NEXTBATTLE_PHASE000_100",
@@ -6443,7 +6443,7 @@
       "phase": "000",
       "sentence": "100",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_NEXTBATTLE_PHASE000_110",
@@ -6452,7 +6452,7 @@
       "phase": "000",
       "sentence": "110",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_NEXTBATTLE_PHASE000_115",
@@ -6470,7 +6470,7 @@
       "phase": "000",
       "sentence": "120",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_NEXTBATTLE_PHASE000_125",
@@ -6488,7 +6488,7 @@
       "phase": "000",
       "sentence": "130",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     },
     {
       "key": "BAR_F_NEXTBATTLE_PHASE000_135",
@@ -6506,7 +6506,7 @@
       "phase": "020",
       "sentence": "000",
       "table": "bar_femme",
-      "hasAudio": false
+      "hasAudio": true
     }
   ],
   "bartalkGroups": {

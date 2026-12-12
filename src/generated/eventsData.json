@@ -1,0 +1,1227 @@
+{
+ "schema": 1,
+ "generated": "2026-12-12T01:14:50.133Z",
+ "notes": "由 tools/build_events_data.mjs 生成。lines 按原作 ChobiScript SourceText 线性提取；anim/flipbook 为最近的 @PlayFamAnim 映射，缺失或视频演出降级到待机/语义近似 flipbook；无任何素材时 UI 降级 emoji。",
+ "events": {
+  "EVE_000": {
+   "id": "EVE_000",
+   "lines": [
+    {
+     "key": "EVE_000_000",
+     "text": "太高兴了！亲爱的！\n我一直〜都在等着你呢！",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_000_010",
+     "text": "喜欢你。好喜欢好喜欢你。我爱你。\n我不会再放你回去了。从今以后，我们要永远在一起哦？",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_000_020",
+     "text": "这边哦。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_000_030",
+     "text": "我是梵·醺儿。\n是命中注定要与亲爱的你永结同心的酒魔。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_02",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_000_040",
+     "text": "嘻嘻。这里是酒吧，而我是酒魔。\n所以说——我们来干一杯吧？",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_03",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_000_050",
+     "text": "敬爱情，与命运。",
+     "anim": "TAG:Cheers",
+     "flipbook": "PF_FAM_CHEERS_A_TYPEA",
+     "loop": true
+    },
+    {
+     "key": "EVE_000_060",
+     "text": "咦？咦咦咦？\n奇怪，奇怪，太奇怪了呀！",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_000_070",
+     "text": "换作普通的人类，\n喝了刚刚那口早就该死掉了吧？！",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_000_080",
+     "text": "地狱之酒居然对你没用——亲爱的，\n难道你是个热爱享受快感、无比堕落的人类吗？",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_000_090",
+     "text": "不过没关系。我会帮你的，\n直到你舒舒服服地升天为止！",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_000_100",
+     "text": "醉倒在地狱之酒里，彻底沉沦，\n把一切全都吐出来……",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_000_110",
+     "text": "——去死吧？死掉吧。干脆一起死掉吧。\n这样一来，我们就能永远在一起了。",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_000_130",
+     "text": "不行哦，我才不会放你走呢。我不允许。\n亲爱的，你可是命中注定要和我永结同心的。",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_000_120",
+     "text": "啊啊……好开心……\n我会用我的力量让你升天的。",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_000_140",
+     "text": "人类会出生两次。\n第一次是为了存在，第二次是为了活着。",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_000_150",
+     "text": "——那么，死上一次也没什么吧？",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    }
+   ]
+  },
+  "EVE_010": {
+   "id": "EVE_010",
+   "lines": [
+    {
+     "key": "EVE_010_000",
+     "text": "……呃……不行……撑不住了……\n我…………",
+     "anim": "DA_FamAnim_Event_010_00",
+     "flipbook": "PF_FAM_PUKE_A_02_FRONT_Event_010_00",
+     "loop": false
+    },
+    {
+     "key": "EVE_010_010",
+     "text": "……呕……",
+     "anim": "DA_FamAnim_Event_010_01",
+     "flipbook": "PF_FAM_PUKE_A_02_FRONT_Event_010_01",
+     "loop": false
+    },
+    {
+     "key": "EVE_010_020",
+     "text": "呕、呕……呃……呕呕呕！",
+     "anim": "DA_FamAnim_Event_010_02",
+     "flipbook": "PF_FAM_PUKE_A_02_FRONT_Event_010_02",
+     "loop": false
+    },
+    {
+     "key": "EVE_010_030",
+     "text": "……身为恶魔的我居然输掉了。\n不愧是亲爱的。好厉害……呕。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_04",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_010_040",
+     "text": "……不过，你该不会以为\n这就结束了吧……？",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_04",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_010_050",
+     "text": "……早着呢……好戏可还在后头呢……\n直到亲爱的彻底死掉为止，永远这样下去……",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_04",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_010_060",
+     "text": "——所以下次，要玩得刺激一点哦。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_04",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_010_070",
+     "text": "要是——还想继续的话，记得叫我哦。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_04",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    }
+   ]
+  },
+  "EVE_020": {
+   "id": "EVE_020",
+   "lines": [
+    {
+     "key": "EVE_END01_000",
+     "text": "……嘻嘻，哈哈哈……！\n升天吧！升——天——吧！",
+     "anim": "TAG:Win",
+     "flipbook": "PF_FAM_WIN_A_TYPEA_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_END01_010",
+     "text": "啊啊，亲爱的，亲爱的，亲爱的。\n这样一来，你就属于我了。",
+     "anim": "TAG:Win",
+     "flipbook": "PF_FAM_WIN_A_TYPEA_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_END01_020",
+     "text": "已经不用再想死了哦。\n因为你已经死掉了。",
+     "anim": "TAG:Win",
+     "flipbook": "PF_FAM_WIN_A_TYPEA_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_END01_030",
+     "text": "也不用再想什么消失了哦。\n因为我才不会放任你消逝呢。",
+     "anim": "TAG:Win",
+     "flipbook": "PF_FAM_WIN_A_TYPEA_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_END01_040",
+     "text": "地狱里可是充满了永恒的疼痛。",
+     "anim": "TAG:Win",
+     "flipbook": "PF_FAM_WIN_A_TYPEA_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_END01_050",
+     "text": "不过，爱抚也好，鞭打也好，都是同一种“疼痛”的延伸——",
+     "anim": "TAG:Win",
+     "flipbook": "PF_FAM_WIN_A_TYPEA_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_END01_060",
+     "text": "我们俩的话，\n连痛苦也能甜〜蜜地一起分担对吧？",
+     "anim": "TAG:Win",
+     "flipbook": "PF_FAM_WIN_A_TYPEA_FRONT",
+     "loop": true
+    }
+   ]
+  },
+  "EVE_030": {
+   "id": "EVE_030",
+   "lines": [
+    {
+     "key": "EVE_030_000",
+     "text": "……咦？咦咦咦〜……？\n钥匙，原来被你找到了啊……",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_030_010",
+     "text": "……不过，就凭那把破钥匙，\n可是根本拿我没办法的哦……",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_06",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_030_020",
+     "text": "不过——不过不过，\n亲爱的是只属于我的甜心，对吧？",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_05",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_030_030",
+     "text": "说到底，还不是因为你受够了现实，心里闷得慌，\n想躲起来，才会选择在这种地狱里借酒消愁的嘛。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_02",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_030_040",
+     "text": "所以，你离喝够还远着呢，对吧？\n还想和我一同品尝这地狱更多的滋味呢，没错吧？",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_03",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_030_050",
+     "text": "啊啊，亲爱的，好开心！\n就让我为你奉上这最为绝妙的地狱体验吧！",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_15",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_030_060",
+     "text": "骗人。比起现实，\n和我在一起的这片地狱，才是你真正的幸福之地。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_09",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    }
+   ]
+  },
+  "EVE_040": {
+   "id": "EVE_040",
+   "lines": [
+    {
+     "key": "EVE_040_000",
+     "text": "亲爱的，我注意到了哦。\n你的灵魂变得越来越强大，越来越坚韧了呢。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_02",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_040_010",
+     "text": "……所以说啊……",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_06",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_040_020",
+     "text": "只要能让亲爱的尽情享受直到心满意足，\n我，哪怕再放荡失控一点也没关系的，对吧？",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_04",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_040_030",
+     "text": "正因为这是弥留之际——一生仅有一次的夜晚。\n必须要度过一个足够刺激、铭心刻骨的惊艳之夜才行哦。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_04",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    }
+   ]
+  },
+  "EVE_050": {
+   "id": "EVE_050",
+   "lines": [
+    {
+     "key": "EVE_050_000",
+     "text": "……连黄金之钥，也被你找到了啊……？",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_050_010",
+     "text": "对亲爱的你来说，钥匙是开启命运之物呢？\n还是关闭命运之物呢？",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_11",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_050_020",
+     "text": "不对哦。\n亲爱的，你的命运既不会被开启，也不会被关闭。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_06",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_050_030",
+     "text": "因为你命中注定要在这地狱里，\n永远和我厮守在一起。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_04",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    }
+   ]
+  },
+  "EVE_060": {
+   "id": "EVE_060",
+   "lines": [
+    {
+     "key": "EVE_060_010",
+     "text": "啊啊啊……真不愧是我的亲爱的。\n但是……！要是这样的话……！嗯！！！",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_15",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_060_020",
+     "text": "——这种钥匙，压根就不需要对吧？",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_04",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_060_050",
+     "text": "嘻嘻。哈哈。啊哈哈哈哈哈！\n——亲爱的，你的钥匙，不小心被我吞下去了呢。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_04",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    }
+   ]
+  },
+  "EVE_070": {
+   "id": "EVE_070",
+   "lines": [
+    {
+     "key": "EVE_060_000",
+     "text": "亲爱的，等不及想要继续了吗？\n还是说，心里有什么顾虑吗？",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_11",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_070_000",
+     "text": "亲爱的，亲爱的，亲爱的，亲爱的，亲爱的！\n我会让你幸福的，我会拯救你的，所以。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_11",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_040_010",
+     "text": "……所以说啊……",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_11",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_070_010",
+     "text": "——在只属于我们两人的地狱里，一起获得幸福吧。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_04",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    }
+   ]
+  },
+  "EVE_080": {
+   "id": "EVE_080",
+   "lines": [
+    {
+     "key": "EVE_080_000",
+     "text": "呜……这次好像真的有点喝多了。\n我就在里面的房间，准备好了就来叫我吧……",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_04",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    }
+   ]
+  },
+  "EVE_090": {
+   "id": "EVE_090",
+   "lines": [
+    {
+     "key": "EVE_090_000",
+     "text": "咦……？亲爱的在我房间里……？",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_090_010",
+     "text": "咦，难道说……我在做梦？",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_090_020",
+     "text": "不过，如果是梦的话……\n做什么都行吧？",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_090_035",
+     "text": "嘿嘿嘿。\n你犯下了“色欲之罪”呢……",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_090_040",
+     "text": "亲爱的，做了个好梦吗？",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_090_050",
+     "text": "……不过，可不能太沉醉于梦境哦。\n说不定会再也醒不过来的……",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_090_060",
+     "text": "为了不沉溺在美梦里，可要多加小心哦。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    }
+   ]
+  },
+  "EVE_100": {
+   "id": "EVE_100",
+   "lines": [
+    {
+     "key": "EVE_100_000",
+     "text": "早上好。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_100_010",
+     "text": "嘻嘻。亲爱的，我提醒过你了吧？",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_100_020",
+     "text": "你太沉醉于梦境，陷得太深了。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_100_030",
+     "text": "你再也无法从这个梦里醒来了。\n我们要永远在一起啦。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    }
+   ]
+  },
+  "EVE_110": {
+   "id": "EVE_110",
+   "lines": [
+    {
+     "key": "EVE_110_000",
+     "text": "唔……不行……忍不住了……",
+     "anim": "DA_FamAnim_Event_010_00",
+     "flipbook": "PF_FAM_PUKE_A_02_FRONT_Event_010_00",
+     "loop": false
+    },
+    {
+     "key": "EVE_110_010",
+     "text": "……呕……哇呕呕呕呕……",
+     "anim": "DA_FamAnim_Event_010_00",
+     "flipbook": "PF_FAM_PUKE_A_02_FRONT_Event_010_00",
+     "loop": false
+    },
+    {
+     "key": "EVE_110_020",
+     "text": "……我输了……",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_07",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_110_030",
+     "text": "……呐，亲爱的。其实你已经察觉到了吧？\n在现实里，你是没法获得幸福的……",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_08",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_110_040",
+     "text": "……你需要的吧。\n有我在的这个地狱所带来的安宁……",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_09",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_080_000",
+     "text": "呜……这次好像真的有点喝多了。\n我就在里面的房间，准备好了就来叫我吧……",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_04",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    }
+   ]
+  },
+  "EVE_120": {
+   "id": "EVE_120",
+   "lines": [
+    {
+     "key": "EVE_120_000",
+     "text": "亲爱的，还要继续吗？\n还是说——你想离开这里了？",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_03",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_120_010",
+     "text": "放心吧，我不会再妨碍你了。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_06",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_120_020",
+     "text": "只是，现实比地狱更像地狱哦。与其活着受苦，\n我觉得还是和我在一起更幸福呢，对吧。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_09",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_120_040",
+     "text": "……哦……？这样啊……\n……那你就用这把钥匙吧……",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_11",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_120_050",
+     "text": "啊哈哈，亲爱的真是的……",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_15",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_120_060",
+     "text": "——唯独这件事，绝对无法饶恕哦。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_10",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_120_030",
+     "text": "嘻嘻，亲爱的你果然很棒呢。\n不会让你后悔的，这次一定要用地狱之酒让你升天。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_03",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    }
+   ]
+  },
+  "EVE_200": {
+   "id": "EVE_200",
+   "lines": [
+    {
+     "key": "EVE_200_000",
+     "text": "亲爱的，不可以哦。要是地狱消失了，\n就没有可以让你获得救赎的地方了。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_10",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_200_010",
+     "text": "你想逃离现实对吧？\n活得很辛苦对吧？",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_10",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_200_020",
+     "text": "人类会出生两次。\n第一次是为了存在，第二次是为了活着。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_10",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_200_030",
+     "text": "既然这样，只要灵魂还存在，不就足够了吗？\n死后堕入地狱也无所谓吧？",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_10",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_200_040",
+     "text": "只有这个地狱会否定你的存活，\n而只肯定你的存在。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_10",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_200_050",
+     "text": "所以，即便你借着酒意盼望地狱的终结，\n那个选择也拯救不了你的灵魂。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_10",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_200_060",
+     "text": "——亲爱的。这一次，我要动真格地让你堕入深渊了哦。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_10",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_200_080",
+     "text": "这些，全都是我曾替你咽下的，属于你的现实。\n是在酒精的力量下被你遗忘的，你全部的灵魂。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_10",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_200_090",
+     "text": "那些比地狱还要令人痛苦的，现实的记忆。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_10",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_200_100",
+     "text": "嘻嘻，你之所以需要地狱的理由，这下明白了吧？",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_10",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    }
+   ]
+  },
+  "EVE_220": {
+   "id": "EVE_220",
+   "lines": [
+    {
+     "key": "EVE_220_000_00",
+     "text": "然而，你的灵魂已在地狱中变得强大。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_220_000_01",
+     "text": "你克服了重重苦难，拿到了所有「钥匙」。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_220_000_02",
+     "text": "就连地狱都能从中找到乐趣的灵魂，还有什么好惧怕的呢。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_220_000",
+     "text": "咦，骗人的吧。为什么？亲爱的，你的灵魂，\n明明应该根本无法承受现实记忆的冲击才对。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_07",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_220_010",
+     "text": "……亲爱的居然硬撑着捱过来了，\n你变得有点太坚强了呢……",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_09",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_220_020",
+     "text": "不过，嗯，我懂的。你的苦楚和伤痛，我都懂。\n就算是现在，光是想到现实，你也一定难受得想吐吧。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_08",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_220_030",
+     "text": "骗子。\n明明痛苦到不借酒逃避就撑不下去。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_10",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_220_040",
+     "text": "嗯，我就知道。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_08",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_220_050",
+     "text": "坚强的你我也喜欢，\n但我讨厌看到你勉强自己。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_08",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_220_060",
+     "text": "所以……",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_06",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_220_070",
+     "text": "包括刚才让你喝下的那个，\n全～部都用地狱之酒冲掉吧。",
+     "anim": "DA_FamAnim_Idle_C_03",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_220_080",
+     "text": "来吧，亲爱的。让地狱之酒来拯救你吧？",
+     "anim": "DA_FamAnim_Idle_C_03",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    }
+   ]
+  },
+  "EVE_230": {
+   "id": "EVE_230",
+   "lines": [
+    {
+     "key": "EVE_230_000",
+     "text": "……咕……呃……",
+     "anim": "DA_FamAnim_Idle_C_04",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_230_030",
+     "text": "不行。好像已经……没有东西可以吐了。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_08",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_230_040",
+     "text": "……我……赢不了……你……",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_08",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_230_050",
+     "text": "看来恶魔的力量——地狱之酒，\n已经无法让你的灵魂死去，也无法拯救它了。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_08",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_240_000",
+     "text": "亲爱的，你的灵魂变强了。",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_240_010",
+     "text": "强到足以对抗现实的痛苦。\n强到地狱之酒也无法让你醉死。",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_240_020",
+     "text": "你已经，\n就算没有我在，也能活下去了。",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_240_030",
+     "text": "不。没有我这种人在身边，\n你才能健健康康地活下去。",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_240_040",
+     "text": "……",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_240_050",
+     "text": "你的命运属于你自己。\n因为恶魔会尊重人类的自由意志。",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_240_060",
+     "text": "万魔殿，我们的地狱。",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_240_070",
+     "text": "故事的结局——以及我们俩的命运，\n难得走到了这一步，干脆用眼前的酒杯来做个选择吧？",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_240_080",
+     "text": "真的要这样选择吗？",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    }
+   ]
+  },
+  "EVE_CHALLENGE_000": {
+   "id": "EVE_CHALLENGE_000",
+   "lines": [
+    {
+     "key": "EVE_CHALLENGE_000_000",
+     "text": "呐，亲爱的。\n在只属于我们两人的地狱里，尽情享受吧？",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_CHALLENGE_000_010",
+     "text": "——我们是永恒的。\n我会一直陪着亲爱的，直到你满足为止。",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    }
+   ]
+  },
+  "EVE_CHALLENGE_100": {
+   "id": "EVE_CHALLENGE_100",
+   "lines": [
+    {
+     "key": "EVE_230_000",
+     "text": "……咕……呃……",
+     "anim": "DA_FamAnim_Idle_C_04",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_CHALLENGE_100_000",
+     "text": "啊哈哈，恭喜你啊，亲爱的。\n我们好像玩得有点太过火了。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_15",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_CHALLENGE_100_010",
+     "text": "——就连地狱之酒也都售罄了。",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_15",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_CHALLENGE_100_020",
+     "text": "……我们的地狱，让你尽兴了吗……？",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    }
+   ]
+  },
+  "EVE_END02": {
+   "id": "EVE_END02",
+   "lines": [
+    {
+     "key": "EVE_END02_000",
+     "text": "……呐……",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END02_010",
+     "text": "亲爱的，没用的哦。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END02_020",
+     "text": "能让你幸福的只有我。\n所以……",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END02_030",
+     "text": "你一定，会回到这里来的。绝对会的。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END02_040",
+     "text": "因为现实，可是比地狱还要荒谬、还要痛苦的啊。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END02_045",
+     "text": "我逃不出这个地狱。\n无论多少次，我终究还会回到这里。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END02_050",
+     "text": "人类可以死两次。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END02_060",
+     "text": "第一次是放弃活下去的时候，\n第二次是当存在消失的时候。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END02_070",
+     "text": "亲爱的——如果你不想活下去了，\n随时都可以来见我哦。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    }
+   ]
+  },
+  "EVE_END03": {
+   "id": "EVE_END03",
+   "lines": [
+    {
+     "key": "EVE_END03_000",
+     "text": "咦，等一下——\n你，真的是亲爱的吗？",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END03_010",
+     "text": "……我感觉到了别人的灵魂……",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END03_020",
+     "text": "进来了进来了进来了进来了进来了进来了。\n进来了进来了进来了进来了进来了进来了。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END03_030",
+     "text": "……唉。\n你被无可救药的灵魂附身了呢……",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END03_040",
+     "text": "……真是的。亲爱的啊，\n太贪心也是很让人头疼的……",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END03_050",
+     "text": "真拿你没办法。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END03_060",
+     "text": "我会用我的爱，好～好帮你消毒的～\n快醒过来吧。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END04_010",
+     "text": "呼。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END04_020",
+     "text": "亲爱的，早安要从干杯开始哦。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    }
+   ]
+  },
+  "EVE_END05": {
+   "id": "EVE_END05",
+   "lines": [
+    {
+     "key": "EVE_END05_000",
+     "text": "诶？！亲爱的，骗人的吧？！",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END05_010",
+     "text": "……是、是我让你喝太多了……吗……？",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    }
+   ]
+  },
+  "EVE_END06": {
+   "id": "EVE_END06",
+   "lines": [
+    {
+     "key": "EVE_END06_000",
+     "text": "诶！亲爱的？！",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_14",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_END06_010",
+     "text": "……你愿意为我而死，我是很开心啦，\n但自己一个人先升天，未免有点太逊了吧……？",
+     "anim": "DA_FamAnim_STANDBY_A_TYPEA_14",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    }
+   ]
+  },
+  "EVE_END07": {
+   "id": "EVE_END07",
+   "lines": [
+    {
+     "key": "EVE_END07_000",
+     "text": "不可以哦，亲爱的。\n擅自翻看少女的秘密什么的。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END07_010",
+     "text": "就算是亲爱的，我也不能原谅。\n既然不能原谅……",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END07_020",
+     "text": "不如，你就先死一次吧？",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    }
+   ]
+  },
+  "EVE_END08": {
+   "id": "EVE_END08",
+   "lines": [
+    {
+     "key": "EVE_END08_000",
+     "text": "啊啊，亲爱的，真可怜。\n不要紧，没关系的。肯定会没事的。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END08_010",
+     "text": "活着也好，死去也罢，都无所谓的。\n不过，我只要你能存在于这世上就够了。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END08_020",
+     "text": "不要消失。留在这里吧。\n别丢下我一个人。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END08_030",
+     "text": "我只希望你能留在我身边。\n我不想你的灵魂消失。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END08_040",
+     "text": "亲爱的，因为我最喜欢你了。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END08_050",
+     "text": "用地狱之酒忘掉现实吧。\n死掉吧——在这个地狱里，永远和我在一起吧。",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    }
+   ]
+  },
+  "EVE_END09": {
+   "id": "EVE_END09",
+   "lines": [
+    {
+     "key": "EVE_END09_000",
+     "text": "亲爱的。我啊……",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    },
+    {
+     "key": "EVE_END09_010",
+     "text": "我一直想要相信……能拯救你的人，\n只有我……",
+     "anim": null,
+     "flipbook": null,
+     "loop": true
+    }
+   ]
+  },
+  "EVE_END10": {
+   "id": "EVE_END10",
+   "lines": [
+    {
+     "key": "EVE_END10_000",
+     "text": "为什么？",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    },
+    {
+     "key": "EVE_END10_010",
+     "text": "那，我们来干一杯吧？",
+     "anim": "TAG:Standby",
+     "flipbook": "PF_FAM_STANDBY_A_TYPEC_02_FRONT",
+     "loop": true
+    }
+   ]
+  },
+  "EVE_GoddessFragment": {
+   "id": "EVE_GoddessFragment",
+   "lines": [
+    {
+     "key": "EVE_110_010",
+     "text": "……呕……哇呕呕呕呕……",
+     "anim": "DA_FamAnim_Event_010_00",
+     "flipbook": "PF_FAM_PUKE_A_02_FRONT_Event_010_00",
+     "loop": false
+    }
+   ]
+  }
+ }
+}

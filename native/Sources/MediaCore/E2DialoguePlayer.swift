@@ -101,6 +101,16 @@ public final class E2DialoguePlayer: NSObject, ObservableObject {
         return E2DialogueCue(source: "battle:\(family)", keys: [key])
     }
 
+    /// Bar_Femme 台词（战斗间歇/胜败后的梵低语；原作 CS_Search_FamTalk_Normal 用
+    /// RANDOM+WEIGHT 随机一句 —— 实测证据，随机选择策略与原作一致）。
+    /// group 如 "BAR_F_NEXTBATTLE_PHASE000" / "BAR_F_START000_PHASE000"。
+    public func barFemmeCue(group: String, random: Double? = nil) -> E2DialogueCue? {
+        let keys = data.variantKeys(group).filter { data.entry($0) != nil }
+        guard !keys.isEmpty else { return nil }
+        let roll = random ?? Double.random(in: 0..<1)
+        return E2DialogueCue(source: "barfemme:\(group)", keys: [keys[min(keys.count - 1, Int(roll * Double(keys.count)))]] )
+    }
+
     /// 玩家出牌语音（推断·高置信：卡名与家族语义对照）
     public func trickCue(skillAsset: String, random: Double? = nil) -> E2DialogueCue? {
         guard let family = data.trickVoiceBySkillAsset[skillAsset] else { return nil }
@@ -165,9 +175,9 @@ public final class E2DialoguePlayer: NSObject, ObservableObject {
 
         let key = cue.keys[sentenceIndex]
         let text = data.entry(key)?.zh ?? ""
-        // 音频定位：bartalk/battle 两个目录都探测（key 表来源决定目录）
+        // 音频定位：目录与文本表同名（bartalk/battle/bar_femme；其余表无语音目录）
         let table = data.entry(key)?.table ?? "bartalk"
-        let category = table == "battle" ? "battle" : "bartalk"
+        let category = ["bartalk", "battle", "bar_femme"].contains(table) ? table : "bartalk"
         let muted = E2AudioManager.shared.muted
         var voiced = false
         var duration = E2DialogueData.subtitleDuration(text)

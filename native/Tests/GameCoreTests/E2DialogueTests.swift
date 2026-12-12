@@ -148,3 +148,23 @@ final class E2DialogueTests: XCTestCase {
         XCTAssertFalse(player.currentLine?.voiced ?? true, "CI 无素材：不应声称在播音")
     }
 }
+
+// ---- Bar_Femme 低语（第二批接入；对照 TS barFemmeCue） ----
+extension E2DialogueTests {
+    func testBarFemmeCueGroupRandomLine() {
+        let cue = E2DialoguePlayer().barFemmeCue(group: "BAR_F_START000_PHASE000", random: 0)
+        XCTAssertNotNil(cue)
+        XCTAssertEqual(cue?.keys.count, 1)
+        XCTAssertTrue(cue?.keys.first?.hasPrefix("BAR_F_START000_PHASE000_") ?? false)
+        XCTAssertEqual(cue?.source, "barfemme:BAR_F_START000_PHASE000")
+    }
+
+    func testBarFemmeNextBattlePoolSize() {
+        let keys = E2DialogueData.shared.variantKeys("BAR_F_NEXTBATTLE_PHASE000")
+        XCTAssertGreaterThanOrEqual(keys.count, 10)
+    }
+
+    func testBarFemmeMissingGroupReturnsNil() {
+        XCTAssertNil(E2DialoguePlayer().barFemmeCue(group: "BAR_F_NOPE"))
+    }
+}
