@@ -1044,22 +1044,33 @@ private struct E2BranchChoiceOverlay: View {
     }
 
     private func branchButton(title: String, subtitle: String, id: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 3) {
-                Text(title)
-                    .font(.subheadline.bold())
-                Text(subtitle)
-                    .font(.caption2)
-                    .foregroundStyle(prominent ? .white.opacity(0.75) : .secondary)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(minHeight: 52)
+        // 修复（2026-12-13 CI）：.buttonStyle(prominent ? .borderedProminent : .bordered) 不可编译 ——
+        // Swift implicit member 在 ternary 中无公共具体类型。用 Group + if/else 分支（Group 闭包是 @ViewBuilder）。
+        let label = VStack(spacing: 3) {
+            Text(title)
+                .font(.subheadline.bold())
+            Text(subtitle)
+                .font(.caption2)
+                .foregroundStyle(prominent ? .white.opacity(0.75) : .secondary)
         }
-        .buttonStyle(prominent ? .borderedProminent : .bordered)
-        .tint(prominent ? .purple : nil)
-        .accessibilityIdentifier(id)
+        .frame(maxWidth: .infinity)
+        .frame(minHeight: 52)
+        return Group {
+            if prominent {
+                Button(action: action) { label }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.purple)
+                    .accessibilityIdentifier(id)
+            } else {
+                Button(action: action) { label }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier(id)
+            }
+        }
     }
 }
+
+
 
 // MARK: - 胜利成长画面（reverse §20.4 —— 勝利後は必ず成長画面 CS 注释实证）
 
