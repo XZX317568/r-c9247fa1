@@ -143,10 +143,28 @@ final class E2UISmokeTests: XCTestCase {
                 }
                 state = Engine2.leaveSoulBar(data: data, state: state)
 
+            case .exploring:
+                // spec §6.5 探索模式：抽一次免费调查（画/兔子/钥匙不耗次数），
+                // 然后上凳子发起胜负 —— 胜推进/败再战都回到战斗。
+                if step % 2 == 0, let search = state.search {
+                    let scenePoints = E2SearchEngine.interactPoints.filter {
+                        $0.scene == search.scene && E2SearchEngine.pointVisible($0, state: state) && E2SearchEngine.pointEnabled($0, state: state)
+                    }
+                    if let freePoint = scenePoints.first(where: { $0.cost == 0 }) {
+                        let result = E2SearchEngine.inspectPoint(state, pointId: freePoint.id)
+                        if result.state != state { state = result.state }
+                        if state.phase == .exploring { break }
+                    }
+                }
+                if state.phase == .exploring {
+                    state = E2SearchEngine.sitOnStool(state)
+                    state = E2SearchEngine.stoolStartBattle(data: data, state: state)
+                }
+
             case .gameOver:
                 // 一局结束：验证 unlockedEndings 记录，失败优先再战（spec §2.9）
                 if state.winner == .goddess {
-                    XCTAssertTrue(state.unlockedEndings.contains("T_ENDING_010"))
+                    XCTAssertTrue(state.unlockedEndings.contains("T_ENDING_010") || state.unlockedEndings.contains("T_ENDING_END05"))
                     state = Engine2.retryAfterDefeat(data: data, state: state)
                 } else {
                     state = Engine2.newBattle(data: data, difficulty: .normal)
