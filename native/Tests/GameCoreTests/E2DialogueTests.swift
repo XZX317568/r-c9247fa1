@@ -20,7 +20,7 @@ final class E2DialogueTests: XCTestCase {
 
     func testSixTablesInPipeline() {
         let tables = Set(data.entries.map { $0.table })
-        XCTAssertEqual(tables, ["bartalk", "battle", "event", "past", "endingcall", "bar_femme"])
+        XCTAssertEqual(tables, ["bartalk", "battle", "event", "past", "endingcall", "bar_femme", "system"])
         XCTAssertGreaterThan(data.entries.count, 700)
     }
 
