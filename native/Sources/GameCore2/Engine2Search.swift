@@ -23,7 +23,8 @@ public enum E2InteractPointKind: String, Equatable, Codable {
     case painting   // 挂画收集（三联画顺序解锁 —— CS_Search_Painting_* 明文）
     case rabbit     // 兔子彩蛋（+50 硬币+memo，TROPHY_32 —— CS_Search_Rabbit 明文）
     case stool      // 凳子：坐下面谈（胜负选择）
-    case famroom    // 梵房间系列（memo/documents 纵贯线外，占位调查文本）
+    case famroomDocuments // 梵房间资料：「読む / やめる」→ END07_00 回想（CS_Search_FamRoomDocuments 实证）
+    case famroomExit      // 梵房间内扉：「バーに戻る / まだここにいる」（CS_Search_FamRoomExit 实证）
     case flavor     // 氛围调查点
 }
 
@@ -56,11 +57,15 @@ public enum E2InteractPresentation: Equatable {
     case none
     case itemGet(keyItemAsset: String, titleKey: String, textKey: String)
     case tips
-    case painting(paintingId: String, memoryEventId: String, tipId: String)
+    case painting(paintingId: String, memoryEventId: String, tipId: String, confirmEventId: String?, triggersPandora: Bool)
     case rabbit(coins: Int, memoKey: String)
     case flavor(text: String)
     case soulOffer(soulAsset: String)
+    case documentsChoice   // CS_Search_FamRoomDocuments WaitChoice「読む / やめる」
+    case famRoomExitChoice // CS_Search_FamRoomExit WaitChoice（EVE_090_033/036）
     case stoolChoice
+    /// 「一杯つきあってよ」演出载荷（CS_Search_BarDrink 实证链；UI 按 CS 时序播放）
+    case barDrink(cheersKeys: [String], drinkKeys: [String], talkKeys: [String], talkGroup: String)
 }
 
 public struct E2InteractResult: Equatable {
@@ -95,10 +100,11 @@ public enum E2SearchEngine {
         .init(id: "Rabbit", scene: .toilet, kind: .rabbit, label: "角落的兔子", cost: 0),
         .init(id: "DoorToBar", scene: .toilet, kind: .door, label: "回吧台", cost: 0),
         // --- 梵房间 ---
-        .init(id: "FamRoomDocuments", scene: .famRoom, kind: .famroom, label: "梵的资料", cost: 1),
-        .init(id: "FamRoomMemo", scene: .famRoom, kind: .famroom, label: "梵的备忘", cost: 1),
+        .init(id: "FamRoomDocuments", scene: .famRoom, kind: .famroomDocuments, label: "梵的资料", cost: 1),
+        // FamRoomMemo 不收录：原作 2026-11-26 決定从探索点移除（只在一夜情翌晨自动播一次 ——
+        // CS_Search_FamRoomMemo 注释实证；EVE_090 纵贯线外），按 CS 证据删除非漏实现。
         .init(id: "PaintingFamRoom", scene: .famRoom, kind: .painting, label: "梵房间的挂画", cost: 0, paintingId: "FamRoomPainting"),
-        .init(id: "FamRoomExit", scene: .famRoom, kind: .door, label: "离开梵房间", cost: 0),
+        .init(id: "FamRoomExit", scene: .famRoom, kind: .famroomExit, label: "离开梵房间", cost: 0),
     ]
 
     public static func point(_ id: String) -> E2InteractPointDef? {
@@ -239,6 +245,76 @@ public enum E2SearchEngine {
         return next
     }
 
+    // MARK: - 梵房间回想链（END07 —— CS_Search_FamRoomDocuments/Exit + CS_EVENT_END07_00/01 实证）
+    //
+    // 正统链证据（docs/剧情事件侦察.md §6 详录，全部 CS SourceText/企画注释实证）：
+    //  1. FamRoomDocuments「読む」→ CS_EVENT_END07_00：PAST_020 文本 + T_SPECIALART_000 动画回想
+    //     → @SetFamRoomDocumentsRead（会话旗标）→ 回到房间内。「やめる」什么都不发生（防呆两键 —— 2026-11-04 決定）。
+    //  2. FamRoomPainting → PAST_000（三联画 1/3）→ FEMMEART_01 确认（END_060 未達なら毎回）。
+    //  3. ToiletPainting（看过房间画后出现）→ PAST_010 → FEMMEART_02 确认。
+    //  4. BarPainting（看过厕所画后出现）→ PAST_020 → FEMMEART_03 确认 → OK → CS_EVENT_END07_01：
+    //     EVE_END07 三句 → 掴みかかり → 吐血 → T_SPECIALART_030 → @AchieveEnding 7（END_060）→ BAD END 成长画面。
+    //  EVE_200 回想链（hellRecall）与 END07 无交叉：END08/09/10 是地狱之门分流，END_060 是探索收集分流。
+
+    /// 回想文本键组（PAST_xxx_000~ 连续编号 —— DA_LocalizeTextData_Past 表实测）
+    public static func pastRecallKeys(_ memoryEventId: String, entryKeys: [String]) -> [String] {
+        entryKeys.filter { $0.hasPrefix(memoryEventId + "_") }.sorted()
+    }
+
+    /// 梵房间资料选择落定（CS_Search_FamRoomDocuments IF ResultIndex == 1）。
+    /// read=true（読む）→ 置 famRoomDocumentsRead（@SetFamRoomDocumentsRead 实证）；
+    /// 回想演出（PAST_020 + 表情/漫画帧）为 UI 层。read=false（やめる）→ 无事返回。
+    public static func famRoomDocumentsChoice(_ state: E2EngineState, read: Bool) -> E2EngineState {
+        guard state.phase == .exploring, state.search != nil else { return state }
+        var next = state
+        if !read {
+            next.log.append("把资料放回了原处。（やめる）")
+            return next
+        }
+        if state.search?.famRoomDocumentsRead == true {
+            // 重复读：回想可重复看（絵画同様 —— 资料未明文，按同处理·推断低置信），旗标幂等
+            next.log.append("重读资料：回想再现（PAST_020）")
+            return next
+        }
+        next.search?.famRoomDocumentsRead = true
+        next.log.append("翻开梵的资料——回想涌现（PAST_020，CS_EVENT_END07_00 实证）")
+        return next
+    }
+
+    /// 梵房间内扉选择落定（CS_Search_FamRoomExit IF ResultIndex == 1）。
+    /// backToBar=true → 开门关门音 + 回到吧台侧；false → 无事留在房间。
+    /// 原作 CS_EVENT_090_01 晨谈分岐依赖一夜情线（纵贯线外）—— 2D 近似：直接切吧台场景（标注）。
+    public static func famRoomExitChoice(_ state: E2EngineState, backToBar: Bool) -> E2EngineState {
+        guard state.phase == .exploring, state.search != nil else { return state }
+        var next = state
+        if !backToBar {
+            next.log.append("还是留在这里。（まだここにいる）")
+            return next
+        }
+        next.search?.scene = .bar
+        next.search?.stool.seated = false
+        next.log.append("推开内扉回到吧台侧（バーに戻る）")
+        return next
+    }
+
+    /// END_060 PANDORA'S BOX 正统落定（CS_EVENT_END07_01 @AchieveEnding 7 实证）。
+    /// 吧台画 FEMMEART_03 确认 OK 后由 UI 调用。原作演出顺序：EVE_END07 三句 → 掴みかかり →
+    /// 吐血 → T_SPECIALART_030 → 结局显示 → BAD END 成长画面（最後の @ShowGrowthScreen は戻らない）。
+    /// 移植 2D 适配：EVE_END07 事件由结局触发器排队播放（winner 置 goddess —— BAD END 语义，
+    /// 掴みかかり/吐血/CameraShake 依赖 3D 演出管线，用表情视频+结局画面近似，标注）。
+    public static func reachPandoraEnding(_ state: E2EngineState, asm: E2Assumptions = .standard) -> E2EngineState {
+        guard state.phase == .exploring, state.search != nil else { return state }
+        var next = state
+        next.phase = .gameOver
+        next.winner = .goddess
+        next.search = nil
+        if !next.unlockedEndings.contains(asm.endingPandora) {
+            next.unlockedEndings.append(asm.endingPandora)
+        }
+        next.log.append("梵隔着吧台扑了过来——END_060 PANDORA'S BOX（CS_EVENT_END07_01 实证）")
+        return next
+    }
+
     // MARK: - 调查交互点
 
     /// 钥匙展示点的 item-get 数据（CS_Search_KeyItem_* 明文：Title/Text 为 Text_Item 表 SYS_00KEY 键）
@@ -248,11 +324,15 @@ public enum E2SearchEngine {
         "DA_KeyItem_GoddessFragment": ("SYS_00KEY_03_00", "SYS_00KEY_03_01"),
     ]
 
-    /// 三联画回想事件与 TIPS memo 映射（CS_Search_Painting_* 明文）
-    private static let paintingInfo: [String: (memoryEventId: String, tipId: String)] = [
-        "FamRoomPainting": ("PAST_000", "PaintingMemo01"),
-        "ToiletPainting": ("PAST_010", "PaintingMemo02"),
-        "BarPainting": ("PAST_020", "PaintingMemo03"),
+    /// 三联画回想事件与 TIPS memo 映射（CS_Search_Painting_* 明文）。
+    /// confirmEventId：回到探索画面后出示的 FEMMEART 确认对话（原作 IF !ChallengeMode && !EndingAchieved(7) ——
+    /// 本移植无挑战模式开关，仅按结局判定，标注·中置信）。
+    /// triggersPandora：第 3 枚（吧台）确认 OK → CS_EVENT_END07_01 → END_060（#864/PAF-657 实证 —— 正统触发，
+    /// 取代移植早期的「三联画集齐即解锁」原创替代）。
+    private static let paintingInfo: [String: (memoryEventId: String, tipId: String, confirmEventId: String, triggersPandora: Bool)] = [
+        "FamRoomPainting": ("PAST_000", "PaintingMemo01", "SYS_DIALOGUE_FEMMEART_01", false),
+        "ToiletPainting": ("PAST_010", "PaintingMemo02", "SYS_DIALOGUE_FEMMEART_02", false),
+        "BarPainting": ("PAST_020", "PaintingMemo03", "SYS_DIALOGUE_FEMMEART_03", true),
     ]
 
     private static func flavorText(_ pointId: String) -> String {
@@ -292,25 +372,25 @@ public enum E2SearchEngine {
             return E2InteractResult(state: next, presentation: .tips)
 
         case .painting:
-            // CS_Search_Painting_* 明文：回想 + MarkPaintingSeen + MarkTipAcquired；重复看不消耗（CS 明文）
+            // CS_Search_Painting_* 明文：回想（PAST_xxx）+ MarkPaintingSeen + MarkTipAcquired；重复看不消耗（CS 明文）。
+            // END_060 正统触发（#864/PAF-657 实证）：回到探索画面 → FEMMEART_0x 确认对话出示
+            //（END_060 未到達のセーブで毎回）→ 第 3 枚（吧台）OK → CS_EVENT_END07_01。
+            // 引擎层只做 seen 记录与载荷，确认/结局由 UI 驱动 confirmPaintingDialog / reachPandoraEnding。
             guard let paintingId = point.paintingId, let info = paintingInfo[paintingId] else { return noop }
             var next = state
-            var extraLogs: [String] = []
             if !next.searchMeta.paintingsSeen.contains(paintingId) {
                 next.searchMeta.paintingsSeen.append(paintingId)
-                // END_060 PANDORA'S BOX —— ⚠️ 原创替代方案（END07 回想链未实现前的过渡），不假装是还原：
-                // 正统链（CS 实证）：END07_00 CS_Search_FamRoomDocuments「読む」→ END07_01 絵画 3 枚目 OK。
-                // 本移植无资料阅读回想链，暂以「三枚目看完」直接触发（链简化标注 —— 列入 docs/剧情事件侦察.md §6.2）。
-                let allSeen = ["FamRoomPainting", "ToiletPainting", "BarPainting"].allSatisfy { next.searchMeta.paintingsSeen.contains($0) }
-                if allSeen && !next.unlockedEndings.contains(asm.endingPandora) {
-                    next.unlockedEndings.append(asm.endingPandora)
-                    extraLogs.append("三联画集齐：END_060 PANDORA'S BOX 解锁")
-                }
             }
+            let pandoraAchieved = next.unlockedEndings.contains(asm.endingPandora)
+            let showConfirm = !pandoraAchieved // IF !EndingAchieved(7) 实证（99番勝負 模式本移植无 —— 标注）
             next = consumeActions(next, count: cost)
-            next.log.append("凝视挂画：回想 \(info.memoryEventId)")
-            next.log.append(contentsOf: extraLogs)
-            return E2InteractResult(state: next, presentation: .painting(paintingId: paintingId, memoryEventId: info.memoryEventId, tipId: info.tipId))
+            next.log.append("凝视挂画：回想 (info.memoryEventId)")
+            return E2InteractResult(state: next, presentation: .painting(
+                paintingId: paintingId,
+                memoryEventId: info.memoryEventId,
+                tipId: info.tipId,
+                confirmEventId: showConfirm ? info.confirmEventId : nil,
+                triggersPandora: showConfirm && info.triggersPandora))
 
         case .rabbit:
             // CS_Search_Rabbit 明文：+50 硬币 + memo；不消耗次数；本次探索内防重（一周目一只的完整语义未还原，标注）
@@ -327,11 +407,19 @@ public enum E2SearchEngine {
             next.log.append("调查：\(point.label)")
             return E2InteractResult(state: next, presentation: .flavor(text: flavorText(point.id)))
 
-        case .famroom:
-            // 梵房间资料/备忘：纵贯线外（END07 回想链未实现）——占位调查文本，标注
+        case .famroomDocuments:
+            // CS_Search_FamRoomDocuments 实证：「読む / やめる」两键（読む → CS_EVENT_END07_00 回想；
+            // やめる → 无事返回）。黑带说明不出示（2026-11-09 FB）。选择支由 UI 驱动 famRoomDocumentsChoice。
             var next = consumeActions(state, count: cost)
-            next.log.append("调查：\(point.label)（梵房间回想链未实现，占位）")
-            return E2InteractResult(state: next, presentation: .flavor(text: "梵私人的物品。现在还不是翻看的时候。（END07 未实现）"))
+            next.log.append("调查：梵的资料（読む / やめる 选择）")
+            return E2InteractResult(state: next, presentation: .documentsChoice)
+
+        case .famroomExit:
+            // CS_Search_FamRoomExit 实证：「バーに戻る / まだここにいる」（EVE_090_033/036）两键。
+            // END_060 的触发已不在此门（#864：移往吧台画确认）。选择支由 UI 驱动 famRoomExitChoice。
+            var next = consumeActions(state, count: cost)
+            next.log.append("调查：梵房间内扉（バーに戻る / まだここにいる 选择）")
+            return E2InteractResult(state: next, presentation: .famRoomExitChoice)
 
         default:
             return noop
@@ -382,7 +470,77 @@ public enum E2SearchEngine {
 
     // MARK: - 凳子（CS_Serach_ConfirmFinishSearch → FamTalk_Normal 适配）
 
-    /// 坐上凳子：进入胜负选择（「勝負する / 探索を続ける」两键；一杯つきあってよ 纵贯线外不实现）
+    // MARK: - 「一杯つきあってよ」（CS_Search_BarDrink 实证链，PAF-447 / Redmine #704）
+    //
+    // 证据链（全部 CS_SourceText 一手实证）：
+    //  - 触发：FamTalk_Normal 選択肢最后（BarDrinkUsed 时不再出现 —— 「探索 1 回に 1 度」）
+    //  - 流程：グラス「1」→選ぶ→乾杯（CheersVoice）→飲む（DrinkVoice，度数 5=Strong 反応）
+    //    →ボード両者醉意 0→1+提案ゲージ+1（仅演出）→ BarDrinkTalk（LEVEL 分段随机 1 本=2 句）
+    //    → 暗転回探索（不回選択肢 —— Redmine #704 リテイク实证）
+    //  - 探索次数不消耗（「探索回数は使わない」实证）
+    //  - 预约下场战斗双方醉意 1・提案ゲージ 1（@UseBarDrink → @ApplyBattleStartBonus 实证）
+    //  - 99番勝負差分不在本移植模式内（无 challenge mode —— 缺失降级标注）
+
+    /// BarDrinkTalk 分组抽取（CS_Search_BarDrinkTalk 实证：LEVEL1〜4 → PHASE000〜030 分段随机 1 本）。
+    /// 条件组：PHASE020_130/030_090（TipAcquired —— memo 系统未建模，排除·降级标注）；
+    /// PHASE020_140（EverAcquiredKey 银钥匙 —— 按当前持有近似·中置信）。
+    public static func barDrinkTalkGroupKeys(data: E2GameData, state: E2EngineState,
+                                             random: E2Random = e2SystemRandom) -> (group: String, keys: [String])? {
+        let phase = ["000", "010", "020", "030"][min(3, max(0, state.levelIndex))]
+        let excluded: Set<String> = ["BAR_TALK_PHASE020_130", "BAR_TALK_PHASE030_090"]
+        let silverGroup = "BAR_TALK_PHASE020_140"
+        let groups = E2DialogueData.shared.bartalkGroups.keys
+            .filter { $0.hasPrefix("BAR_TALK_PHASE\(phase)_") && !excluded.contains($0) }
+            .filter { $0 != silverGroup || state.keyItems.contains("DA_KeyItem_Silver") }
+            .sorted()
+        guard !groups.isEmpty else { return nil }
+        let idx = min(groups.count - 1, Int(Engine2.clampRoll(random) * Double(groups.count)))
+        let group = groups[idx]
+        return (group, E2DialogueData.shared.bartalkGroups[group] ?? [])
+    }
+
+    /// 「一杯つきあってよ」（凳子选择支第三键；仅在 !barDrinkUsed 且入座时可用）。
+    /// 引擎层：标记已用 + 预约下场开局（CS 实证数值）+ 起身回探索。演出载荷为语音 key 组。
+    public static func useBarDrink(data: E2GameData, state: E2EngineState,
+                                   random: E2Random = e2SystemRandom,
+                                   asm: E2Assumptions = .standard) -> E2InteractResult {
+        guard state.phase == .exploring, let search = state.search,
+              search.stool.seated, !search.stool.barDrinkUsed else {
+            return E2InteractResult(state: state, presentation: .none)
+        }
+        let isLevel4 = state.levelIndex >= 3 // GameLevel==4（levelIndex 0-based —— LEVEL 命名 1 起）
+        let battleKeys = Set(E2DialogueData.shared.entries.filter { $0.table == "battle" }.map { $0.key })
+        func keys(_ prefix: String, _ suffixes: [String]) -> [String] {
+            suffixes.map { "\(prefix)\($0)" }.filter { battleKeys.contains($0) }
+        }
+        let cheersCandidates = isLevel4
+            ? keys("BATTLE_CHEERS_PHASE040_", ["020", "030"])
+            : keys("BATTLE_CHEERS_PHASE000_", ["000", "010", "020"])
+        let drinkCandidates = isLevel4
+            ? keys("BATTLE_D-HIGH_PHASE040_", ["020", "030"])
+            : keys("BATTLE_D-HIGH_PHASE000_", ["020", "030"])
+        func pickOne(_ list: [String]) -> [String] {
+            guard !list.isEmpty else { return [] }
+            return [list[min(list.count - 1, Int(Engine2.clampRoll(random) * Double(list.count)))]]
+        }
+        let talk = barDrinkTalkGroupKeys(data: data, state: state, random: random)
+
+        var next = state
+        next.barDrinkReserved = E2BarDrinkReservation(
+            playerAlcohol: asm.barDrinkBonusAlcohol,
+            bartenderAlcohol: asm.barDrinkBonusAlcohol,
+            ruleProposalGauge: asm.barDrinkBonusGauge)
+        next.search?.stool.seated = false
+        next.search?.stool.barDrinkUsed = true
+        next.log.append("一杯つきあってよ：陪梵喝一杯（预约下场双方醉意 \(asm.barDrinkBonusAlcohol)・提案ゲージ \(asm.barDrinkBonusGauge) 开局 —— CS_Search_BarDrink 实证）")
+        return E2InteractResult(state: next, presentation: .barDrink(
+            cheersKeys: pickOne(cheersCandidates),
+            drinkKeys: pickOne(drinkCandidates),
+            talkKeys: talk?.keys ?? [],
+            talkGroup: talk?.group ?? ""))
+    }
+
+    /// 坐上凳子：进入胜负选择（「勝負する / 探索を続ける」两键 + !barDrinkUsed 时「一杯つきあってよ」第三键 —— CS_Search_FamTalk_Normal 实证）
     public static func sitOnStool(_ state: E2EngineState) -> E2EngineState {
         guard state.phase == .exploring, state.search != nil else { return state }
         var next = state

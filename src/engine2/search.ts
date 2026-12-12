@@ -36,7 +36,8 @@ export type InteractPointKind =
   | 'painting'   // 挂画收集（三联画顺序解锁 —— CS_Search_Painting_* 明文）
   | 'rabbit'     // 兔子彩蛋（+50 硬币+memo，TROPHY_32 —— CS_Search_Rabbit 明文）
   | 'stool'      // 凳子：坐下面谈（胜负选择 —— CS_Serach_ConfirmFinishSearch/FamTalk_Normal）
-  | 'famroom'    // 梵房间系列（memo/documents 纵贯线外，占位调查文本）
+  | 'famroomDocuments' // 梵房间资料：「読む / やめる」→ END07_00 回想（CS_Search_FamRoomDocuments 实证）
+  | 'famroomExit'      // 梵房间内扉：「バーに戻る / まだここにいる」（CS_Search_FamRoomExit 实证）
   | 'flavor';    // 氛围调查点（后门/画框等，小文本）
 
 export type InteractPointDef = {
@@ -73,10 +74,9 @@ export const interactPoints: InteractPointDef[] = [
   { id: 'Rabbit', scene: 'toilet', kind: 'rabbit', label: '角落的兔子', cost: 0 },
   { id: 'DoorToBar', scene: 'toilet', kind: 'door', label: '回吧台', cost: 0 },
   // --- 梵房间 ---
-  { id: 'FamRoomDocuments', scene: 'famRoom', kind: 'famroom', label: '梵的资料', cost: 1 },
-  { id: 'FamRoomMemo', scene: 'famRoom', kind: 'famroom', label: '梵的备忘', cost: 1 },
+  { id: 'FamRoomDocuments', scene: 'famRoom', kind: 'famroomDocuments', label: '梵的资料', cost: 1 },
   { id: 'PaintingFamRoom', scene: 'famRoom', kind: 'painting', label: '梵房间的挂画', cost: 0, paintingId: 'FamRoomPainting' },
-  { id: 'FamRoomExit', scene: 'famRoom', kind: 'door', label: '离开梵房间', cost: 0 },
+  { id: 'FamRoomExit', scene: 'famRoom', kind: 'famroomExit', label: '离开梵房间', cost: 0 },
 ];
 
 export const interactPointById = new Map(interactPoints.map((p) => [p.id, p]));
@@ -191,6 +191,7 @@ export function enterSearch(state: EngineState, outcome: 'Win' | 'Lose', random:
     soulSpots: rollSoulSpots(state, outcome, random, asm),
     sessionViewedPoints: [],
     rabbitFound: false,
+    famRoomDocumentsRead: false,
     stool: { seated: false, barDrinkUsed: false },
   };
   return {
@@ -230,11 +231,18 @@ export type InteractResult = {
     | { type: 'none' }
     | { type: 'itemGet'; keyItemAsset: string; titleKey: string; textKey: string }
     | { type: 'tips' }
-    | { type: 'painting'; paintingId: string; memoryEventId: string; tipId: string }
+    | { type: 'painting'; paintingId: string; memoryEventId: string; tipId: string; confirmEventId: string | null; triggersPandora: boolean }
     | { type: 'rabbit'; coins: number; memoKey: string }
     | { type: 'flavor'; text: string }
     | { type: 'soulOffer'; soulAsset: string }
-    | { type: 'stoolChoice' };
+    | { type: 'documentsChoice' }   // CS_Search_FamRoomDocuments WaitChoice「読む / やめる」
+    | { type: 'famRoomExitChoice' } // CS_Search_FamRoomExit WaitChoice（EVE_090_033/036）
+    | { type: 'stoolChoice' }
+    /** 「一杯つきあってよ」演出载荷（CS_Search_BarDrink + CheersVoice/DrinkVoice + BarDrinkTalk 实证）。
+     *  UI 演出顺序（CS 脚本实证时序）：选杯「1」→ 乾杯（cheersKeys 语音+干杯表情）
+     *  → 飲む（drinkKeys 语音+Strong 喝反応）→ ボード両者醉意 0→1 演出 → BarDrinkTalk（talkKeys 两句）
+     *  → 暗転回探索（不回選択肢 —— Redmine #704 リテイク实证）。key 缺失降级跳过该段语音。 */
+    | { type: 'barDrink'; cheersKeys: string[]; drinkKeys: string[]; talkKeys: string[]; talkGroup: string };
 };
 
 /** 钥匙展示点的 item-get 数据（CS_Search_KeyItem_* 明文：Title/Text 为 Text_Item 表 SYS_00KEY 键） */
@@ -244,11 +252,15 @@ const keyDisplayInfo: Record<string, { titleKey: string; textKey: string }> = {
   DA_KeyItem_GoddessFragment: { titleKey: 'SYS_00KEY_03_00', textKey: 'SYS_00KEY_03_01' },
 };
 
-/** 三联画回想事件与 TIPS memo 映射（CS_Search_Painting_* 明文） */
-const paintingInfo: Record<string, { memoryEventId: string; tipId: string }> = {
-  FamRoomPainting: { memoryEventId: 'PAST_000', tipId: 'PaintingMemo01' },
-  ToiletPainting: { memoryEventId: 'PAST_010', tipId: 'PaintingMemo02' },
-  BarPainting: { memoryEventId: 'PAST_020', tipId: 'PaintingMemo03' },
+/** 三联画回想事件与 TIPS memo 映射（CS_Search_Painting_* 明文）。
+ *  confirmEventId：回到探索画面后出示的 SYS_DIALOGUE_FEMMEART_0x 确认对话
+ *  （原作 IF !ChallengeMode && !EndingAchieved(7) —— 本移植无挑战模式开关，仅按结局判定，标注·中置信）。
+ *  triggersPandora：第 3 枚（吧台）确认 OK → CS_EVENT_END07_01 → END_060（#864/PAF-657 实证 —— 正统触发，
+ *  取代移植早期的「三联画集齐即解锁」原创替代）。 */
+const paintingInfo: Record<string, { memoryEventId: string; tipId: string; confirmEventId: string; triggersPandora: boolean }> = {
+  FamRoomPainting: { memoryEventId: 'PAST_000', tipId: 'PaintingMemo01', confirmEventId: 'SYS_DIALOGUE_FEMMEART_01', triggersPandora: false },
+  ToiletPainting: { memoryEventId: 'PAST_010', tipId: 'PaintingMemo02', confirmEventId: 'SYS_DIALOGUE_FEMMEART_02', triggersPandora: false },
+  BarPainting: { memoryEventId: 'PAST_020', tipId: 'PaintingMemo03', confirmEventId: 'SYS_DIALOGUE_FEMMEART_03', triggersPandora: true },
 };
 
 /**
@@ -283,32 +295,30 @@ export function inspectPoint(state: EngineState, pointId: string, random: Random
     }
     case 'painting': {
       // CS_Search_Painting_* 明文：回想（PAST_xxx）+ MarkPaintingSeen + MarkTipAcquired；
-      // 任意次数重复看不消耗（2026-11-11 ユーザー決定 —— CS 明文）
+      // 任意次数重复看不消耗（2026-11-11 ユーザー決定 —— CS 明文）。
+      // END_060 正统触发（#864/PAF-657 实证）：回到探索画面 → FEMMEART_0x 确认对话出示
+      // （END_060 未到達のセーブで毎回）→ 第 3 枚（吧台）OK → CS_EVENT_END07_01。
+      // 引擎层只做 seen 记录与载荷，确认/结局由 UI 驱动 confirmPaintingDialog / reachPandoraEnding。
       const info = paintingInfo[point.paintingId ?? ''];
       if (!info) return noop;
       const seen = state.searchMeta.paintingsSeen;
       const alreadySeen = seen.includes(point.paintingId!);
-      let meta = state.searchMeta;
-      let endings = state.unlockedEndings;
-      let extraLog: string[] = [];
-      if (!alreadySeen) {
-        const paintingsSeen = [...seen, point.paintingId!];
-        meta = { ...meta, paintingsSeen };
-        // END_060 PANDORA'S BOX —— ⚠️ 原创替代方案（END07 回想链未实现前的过渡），不假装是还原：
-        // 正统链（CS 实证）为 END07_00 CS_Search_FamRoomDocuments「読む」（梵房间资料阅读前置）
-        // → END07_01 CS_Search_Painting_Bar 絵画 3 枚目 OK → T_ENDING_060。
-        // 本移植无资料阅读回想链，暂以「三枚目看完」直接触发（链简化标注 —— 触发终点正确、前置缺失）。
-        // 后续：实现 FamRoomDocuments 回想链后改为正统触发（列入 docs/剧情事件侦察.md §6.2）。
-        const allSeen = ['FamRoomPainting', 'ToiletPainting', 'BarPainting'].every((p) => paintingsSeen.includes(p));
-        if (allSeen && !endings.includes(asm.endingPandora)) {
-          endings = [...endings, asm.endingPandora];
-          extraLog = ['三联画集齐：END_060 PANDORA\'S BOX 解锁'];
-        }
-      }
-      const next = consumeActions({ ...state, searchMeta: meta, unlockedEndings: endings }, cost);
+      const meta = alreadySeen
+        ? state.searchMeta
+        : { ...state.searchMeta, paintingsSeen: [...seen, point.paintingId!] };
+      const pandoraAchieved = state.unlockedEndings.includes(asm.endingPandora);
+      const showConfirm = !pandoraAchieved; // IF !EndingAchieved(7) 实证（挑战模式条件 99番勝負 本移植无该模式 —— 标注）
+      const next = consumeActions({ ...state, searchMeta: meta }, cost);
       return {
-        state: { ...next, log: [...next.log, `凝视挂画：回想 ${info.memoryEventId}`, ...extraLog] },
-        presentation: { type: 'painting', paintingId: point.paintingId!, memoryEventId: info.memoryEventId, tipId: info.tipId },
+        state: { ...next, log: [...next.log, `凝视挂画：回想 ${info.memoryEventId}`] },
+        presentation: {
+          type: 'painting',
+          paintingId: point.paintingId!,
+          memoryEventId: info.memoryEventId,
+          tipId: info.tipId,
+          confirmEventId: showConfirm ? info.confirmEventId : null,
+          triggersPandora: showConfirm && info.triggersPandora,
+        },
       };
     }
     case 'rabbit': {
@@ -335,12 +345,22 @@ export function inspectPoint(state: EngineState, pointId: string, random: Random
         presentation: { type: 'flavor', text: flavorText(point.id) },
       };
     }
-    case 'famroom': {
-      // 梵房间资料/备忘：纵贯线外（END07 回想链未实现）——占位调查文本，标注
+    case 'famroomDocuments': {
+      // CS_Search_FamRoomDocuments 实证：「読む / やめる」两键（読む → CS_EVENT_END07_00 回想；
+      // やめる → 无事返回）。黑带说明不出示（2026-11-09 FB）。选择支由 UI 驱动 famRoomDocumentsChoice。
       const next = consumeActions(state, cost);
       return {
-        state: { ...next, log: [...next.log, `调查：${point.label}（梵房间回想链未实现，占位）`] },
-        presentation: { type: 'flavor', text: '梵私人的物品。现在还不是翻看的时候。（END07 未实现）' },
+        state: { ...next, log: [...next.log, '调查：梵的资料（読む / やめる 选择）'] },
+        presentation: { type: 'documentsChoice' },
+      };
+    }
+    case 'famroomExit': {
+      // CS_Search_FamRoomExit 实证：「バーに戻る / まだここにいる」（EVE_090_033/036）两键。
+      // END_060 的触发已不在此门（#864：移往吧台画确认）。选择支由 UI 驱动 famRoomExitChoice。
+      const next = consumeActions(state, cost);
+      return {
+        state: { ...next, log: [...next.log, '调查：梵房间内扉（バーに戻る / まだここにいる 选择）'] },
+        presentation: { type: 'famRoomExitChoice' },
       };
     }
     default:
@@ -355,6 +375,87 @@ function flavorText(pointId: string): string {
     ToiletDoor: '厕所的隔间门。里面很安静。',
   };
   return table[pointId] ?? '……没什么特别的。';
+}
+
+// ---------- 梵房间回想链（END07 —— CS_Search_FamRoomDocuments/Exit + CS_EVENT_END07_00/01 实证） ----------
+//
+// 正统链证据（docs/剧情事件侦察.md §6 详录，全部 CS SourceText/企画注释实证）：
+//  1. FamRoomDocuments「読む」→ CS_EVENT_END07_00：PAST_020 文本 + T_SPECIALART_000 动画回想
+//     → @SetFamRoomDocumentsRead（「その探索の間だけ」会话旗标）→ 回到房间内（不瞬移）。
+//     「やめる」什么都不发生（うっかり周回を終えないよう 的防呆两键 —— 2026-11-04 決定）。
+//  2. FamRoomPainting → PAST_000 回想（三联画 1/3）→ FEMMEART_01 确认（END_060 未達なら毎回）。
+//  3. ToiletPainting（看过房间画后出现）→ PAST_010 → FEMMEART_02 确认。
+//  4. BarPainting（看过厕所画后出现）→ PAST_020 → FEMMEART_03 确认 → OK → CS_EVENT_END07_01：
+//     EVE_END07 三句 → 掴みかかり → 吐血 → T_SPECIALART_030 → @AchieveEnding 7（END_060 PANDORA'S BOX）
+//     → BAD END 成长画面（RetryFromSearchOnRetry）。
+//  FamRoomMemo（ファムの書き置き）：原作 2026-11-26 決定从探索点移除（只在一夜情翌晨自动播一次
+//  —— EVE_090 纵贯线外），故本目录不收录该交互点（已按 CS 证据删除，非漏实现）。
+//  EVE_200 回想链（hellRecall）与 END07 无交叉：END08/09/10 是地狱之门分流，END_060 是探索收集分流。
+
+/** 回想文本键组（PAST_xxx_000~ 连续编号 —— DA_LocalizeTextData_Past 表实测） */
+export function pastRecallKeys(memoryEventId: string, entryKeys: readonly string[]): string[] {
+  return entryKeys.filter((k) => k.startsWith(`${memoryEventId}_`)).sort();
+}
+
+/**
+ * 梵房间资料选择落定（CS_Search_FamRoomDocuments IF ResultIndex == 1）。
+ * read=true（読む）→ 置 famRoomDocumentsRead（CS_EVENT_END07_00 @SetFamRoomDocumentsRead 实证）；
+ * 回想演出（PAST_020 + 表情/漫画帧）为 UI 层。read=false（やめる）→ 无事返回。
+ */
+export function famRoomDocumentsChoice(state: EngineState, read: boolean): EngineState {
+  if (state.phase !== 'exploring' || !state.search) return state;
+  if (!read) {
+    return { ...state, log: [...state.log, '把资料放回了原处。（やめる）'] };
+  }
+  if (state.search.famRoomDocumentsRead) {
+    // 重复读：原作回想可重复看（絵画同様いつでも何度でも —— 资料未明文，按同处理·推断低置信），旗标幂等
+    return { ...state, log: [...state.log, '重读资料：回想再现（PAST_020）'] };
+  }
+  return {
+    ...state,
+    search: { ...state.search, famRoomDocumentsRead: true },
+    log: [...state.log, '翻开梵的资料——回想涌现（PAST_020，CS_EVENT_END07_00 实证）'],
+  };
+}
+
+/**
+ * 梵房间内扉选择落定（CS_Search_FamRoomExit IF ResultIndex == 1）。
+ * backToBar=true → 开门关门音 + 回到吧台侧（SetPlayerInFamRoom false）；
+ * false（まだここにいる）→ 无事留在房间（原作 BGM 保持 bgm110 —— 音频层未接入，标注）。
+ * 原作返回吧台门前/CS_EVENT_090_01 晨谈分岐依赖一夜情线（纵贯线外）—— 2D 近似：直接切吧台场景。
+ */
+export function famRoomExitChoice(state: EngineState, backToBar: boolean): EngineState {
+  if (state.phase !== 'exploring' || !state.search) return state;
+  if (!backToBar) {
+    return { ...state, log: [...state.log, '还是留在这里。（まだここにいる）'] };
+  }
+  return {
+    ...state,
+    search: { ...state.search, scene: 'bar', stool: { ...state.search.stool, seated: false } },
+    log: [...state.log, '推开内扉回到吧台侧（バーに戻る）'],
+  };
+}
+
+/**
+ * END_060 PANDORA'S BOX 正统落定（CS_EVENT_END07_01 @AchieveEnding 7 实证）。
+ * 吧台画 FEMMEART_03 确认 OK 后由 UI 调用。原作演出顺序：EVE_END07 三句 → 掴みかかり →
+ * 吐血 → T_SPECIALART_030 → 结局显示 → BAD END 成长画面（最後の @ShowGrowthScreen は戻らない）。
+ * 移植 2D 适配：EVE_END07 事件由结局触发器排队播放（winner 置 goddess —— BAD END 语义，
+ * 掴みかかり/吐血/CameraShake 依赖 3D 演出管线，用表情视频+结局画面近似，标注）。
+ */
+export function reachPandoraEnding(state: EngineState, asm: Assumptions = ASSUMPTIONS): EngineState {
+  if (state.phase !== 'exploring' || !state.search) return state;
+  const endings = state.unlockedEndings.includes(asm.endingPandora)
+    ? state.unlockedEndings
+    : [...state.unlockedEndings, asm.endingPandora];
+  return {
+    ...state,
+    phase: 'gameOver',
+    winner: 'goddess',
+    search: null,
+    unlockedEndings: endings,
+    log: [...state.log, '梵隔着吧台扑了过来——END_060 PANDORA\'S BOX（CS_EVENT_END07_01 实证）'],
+  };
 }
 
 // ---------- 灵魂交互与契约（CS_Search_InteractSoul/AcquireSoul/GetKey_*） ----------
@@ -404,7 +505,98 @@ export function contractSoulInSearch(state: EngineState, soulAsset: string): Eng
 
 // ---------- 凳子（CS_Serach_ConfirmFinishSearch → FamTalk_Normal 适配） ----------
 
-/** 坐上凳子：进入胜负选择（「勝負する / 探索を続ける」两键；一杯つきあってよ 纵贯线外不实现） */
+// ---------- 「一杯つきあってよ」（CS_Search_BarDrink 实证链，PAF-447 / Redmine #704） ----------
+//
+// 证据链（全部 CS_SourceText 一手实证）：
+//  - 触发：CS_Search_FamTalk_Normal 選択肢最后（BarDrinkUsed 时不再出现 —— 「探索 1 回に 1 度」）
+//  - 流程：グラス「1」(ヘルモット度数1)落下→選ぶ→乾杯（CS_Search_BarDrink_CheersVoice）
+//    →飲む（CS_Search_BarDrink_DrinkVoice，梵按度数 5=Strong 反应）→ボード両者醉意 0→1+提案ゲージ+1（仅演出）
+//    → CS_Search_BarDrinkTalk（LEVEL 分段随机 1 本=2 句）→ 暗転回探索（不回選択肢，Redmine #704 リテイク）
+//  - 探索次数不消耗（「探索回数は使わない」注释实证）
+//  - 预约下场战斗：双方醉意 1・提案ゲージ 1 开局（@UseBarDrink → @ApplyBattleStartBonus 实证）
+//  - 语音选段：乾杯/喝后 = LEVEL4(PHASE040) 专用 2 变体 / 其他 PHASE000 3+2 变体（CheersVoice/DrinkVoice 实证）；
+//    99番勝負差分不在本移植模式内（无 challenge mode —— 缺失降级标注）
+
+import dialogueJson from '../generated/dialogueData.json';
+
+/** BarDrinkTalk 分组抽取（CS_Search_BarDrinkTalk 实证：
+ *  LEVEL1〜4 → BAR_TALK_PHASE000〜030 按 FamTableLevel/GameLevel 分段，同级内随机 1 本（2 句）。
+ *  出现条件付き组：PHASE020_130 TipAcquired(Memo010) —— memo 系统未建模，排除（降级标注）；
+ *  PHASE020_140 EverAcquiredKey(KEY_SILVER) —— 按当前 keyItems 含银钥匙判定（近似·中置信，
+ *  EverAcquired 跨周目语义在本移植无周目概念下等价于现持有）；
+ *  PHASE030_090 TipAcquired(LustSoul) —— 同上排除。
+ *  99番勝負 BAR_TALK_CHALLENGE 组：无 challenge mode，不可达（缺失降级标注）。 */
+export function barDrinkTalkGroupKeys(state: EngineState, random: RandomFn = Math.random): { group: string; keys: string[] } | null {
+  const data = dialogueJson as unknown as { bartalkGroups: Record<string, string[]> };
+  const phase = ['000', '010', '020', '030'][Math.min(3, Math.max(0, state.levelIndex))];
+  const excluded = new Set(['BAR_TALK_PHASE020_130', 'BAR_TALK_PHASE030_090']);
+  const silverGroup = 'BAR_TALK_PHASE020_140';
+  const groups = Object.keys(data.bartalkGroups)
+    .filter((g) => g.startsWith(`BAR_TALK_PHASE${phase}_`) && !excluded.has(g))
+    .filter((g) => g !== silverGroup || state.keyItems.includes('DA_KeyItem_Silver'))
+    .sort();
+  if (groups.length === 0) return null;
+  const group = groups[Math.min(groups.length - 1, Math.floor(random() * groups.length))];
+  return { group, keys: data.bartalkGroups[group] ?? [] };
+}
+
+/** 干杯/喝后语音 key 抽取（CS_Search_BarDrink_CheersVoice/DrinkVoice 实证变体表）。
+ *  变体集（原作 RANDOM WEIGHT 各 2~3 个）：乾杯 PHASE000=000/010/020 系・PHASE040=020/030 系；
+ *  喝后 D-HIGH 同口径。本函数返回该档位全部候选 key，随机挑选在 UI/队列层或此处一次完成 —
+ *  此处直接抽定一个（与原作 RANDOM 语义一致）。 */
+function pickVoiceKey(candidates: string[], random: RandomFn): string[] {
+  if (candidates.length === 0) return [];
+  return [candidates[Math.min(candidates.length - 1, Math.floor(random() * candidates.length))]];
+}
+
+function battleVoiceKeysByPattern(prefix: string, suffixes: string[]): string[] {
+  const data = dialogueJson as unknown as { entries: { key: string; table: string }[] };
+  const keys = new Set(data.entries.filter((e) => e.table === 'battle').map((e) => e.key));
+  return suffixes.map((s) => `${prefix}${s}`).filter((k) => keys.has(k));
+}
+
+/**
+ * 「一杯つきあってよ」（凳子选择支第三键，CS_Search_FamTalk_Normal 实证：仅在 !BarDrinkUsed 时出现）。
+ * 引擎层：标记已用 + 预约下场战斗开局（双方醉意 1・提案ゲージ 1 —— CS 注释实证数值）+ 起身回探索。
+ * 演出载荷：乾杯/喝后/闲谈三组语音 key（原作 RANDOM 抽定），UI 按 CS 时序播放。
+ * 探索次数不消耗（CS 实证「探索回数は使わない」）。
+ */
+export function useBarDrink(state: EngineState, random: RandomFn = Math.random, asm: Assumptions = ASSUMPTIONS): InteractResult {
+  if (state.phase !== 'exploring' || !state.search) return { state, presentation: { type: 'none' } };
+  if (!state.search.stool.seated || state.search.stool.barDrinkUsed) return { state, presentation: { type: 'none' } };
+
+  const isLevel4 = state.levelIndex >= 3; // GameLevel==4（levelIndex 0-based=3 —— LEVEL 命名 1 起）
+  const cheersCandidates = isLevel4
+    ? battleVoiceKeysByPattern('BATTLE_CHEERS_PHASE040_', ['020', '030'])
+    : battleVoiceKeysByPattern('BATTLE_CHEERS_PHASE000_', ['000', '010', '020']);
+  const drinkCandidates = isLevel4
+    ? battleVoiceKeysByPattern('BATTLE_D-HIGH_PHASE040_', ['020', '030'])
+    : battleVoiceKeysByPattern('BATTLE_D-HIGH_PHASE000_', ['020', '030']);
+  const talk = barDrinkTalkGroupKeys(state, random);
+
+  const next: EngineState = {
+    ...state,
+    barDrinkReserved: {
+      playerAlcohol: asm.barDrinkBonusAlcohol,
+      bartenderAlcohol: asm.barDrinkBonusAlcohol,
+      ruleProposalGauge: asm.barDrinkBonusGauge,
+    },
+    search: { ...state.search, stool: { seated: false, barDrinkUsed: true } },
+    log: [...state.log, `一杯つきあってよ：陪梵喝一杯（预约下场双方醉意 ${asm.barDrinkBonusAlcohol}・提案ゲージ ${asm.barDrinkBonusGauge} 开局 —— CS_Search_BarDrink 实证）`],
+  };
+  return {
+    state: next,
+    presentation: {
+      type: 'barDrink',
+      cheersKeys: pickVoiceKey(cheersCandidates, random),
+      drinkKeys: pickVoiceKey(drinkCandidates, random),
+      talkKeys: talk?.keys ?? [],
+      talkGroup: talk?.group ?? '',
+    },
+  };
+}
+
+/** 坐上凳子：进入胜负选择（「勝負する / 探索を続ける」两键 + !barDrinkUsed 时「一杯つきあってよ」第三键 —— CS_Search_FamTalk_Normal 实证） */
 export function sitOnStool(state: EngineState): EngineState {
   if (state.phase !== 'exploring' || !state.search) return state;
   return {
@@ -480,11 +672,17 @@ function newBattleShim(levelIndex: number, roundIndex: number, prev: EngineState
     hand: prev.hand,
     unlockedEndings: prev.unlockedEndings,
     searchMeta: prev.searchMeta,
-    bartenderAlcohol: carried,
     playerLimitBase: prev.playerLimitBase,
     hellRecallPending: prev.hellRecallPending,
     fateChoicePending: prev.fateChoicePending,
-    log: [...fresh.log, `败北再战：梵保留 ${carried} 醉意（trunc ×0.1）`],
+    // 「一杯つきあってよ」预约在再战路径直接消费（CS 实证：@ApplyBattleStartBonus 在战斗开局应用，
+    // 不限胜利推进路径）。与败北保留叠加的口径：取 max（推断·低置信 —— 原作注释只写「醉意 1 开局」，
+    // 与 trunc×0.1 保留的叠乘/覆盖关系无证据，保守取不利低值侧不放大醉意）。
+    barDrinkReserved: null,
+    playerAlcohol: prev.barDrinkReserved ? prev.barDrinkReserved.playerAlcohol : fresh.playerAlcohol,
+    bartenderAlcohol: prev.barDrinkReserved ? Math.max(carried, prev.barDrinkReserved.bartenderAlcohol) : carried,
+    log: [...fresh.log, `败北再战：梵保留 ${carried} 醉意（trunc ×0.1）`,
+      ...(prev.barDrinkReserved ? [`一杯つきあってよ 生效：双方开局醉意 ${prev.barDrinkReserved.playerAlcohol}（CS_Search_BarDrink 实证）`] : [])],
   };
 }
 

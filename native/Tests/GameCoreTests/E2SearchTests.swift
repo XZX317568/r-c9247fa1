@@ -214,24 +214,144 @@ final class E2SearchTests: XCTestCase {
         XCTAssertTrue(r.state.searchMeta.paintingsSeen.contains("FamRoomPainting"))
     }
 
-    /// TS: 三联画集齐解锁 END_060 PANDORA'S BOX（CS 明文触发链）
-    func testTriptychUnlocksEnd060() {
+    /// TS: 看吧台画本身不解锁 END_060（#864 正统：确认 OK 才进 END07_01 —— 移除三联画集齐原创替代）
+    func testBarPaintingDoesNotUnlockEnd060() {
         var s = E2SearchEngine.enterSearch(data: data, state: wonState(), outcome: .win, random: rng(0.5))
         s.searchMeta.paintingsSeen = ["FamRoomPainting", "ToiletPainting"]
         s.search?.scene = .bar
         let r = E2SearchEngine.inspectPoint(s, pointId: "PaintingBar", random: rng(0.5))
         let asm = E2Assumptions()
-        XCTAssertTrue(r.state.unlockedEndings.contains(asm.endingPandora))
+        XCTAssertFalse(r.state.unlockedEndings.contains(asm.endingPandora))
+        // 载荷携带正统链标记：FEMMEART_03 确认 + 潘多拉触发
+        if case .painting(_, _, _, let confirmEventId, let triggersPandora) = r.presentation {
+            XCTAssertEqual(confirmEventId, "SYS_DIALOGUE_FEMMEART_03")
+            XCTAssertTrue(triggersPandora)
+        } else { XCTFail("expected painting presentation") }
     }
 
-    /// TS: END_060 已到达的存档不重复解锁
-    func testEnd060NotDuplicated() {
+    /// TS: 吧台画确认 OK → reachPandoraEnding 达成 END_060（CS_EVENT_END07_01 AchieveEnding 7 实证）
+    func testReachPandoraEnding() {
+        var s = E2SearchEngine.enterSearch(data: data, state: wonState(), outcome: .win, random: rng(0.5))
+        s.searchMeta.paintingsSeen = ["FamRoomPainting", "ToiletPainting", "BarPainting"]
+        s.search?.scene = .bar
+        let done = E2SearchEngine.reachPandoraEnding(s)
+        let asm = E2Assumptions()
+        XCTAssertEqual(done.phase, .gameOver)
+        XCTAssertEqual(done.winner, .goddess) // BAD END 语义（END_HEADING_BAD 实证）
+        XCTAssertNil(done.search)
+        XCTAssertTrue(done.unlockedEndings.contains(asm.endingPandora))
+    }
+
+    /// TS: END_060 已到达的存档不再出示潘多拉确认（IF !EndingAchieved(7) 实证）
+    func testEnd060AchievedNoConfirm() {
         let asm = E2Assumptions()
         var s = E2SearchEngine.enterSearch(data: data, state: wonState(unlockedEndings: [asm.endingPandora]), outcome: .win, random: rng(0.5))
         s.searchMeta.paintingsSeen = ["FamRoomPainting", "ToiletPainting"]
         s.search?.scene = .bar
         let r = E2SearchEngine.inspectPoint(s, pointId: "PaintingBar", random: rng(0.5))
-        XCTAssertEqual(r.state.unlockedEndings.filter { $0 == asm.endingPandora }.count, 1)
+        if case .painting(_, _, _, let confirmEventId, let triggersPandora) = r.presentation {
+            XCTAssertNil(confirmEventId)
+            XCTAssertFalse(triggersPandora)
+        } else { XCTFail("expected painting presentation") }
+        // reachPandoraEnding 幂等（不重复入列）
+        let done = E2SearchEngine.reachPandoraEnding(s)
+        XCTAssertEqual(done.unlockedEndings.filter { $0 == asm.endingPandora }.count, 1)
+    }
+
+    /// TS: 房间画/厕所画的确认对话是 FEMMEART_01/02 且不触发潘多拉（CS 明文）
+    func testFirstTwoPaintingsConfirmNoPandora() {
+        var s = E2SearchEngine.enterSearch(data: data, state: wonState(), outcome: .win, random: rng(0.5))
+        s.search?.scene = .famRoom
+        let r1 = E2SearchEngine.inspectPoint(s, pointId: "PaintingFamRoom", random: rng(0.5))
+        if case .painting(_, _, _, let confirmEventId, let triggersPandora) = r1.presentation {
+            XCTAssertEqual(confirmEventId, "SYS_DIALOGUE_FEMMEART_01")
+            XCTAssertFalse(triggersPandora)
+        } else { XCTFail("expected painting presentation") }
+        var s2 = r1.state
+        s2.search?.scene = .toilet
+        let r2 = E2SearchEngine.inspectPoint(s2, pointId: "PaintingToilet", random: rng(0.5))
+        if case .painting(_, _, _, let confirmEventId2, let triggersPandora2) = r2.presentation {
+            XCTAssertEqual(confirmEventId2, "SYS_DIALOGUE_FEMMEART_02")
+            XCTAssertFalse(triggersPandora2)
+        } else { XCTFail("expected painting presentation") }
+    }
+
+    // MARK: - 梵房间回想链（END07 正统 —— CS_Search_FamRoomDocuments/Exit 实证）
+
+    private func famRoomState(unlockedEndings: [String] = []) -> E2EngineState {
+        var s = E2SearchEngine.enterSearch(data: data, state: wonState(unlockedEndings: unlockedEndings), outcome: .win, random: rng(0.5))
+        s.search?.scene = .famRoom
+        return s
+    }
+
+    /// TS: 梵的备忘交互点不存在（原作 2026-11-26 从探索点移除 —— CS_Search_FamRoomMemo 注释实证）
+    func testFamRoomMemoRemoved() {
+        XCTAssertNil(E2SearchEngine.point("FamRoomMemo"))
+    }
+
+    /// TS: 调查资料出示「読む / やめる」选择（documentsChoice 载荷）
+    func testFamRoomDocumentsShowsChoice() {
+        let r = E2SearchEngine.inspectPoint(famRoomState(), pointId: "FamRoomDocuments", random: rng(0.5))
+        if case .documentsChoice = r.presentation {} else { XCTFail("expected documentsChoice presentation") }
+    }
+
+    /// TS: 読む → famRoomDocumentsRead 旗标（@SetFamRoomDocumentsRead 实证），やめる → 无变化
+    func testFamRoomDocumentsReadFlag() {
+        let s = famRoomState()
+        let cancelled = E2SearchEngine.famRoomDocumentsChoice(s, read: false)
+        XCTAssertFalse(cancelled.search?.famRoomDocumentsRead ?? true)
+        let read = E2SearchEngine.famRoomDocumentsChoice(s, read: true)
+        XCTAssertTrue(read.search?.famRoomDocumentsRead ?? false)
+        // 会话旗标：新一段探索重置（「その探索の間だけ」实证）
+        let fresh = E2SearchEngine.enterSearch(data: data, state: wonState(), outcome: .win, random: rng(0.5))
+        XCTAssertFalse(fresh.search?.famRoomDocumentsRead ?? true)
+    }
+
+    /// TS: 资料回想文本 = PAST_020 组（END07_00 实证）
+    func testPastRecallKeys() {
+        let keys = E2SearchEngine.pastRecallKeys("PAST_020", entryKeys: ["PAST_020_000", "PAST_020_010", "PAST_000_000"])
+        XCTAssertEqual(keys, ["PAST_020_000", "PAST_020_010"])
+    }
+
+    /// TS: 内扉出示「バーに戻る / まだここにいる」选择（famRoomExitChoice 载荷）
+    func testFamRoomExitShowsChoice() {
+        let r = E2SearchEngine.inspectPoint(famRoomState(), pointId: "FamRoomExit", random: rng(0.5))
+        if case .famRoomExitChoice = r.presentation {} else { XCTFail("expected famRoomExitChoice presentation") }
+    }
+
+    /// TS: バーに戻る → 切回吧台场景；まだここにいる → 留在房间（CS_Search_FamRoomExit 实证）
+    func testFamRoomExitChoices() {
+        let s = famRoomState()
+        let stay = E2SearchEngine.famRoomExitChoice(s, backToBar: false)
+        XCTAssertEqual(stay.search?.scene, .famRoom)
+        let back = E2SearchEngine.famRoomExitChoice(s, backToBar: true)
+        XCTAssertEqual(back.search?.scene, .bar)
+    }
+
+    /// TS: 纵贯线：读资料（回想）→ 三联画收集 → 吧台画确认 OK → END_060 正统达成
+    func testEnd07FullChain() {
+        var s = famRoomState()
+        // 1. 读资料
+        s = E2SearchEngine.famRoomDocumentsChoice(s, read: true)
+        XCTAssertTrue(s.search?.famRoomDocumentsRead ?? false)
+        // 2. 三联画顺序收集（确认载荷出示但 1/2 枚不触发潘多拉）
+        let r1 = E2SearchEngine.inspectPoint(s, pointId: "PaintingFamRoom", random: rng(0.5))
+        s = r1.state
+        s.search?.scene = .toilet
+        let r2 = E2SearchEngine.inspectPoint(s, pointId: "PaintingToilet", random: rng(0.5))
+        s = r2.state
+        s.search?.scene = .bar
+        let r3 = E2SearchEngine.inspectPoint(s, pointId: "PaintingBar", random: rng(0.5))
+        let asm = E2Assumptions()
+        XCTAssertFalse(s.unlockedEndings.contains(asm.endingPandora))
+        s = r3.state
+        if case .painting(_, _, _, _, let triggersPandora) = r3.presentation {
+            XCTAssertTrue(triggersPandora)
+        } else { XCTFail("expected painting presentation") }
+        // 3. FEMMEART_03 确认 OK → END_060
+        let done = E2SearchEngine.reachPandoraEnding(s)
+        XCTAssertTrue(done.unlockedEndings.contains(asm.endingPandora))
+        XCTAssertEqual(done.phase, .gameOver)
     }
 
     // MARK: - 兔子彩蛋
@@ -405,4 +525,80 @@ final class E2SearchTests: XCTestCase {
         let exploring = Engine2.chooseLeave(data: data, state: won, random: rng(0.5))
         XCTAssertEqual(exploring.phase, .exploring)
     }
+
+    // MARK: - 「一杯つきあってよ」（CS_Search_BarDrink 实证链 —— 与 TS search.test.ts 逐条对应）
+
+    /// TS: 入座后可陪喝：标记已用+起身回探索+预约写入+次数不消耗
+    func testBarDrinkMarksUsedAndReserves() {
+        var s = E2SearchEngine.enterSearch(data: data, state: wonState(), outcome: .win, random: rng(0.5))
+        s = E2SearchEngine.sitOnStool(s)
+        let actionsBefore = s.search!.actionsLeft
+        let r = E2SearchEngine.useBarDrink(data: data, state: s, random: rng(0.5))
+        guard case .barDrink = r.presentation else { return XCTFail("expected barDrink presentation") }
+        XCTAssertEqual(r.state.barDrinkReserved, E2BarDrinkReservation(playerAlcohol: 1, bartenderAlcohol: 1, ruleProposalGauge: 1))
+        XCTAssertTrue(r.state.search!.stool.barDrinkUsed)
+        XCTAssertFalse(r.state.search!.stool.seated) // 暗転回探索不回選択肢（Redmine #704 リテイク实证）
+        XCTAssertEqual(r.state.search!.actionsLeft, actionsBefore) // 探索回数は使わない（CS 实证）
+    }
+
+    /// TS: 本次探索不可二次陪喝 / 未入座不可陪喝
+    func testBarDrinkOncePerSearch() {
+        var s = E2SearchEngine.enterSearch(data: data, state: wonState(), outcome: .win, random: rng(0.5))
+        s = E2SearchEngine.sitOnStool(s)
+        s = E2SearchEngine.useBarDrink(data: data, state: s, random: rng(0.5)).state
+        s = E2SearchEngine.sitOnStool(s)
+        let again = E2SearchEngine.useBarDrink(data: data, state: s, random: rng(0.5))
+        if case .none = again.presentation {} else { XCTFail("expected none after used") }
+
+        let notSeated = E2SearchEngine.enterSearch(data: data, state: wonState(), outcome: .win, random: rng(0.5))
+        let r2 = E2SearchEngine.useBarDrink(data: data, state: notSeated, random: rng(0.5))
+        if case .none = r2.presentation {} else { XCTFail("expected none when not seated") }
+    }
+
+    /// TS: 语音载荷 LEVEL 分段（CheersVoice/DrinkVoice 实证）
+    func testBarDrinkVoicePhases() {
+        var s = E2SearchEngine.enterSearch(data: data, state: wonState(), outcome: .win, random: rng(0.5))
+        s = E2SearchEngine.sitOnStool(s)
+        let l1 = E2SearchEngine.useBarDrink(data: data, state: s, random: rng(0.5))
+        guard case .barDrink(let cheersKeys, let drinkKeys, _, let talkGroup) = l1.presentation else { return XCTFail() }
+        XCTAssertTrue(cheersKeys[0].hasPrefix("BATTLE_CHEERS_PHASE000_"))
+        XCTAssertTrue(drinkKeys[0].hasPrefix("BATTLE_D-HIGH_PHASE000_"))
+        XCTAssertTrue(talkGroup.hasPrefix("BAR_TALK_PHASE000_"))
+
+        var s4base = wonState()
+        s4base.levelIndex = 3
+        var s4 = E2SearchEngine.enterSearch(data: data, state: s4base, outcome: .win, random: rng(0.5))
+        s4 = E2SearchEngine.sitOnStool(s4)
+        let l4 = E2SearchEngine.useBarDrink(data: data, state: s4, random: rng(0.5))
+        guard case .barDrink(let cheers4, let drink4, _, let talk4) = l4.presentation else { return XCTFail() }
+        XCTAssertTrue(cheers4[0].hasPrefix("BATTLE_CHEERS_PHASE040_"))
+        XCTAssertTrue(drink4[0].hasPrefix("BATTLE_D-HIGH_PHASE040_"))
+        XCTAssertTrue(talk4.hasPrefix("BAR_TALK_PHASE030_"))
+    }
+
+    /// TS: 胜利推进路径：下场战斗开局双方醉意 1（@ApplyBattleStartBonus 实证）
+    func testBarDrinkAppliesOnNextBattle() {
+        var s = E2SearchEngine.enterSearch(data: data, state: wonState(roundIndex: 0), outcome: .win, random: rng(0.5))
+        s = E2SearchEngine.sitOnStool(s)
+        s = E2SearchEngine.useBarDrink(data: data, state: s, random: rng(0.5)).state
+        s = E2SearchEngine.sitOnStool(s)
+        let battle = E2SearchEngine.stoolStartBattle(data: data, state: s, random: rng(0.99))
+        XCTAssertEqual(battle.playerAlcohol, 1)
+        XCTAssertEqual(battle.bartenderAlcohol, 1)
+        XCTAssertNil(battle.barDrinkReserved) // 消费后清零
+    }
+
+    /// TS: 败北再战路径：max(trunc×0.1, 1)（推断标注）
+    func testBarDrinkRetryPathMaxWithCarry() {
+        var s = E2SearchEngine.enterSearch(data: data, state: lostState(bartenderAlcohol: 50), outcome: .lose, random: rng(0.5))
+        s.search?.scene = .bar
+        s = E2SearchEngine.sitOnStool(s)
+        s = E2SearchEngine.useBarDrink(data: data, state: s, random: rng(0.5)).state
+        s = E2SearchEngine.sitOnStool(s)
+        let battle = E2SearchEngine.stoolStartBattle(data: data, state: s, random: rng(0.99))
+        XCTAssertEqual(battle.playerAlcohol, 1)
+        XCTAssertEqual(battle.bartenderAlcohol, 5) // max(trunc(50×0.1)=5, 1)
+        XCTAssertNil(battle.barDrinkReserved)
+    }
+
 }

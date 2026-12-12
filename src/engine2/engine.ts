@@ -636,6 +636,7 @@ export function newBattle(
     fateChoicePending: false,
     hellRecallPending: false,
     hellgateChoicePending: false,
+    barDrinkReserved: null,
     log: [`ダイスの目：${diceRoll}（${roundStarter === 'player' ? '玩家' : '梵'}先手）`],
   };
 }
@@ -1834,6 +1835,15 @@ function openBattle(
     }
   }
 
+  // 「一杯つきあってよ」预约消费（CS_Search_BarDrink 注释实证：
+  // @UseBarDrink で予約し CS_Battle_Start の @ApplyBattleStartBonus で入れる ——
+  // 双方醉意 1・提案ゲージ 1 开局。预约存在时覆盖清零语义；量表本体未建模，
+  // 仅以日志呈现（标注：提案ゲージ消费语义未还原，native 黑盒）。
+  const reservation = state.barDrinkReserved;
+  const reservationLog = reservation
+    ? `一杯つきあってよ 生效：双方开局醉意 ${reservation.playerAlcohol}、提案ゲージ ${reservation.ruleProposalGauge}（CS_Search_BarDrink 实证）`
+    : null;
+
   return {
     ...state,
     phase: 'playDrinkToBoard',
@@ -1843,8 +1853,9 @@ function openBattle(
     confiscatedKeys,
     levelWinCount,
     turnCount: 1,
-    playerAlcohol: 0, // spec §2.9：玩家醉意每场清零（字节码证实）
-    bartenderAlcohol,
+    playerAlcohol: reservation ? reservation.playerAlcohol : 0, // spec §2.9：玩家醉意每场清零（字节码证实）；BarDrink 预约时由 @ApplyBattleStartBonus 覆盖为 1（CS 实证）
+    bartenderAlcohol: reservation ? Math.max(bartenderAlcohol, reservation.bartenderAlcohol) : bartenderAlcohol,
+    barDrinkReserved: null,
     bartenderLimit: computeBartenderLimit(levelIndex, roundIndex, state.difficulty),
     modifiers: mods,
     glasses: dealt.glasses,
@@ -1884,7 +1895,7 @@ function openBattle(
     // 每场重置：自灭计数/碎片吐出瞬时标记（跨场保留的 hellgate/fate/recall 待决不清 —— 它们是探索态标志）
     cooldownUseCount: 0,
     fragmentJustSpat: false,
-    log: [...state.log, logMsg, ...confiscateLogs, `ダイスの目：${diceRoll}（${roundStarter === 'player' ? '玩家' : '梵'}先手）`],
+    log: [...state.log, logMsg, ...confiscateLogs, ...(reservationLog ? [reservationLog] : []), `ダイスの目：${diceRoll}（${roundStarter === 'player' ? '玩家' : '梵'}先手）`],
   };
 }
 

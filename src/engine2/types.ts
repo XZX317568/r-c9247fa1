@@ -309,6 +309,10 @@ export type SearchState = {
   sessionViewedPoints: string[];
   /** 兔子彩蛋：本次探索已触发（每只兔子一周目一次——本次探索内防重） */
   rabbitFound: boolean;
+  /** 本次探索已读梵的资料（CS_EVENT_END07_00 @SetFamRoomDocumentsRead ——
+   *  原作注释「その探索の間だけ」即会话旗标。最终设计中该旗标不再门控 END_060
+   *  （#864 移到吧台画确认），仅作阅读记录保留） */
+  famRoomDocumentsRead: boolean;
   stool: StoolChoice;
 };
 
@@ -452,6 +456,10 @@ export type EngineState = {
   /** EVE_120 地狱之门选择支待决（CS_EVENT_120_00 实证：LEVEL3 最终胜利后持双钥坐凳时
    *  出现「続きがしたい / 扉を開けたい / 地獄を閉じたい / 探索を続ける」）。stoolStartBattle 前拦截。 */
   hellgateChoicePending: boolean;
+  /** 「一杯つきあってよ」预约（CS_Search_BarDrink 注释实证：@UseBarDrink で予約し、
+   *  CS_Battle_Start の @ApplyBattleStartBonus で入れる —— 次の試合は双方醉意 1、提案ゲージ 1 開始）。
+   *  探索中使用后写入，开新战斗时消费清零。null = 无预约。 */
+  barDrinkReserved: { playerAlcohol: number; bartenderAlcohol: number; ruleProposalGauge: number } | null;
 };
 
 export const emptyModifiers = (): RoundModifiers => ({

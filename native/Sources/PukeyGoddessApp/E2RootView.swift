@@ -959,7 +959,7 @@ struct E2RootView: View {
 
     private var sidePanel: some View {
         VStack(alignment: .leading, spacing: 14) {
-            E2GoddessView(mood: vm.goddessMood, emotionCue: vm.goddessEmotionCue, onEmotionFinished: { vm.finishEmotionCue() }, height: 170)
+            E2GoddessView(mood: vm.goddessMood, emotionCue: vm.goddessEmotionCue, onEmotionFinished: { vm.finishEmotionCue() }, height: 170, bartenderDrunkRatio: vm.state.bartenderLimit > 0 ? vm.state.bartenderAlcohol / vm.state.bartenderLimit : 0)
                 .background(E2Theme.cardFill, in: RoundedRectangle(cornerRadius: 12))
                 .accessibilityIdentifier("goddessPanel")
             E2DialogueOverlay()
@@ -974,7 +974,7 @@ struct E2RootView: View {
 
     /// iPhone 顶部横幅立绘区（素材缺失时降级为矮 emoji 行，不占太多纵向空间）
     private var goddessBanner: some View {
-        E2GoddessView(mood: vm.goddessMood, emotionCue: vm.goddessEmotionCue, onEmotionFinished: { vm.finishEmotionCue() }, height: 110)
+        E2GoddessView(mood: vm.goddessMood, emotionCue: vm.goddessEmotionCue, onEmotionFinished: { vm.finishEmotionCue() }, height: 110, bartenderDrunkRatio: vm.state.bartenderLimit > 0 ? vm.state.bartenderAlcohol / vm.state.bartenderLimit : 0)
             .background(E2Theme.cardFill, in: RoundedRectangle(cornerRadius: 12))
             .accessibilityIdentifier("goddessBanner")
     }

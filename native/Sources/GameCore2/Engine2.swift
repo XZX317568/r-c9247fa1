@@ -1706,8 +1706,13 @@ public enum Engine2 {
         }
 
         next.turnCount = 1
-        next.playerAlcohol = 0 // spec §2.9：玩家醉意每场清零（字节码证实）
-        next.bartenderAlcohol = bartenderAlcohol
+        // 「一杯つきあってよ」预约消费（CS_Search_BarDrink 注释实证：
+        // @UseBarDrink で予約し CS_Battle_Start の @ApplyBattleStartBonus で入れる ——
+        // 双方醉意 1・提案ゲージ 1 开局。预约存在时覆盖清零语义；量表本体未建模，仅日志呈现）。
+        let reservation = state.barDrinkReserved
+        next.playerAlcohol = reservation?.playerAlcohol ?? 0 // spec §2.9：玩家醉意每场清零（字节码证实）；BarDrink 预约覆盖（CS 实证）
+        next.bartenderAlcohol = reservation.map { max(bartenderAlcohol, $0.bartenderAlcohol) } ?? bartenderAlcohol
+        next.barDrinkReserved = nil
         next.bartenderLimit = computeBartenderLimit(data: data, levelIndex: levelIndex, roundIndex: roundIndex, difficulty: state.difficulty)
         next.modifiers = mods
         next.glasses = dealt.glasses
@@ -1740,6 +1745,9 @@ public enum Engine2 {
         next.winner = nil
         next.log.append(logMsg)
         next.log.append(contentsOf: confiscateLogs)
+        if let reservation {
+            next.log.append("一杯つきあってよ 生效：双方开局醉意 \(formatNumber(reservation.playerAlcohol))、提案ゲージ \(reservation.ruleProposalGauge)（CS_Search_BarDrink 实证）")
+        }
         next.log.append("ダイスの目：\(diceRoll)（\(roundStarter == .player ? "玩家" : "梵")先手）")
         return next
     }

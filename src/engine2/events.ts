@@ -137,7 +137,7 @@ export function eventsForTransition(ctx: EventTriggerContext): string[] {
       T_ENDING_010: 'EVE_020',   // END_010/败北（原作残机尽败北为 CS_EVENT_020_00 —— 实证。EVE_020 事件即该台本）
       T_ENDING_040: 'EVE_END05',   // END_040 DARLING DIED（实证）
       T_ENDING_050: 'EVE_END06',     // END_050 SELF-POLLUTION（实证）
-      T_ENDING_060: 'EVE_END07',  // END_060 PANDORA（实证 —— 见 search.ts 原创替代标注）
+      T_ENDING_060: 'EVE_END07',  // END_060 PANDORA（实证 —— END07 正统链已接通：吧台画 FEMMEART_03 确认 OK → reachPandoraEnding）
       T_ENDING_020: 'EVE_END02',     // END_020 RIVEDER LE STELLE（实证）
       T_ENDING_030: 'EVE_END03',     // END_030 COCYTUS（实证）
       T_ENDING_070: 'EVE_END08',     // END_070 BEHOLD, HELL IS WITHIN YOU（实证）

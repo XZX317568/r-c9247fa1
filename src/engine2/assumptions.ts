@@ -166,6 +166,16 @@ export const ASSUMPTIONS = {
 
   /** 探索随机灵魂点数（推断·低置信：无字节码证据，取 3 与灵魂酒吧 3 候选同量级） */
   searchRandomSoulCount: 3,
+
+  // ---------- 「一杯つきあってよ」（CS_Search_BarDrink 实证链） ----------
+
+  /** 陪酒后双方开局醉意（CS_Search_BarDrink 注释实证：
+   *  「次の試合はプレイヤー・ファムの酔い度 1、提案ゲージ 1 から始まる（@UseBarDrink で予約し、
+   *  CS_Battle_Start の @ApplyBattleStartBonus で入れる）」——数值 1 一手脚本证据·高置信）。 */
+  barDrinkBonusAlcohol: 1,
+  /** 陪酒后开局提案ゲージ（同上注释实证 =1）。引擎无提案量表本体（native 黑盒），
+   *  记录于预约并在开局消费日志呈现（不驱动规则提案逻辑 —— 标注：量表消费语义未还原）。 */
+  barDrinkBonusGauge: 1,
 };
 
 export type Assumptions = typeof ASSUMPTIONS;

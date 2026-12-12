@@ -803,12 +803,33 @@ extension E2GameViewModel {
     }
 
     /// 通用热点调查（消费次数由引擎内 effectiveCost 控制）
+    // MARK: - 探索 BGM 细分（CS 实证：Redmine #758/#881 / PAF-554/#673）
+    //
+    //  探索氛围 = 关卡 searchBgm（数据已证实：L1 bgm070/L2 bgm080/L3 bgm090/L4 bgm100/L5 bgm140；
+    //   CS_Search_DoorToBar 实证回吧台再入 bgm070 —— searchBgm 与 070 同族互证）。
+    //  凳子面谈中（選択肢を出している間）= bgm150_2（LEVEL1-3）/ bgm180（LEVEL4）/ bgm120（99番 ——
+    //   无 challenge mode 不可达）—— CS_Search_FamTalk_Normal 实证 SWITCH。
+    //  挂画回想中 = bgm160（「絵画の回想はすべて bgm160」Redmine #881 实证），结束回探索氛围。
+
+    /// 凳子面谈 BGM（CS_Search_FamTalk_Normal 实证）
+    private func famTalkBgmName(for state: E2EngineState) -> String {
+        state.levelIndex >= 3 ? "bgm180" : "bgm150_2"
+    }
+
+    /// 当前关卡的探索氛围 BGM（searchBgm 数据字段，素材缺失静默降级由 playBgm 内部处理）
+    private func playSearchAmbientBgm() {
+        let level = data.levels.indices.contains(state.levelIndex) ? data.levels[state.levelIndex] : nil
+        E2AudioManager.shared.updateSoulBarBgm(level: level)
+    }
+
     func searchInspectPoint(_ pointId: String) {
         guard state.phase == .exploring else { return }
         let asm = E2Assumptions()
         // 凳子是特殊入口（胜负选择面板）——不走通用 inspect
         if pointId == "Stool" {
             apply(E2SearchEngine.sitOnStool(state))
+            // CS_Search_FamTalk_Normal 实证：選択肢を出している間 bgm150_2/bgm180（試合開始で自動外れ）
+            E2AudioManager.shared.playBgm(named: famTalkBgmName(for: state))
             return
         }
         // 场景切换门（原作门改动线，非 DoorToBar 专用）——推断·低置信
@@ -828,10 +849,9 @@ extension E2GameViewModel {
                 searchPresentationPublished = .stairsVideo(death: true)
             } else if state.phase == .exploring && state.search?.stool.seated == true && before.search?.stool.seated != true {
                 searchPresentationPublished = .stairsVideo(death: false)
+                // 回吧台入座 = FamTalk 面谈 BGM（CS 实证：WarpPlayer 后 CS_Serach_ConfirmFinishSearch → FamTalk_Normal）
+                E2AudioManager.shared.playBgm(named: famTalkBgmName(for: state))
             }
-            return
-        case "FamRoomExit":
-            apply(E2SearchEngine.moveToScene(state, scene: .bar))
             return
         default:
             break
@@ -843,8 +863,12 @@ extension E2GameViewModel {
             searchPresentationPublished = .itemGet(keyItemAsset: keyItemAsset, titleKey: titleKey, textKey: textKey)
         case .tips:
             searchPresentationPublished = .tips
-        case .painting(let paintingId, let memoryEventId, let tipId):
-            searchPresentationPublished = .painting(paintingId: paintingId, memoryEventId: memoryEventId, tipId: tipId)
+        case .painting(let paintingId, let memoryEventId, let tipId, let confirmEventId, let triggersPandora):
+            searchPresentationPublished = .painting(paintingId: paintingId, memoryEventId: memoryEventId, tipId: tipId, confirmEventId: confirmEventId, triggersPandora: triggersPandora)
+        case .documentsChoice:
+            searchPresentationPublished = .documentsChoice
+        case .famRoomExitChoice:
+            searchPresentationPublished = .famRoomExitChoice
         case .rabbit(let coins, let memoKey):
             searchPresentationPublished = .rabbit(coins: coins, memoKey: memoKey)
         case .flavor(let text):
@@ -911,9 +935,45 @@ extension E2GameViewModel {
         }
     }
 
-    /// 关闭演出浮层
+    /// 关闭演出浮层。
+    /// 挂画回想关闭 = 「探索に戻った」时点（CS 实证）：若载荷带 FEMMEART 确认则续出示确认对话（END_060 未達なら毎回）。
     func searchDismissPresentation() {
+        if case .painting(_, _, _, let confirmEventId, let triggersPandora) = searchPresentationPublished,
+           let confirmEventId {
+            searchPresentationPublished = .paintingConfirm(confirmEventId: confirmEventId, triggersPandora: triggersPandora)
+            return
+        }
         searchPresentationPublished = .none
+    }
+
+    /// FEMMEART 确认对话 OK 落定（CS_Search_Painting_Bar：OK → CS_EVENT_END07_01 实证）。
+    /// 第 3 枚（吧台）triggersPandora=true → END_060 正统达成（EVE_END07 由结局触发器排队播放）。
+    /// 前两枚 OK 仅关闭对话（原作仅 TIPS memo 记录 —— MarkTipAcquired 已在调查时计入载荷，TIPS 列表纵贯线外仅记录）。
+    func searchConfirmPaintingDialog() {
+        guard case .paintingConfirm(_, let triggersPandora) = searchPresentationPublished else { return }
+        searchPresentationPublished = .none
+        if triggersPandora {
+            apply(E2SearchEngine.reachPandoraEnding(state))
+        }
+    }
+
+    /// 梵房间资料「読む / やめる」落定（CS_Search_FamRoomDocuments 实证）。
+    /// 読む → famRoomDocumentsRead 旗标 + PAST_020 回想浮层（END07_00：文本 PAST_020 + T_SPECIALART_000 ——
+    /// 视频资产未转换，漫画帧/表情近似，标注）。
+    func searchFamRoomDocumentsChoice(read: Bool) {
+        guard state.phase == .exploring else { return }
+        searchPresentationPublished = .none
+        apply(E2SearchEngine.famRoomDocumentsChoice(state, read: read))
+        if read {
+            searchPresentationPublished = .documentsRecall(memoryEventId: "PAST_020")
+        }
+    }
+
+    /// 梵房间内扉「バーに戻る / まだここにいる」落定（CS_Search_FamRoomExit 实证）
+    func searchFamRoomExitChoice(backToBar: Bool) {
+        guard state.phase == .exploring else { return }
+        searchPresentationPublished = .none
+        apply(E2SearchEngine.famRoomExitChoice(state, backToBar: backToBar))
     }
 
     /// 凳子胜负：发起战斗（胜推进/败再战，引擎内分派）
@@ -923,10 +983,22 @@ extension E2GameViewModel {
         apply(E2SearchEngine.stoolStartBattle(data: data, state: state, random: e2SystemRandom, asm: E2Assumptions()))
     }
 
-    /// 起身继续探索
+    /// 「一杯つきあってよ」（CS_Search_BarDrink 实证链：引擎预约下场开局 + UI 演出序列）
+    func searchBarDrink() {
+        guard state.phase == .exploring else { return }
+        let result = E2SearchEngine.useBarDrink(data: data, state: state, random: e2SystemRandom, asm: E2Assumptions())
+        guard case .barDrink(let cheersKeys, let drinkKeys, let talkKeys, let talkGroup) = result.presentation else { return }
+        apply(result.state)
+        // CS 实证：「一杯つきあってよ」分岐も先に外して探索の曲へ戻し
+        playSearchAmbientBgm()
+        searchPresentationPublished = .barDrink(cheersKeys: cheersKeys, drinkKeys: drinkKeys, talkKeys: talkKeys, talkGroup: talkGroup)
+    }
+
+    /// 起身继续探索（CS 实证：先外して探索の曲へ戻し —— FamTalk BGM → searchBgm）
     func searchStoolContinue() {
         guard state.phase == .exploring else { return }
         apply(E2SearchEngine.stoolContinueSearch(state))
+        playSearchAmbientBgm()
     }
 }
 

@@ -721,6 +721,18 @@ public struct E2NextRoundBuffs: Equatable, Codable {
     }
 }
 
+/// 「一杯つきあってよ」预约载荷（TS barDrinkReserved 镜像，CS_Search_BarDrink 实证数值）
+public struct E2BarDrinkReservation: Equatable, Codable {
+    public var playerAlcohol: Double
+    public var bartenderAlcohol: Double
+    public var ruleProposalGauge: Int
+    public init(playerAlcohol: Double, bartenderAlcohol: Double, ruleProposalGauge: Int) {
+        self.playerAlcohol = playerAlcohol
+        self.bartenderAlcohol = bartenderAlcohol
+        self.ruleProposalGauge = ruleProposalGauge
+    }
+}
+
 public struct E2EngineState: Equatable, Codable {
     public var phase: E2Phase
     public var difficulty: E2Difficulty
@@ -814,6 +826,9 @@ public struct E2EngineState: Equatable, Codable {
     public var hellRecallPending: Bool
     /// EVE_120 地狱之门选择支待决（CS_EVENT_120_00 实证：L3 双钥坐凳）
     public var hellgateChoicePending: Bool
+    /// 「一杯つきあってよ」预约（CS_Search_BarDrink 注释实证：@UseBarDrink で予約し
+    /// CS_Battle_Start の @ApplyBattleStartBonus で入れる —— 次の試合双方醉意 1・提案ゲージ 1）
+    public var barDrinkReserved: E2BarDrinkReservation?
 
     public init(phase: E2Phase, difficulty: E2Difficulty, levelIndex: Int, roundIndex: Int,
                 turnCount: Int, playerAlcohol: Double, bartenderAlcohol: Double,
@@ -837,7 +852,8 @@ public struct E2EngineState: Equatable, Codable {
                 hellgateChoicePending: Bool = false,
                 totalXP: Int = 0, battleAlcoholConsumed: Int = 0, lp: Int = 0,
                 trickUseCounts: [String: Int] = [:], selfDestructPending: Bool = false,
-                growthReport: E2LevelUpParamDiff? = nil, growthReportPending: Bool = false) {
+                growthReport: E2LevelUpParamDiff? = nil, growthReportPending: Bool = false,
+                barDrinkReserved: E2BarDrinkReservation? = nil) {
         self.phase = phase
         self.difficulty = difficulty
         self.levelIndex = levelIndex
@@ -896,7 +912,9 @@ public struct E2EngineState: Equatable, Codable {
         self.selfDestructPending = selfDestructPending
         self.growthReport = growthReport
         self.growthReportPending = growthReportPending
+        self.barDrinkReserved = barDrinkReserved
     }
+
 
     // 存档向后兼容：confiscatedKeys 为后加字段，旧存档缺失时解码为空数组而非整体失败
     public init(from decoder: Decoder) throws {
@@ -954,6 +972,7 @@ public struct E2EngineState: Equatable, Codable {
         fateChoicePending = try c.decodeIfPresent(Bool.self, forKey: .fateChoicePending) ?? false
         hellRecallPending = try c.decodeIfPresent(Bool.self, forKey: .hellRecallPending) ?? false
         hellgateChoicePending = try c.decodeIfPresent(Bool.self, forKey: .hellgateChoicePending) ?? false
+        barDrinkReserved = try c.decodeIfPresent(E2BarDrinkReservation.self, forKey: .barDrinkReserved)
         // 存档向后兼容：成长系统字段（2026-12-13 后加），旧档缺失按默认值解码
         totalXP = try c.decodeIfPresent(Int.self, forKey: .totalXP) ?? 0
         battleAlcoholConsumed = try c.decodeIfPresent(Int.self, forKey: .battleAlcoholConsumed) ?? 0
@@ -1017,18 +1036,39 @@ public struct E2SearchState: Equatable, Codable {
     public var sessionViewedPoints: [String]
     /// 兔子彩蛋：本次探索已触发
     public var rabbitFound: Bool
+    /// 本次探索已读梵的资料（CS_EVENT_END07_00 @SetFamRoomDocumentsRead —— 会话旗标「その探索の間だけ」。
+    /// 最终设计中该旗标不再门控 END_060（#864 移到吧台画确认），仅作阅读记录保留）
+    public var famRoomDocumentsRead: Bool
     public var stool: E2StoolChoice
 
     public init(scene: E2SearchScene, outcome: E2SearchOutcome, actionsLeft: Int,
                 soulSpots: [E2SoulSpot], sessionViewedPoints: [String] = [],
-                rabbitFound: Bool = false, stool: E2StoolChoice = E2StoolChoice()) {
+                rabbitFound: Bool = false, famRoomDocumentsRead: Bool = false, stool: E2StoolChoice = E2StoolChoice()) {
         self.scene = scene
         self.outcome = outcome
         self.actionsLeft = actionsLeft
         self.soulSpots = soulSpots
         self.sessionViewedPoints = sessionViewedPoints
         self.rabbitFound = rabbitFound
+        self.famRoomDocumentsRead = famRoomDocumentsRead
         self.stool = stool
+    }
+
+    // 存档向后兼容：famRoomDocumentsRead 为 END07 回想链（2026-12-12）后加字段，旧档缺失解码为 false
+    private enum CodingKeys: String, CodingKey {
+        case scene, outcome, actionsLeft, soulSpots, sessionViewedPoints, rabbitFound, famRoomDocumentsRead, stool
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        scene = try c.decode(E2SearchScene.self, forKey: .scene)
+        outcome = try c.decode(E2SearchOutcome.self, forKey: .outcome)
+        actionsLeft = try c.decode(Int.self, forKey: .actionsLeft)
+        soulSpots = try c.decodeIfPresent([E2SoulSpot].self, forKey: .soulSpots) ?? []
+        sessionViewedPoints = try c.decodeIfPresent([String].self, forKey: .sessionViewedPoints) ?? []
+        rabbitFound = try c.decodeIfPresent(Bool.self, forKey: .rabbitFound) ?? false
+        famRoomDocumentsRead = try c.decodeIfPresent(Bool.self, forKey: .famRoomDocumentsRead) ?? false
+        stool = try c.decodeIfPresent(E2StoolChoice.self, forKey: .stool) ?? E2StoolChoice()
     }
 }
 

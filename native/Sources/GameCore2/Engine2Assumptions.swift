@@ -155,6 +155,14 @@ public struct E2Assumptions {
     /// 探索随机灵魂点数（推断·低置信：无字节码证据，取 3 与灵魂酒吧 3 候选同量级）
     public var searchRandomSoulCount: Int = 3
 
+    // ---------- 「一杯つきあってよ」（CS_Search_BarDrink 实证链） ----------
+
+    /// 陪酒后双方开局醉意（CS_Search_BarDrink 注释实证：@UseBarDrink 予約 →
+    /// CS_Battle_Start @ApplyBattleStartBonus —— 醉意 1・提案ゲージ 1 开局，一手脚本证据·高置信）
+    public var barDrinkBonusAlcohol: Double = 1
+    /// 陪酒后开局提案ゲージ（同上实证 =1；量表本体未建模，仅日志呈现 —— 标注）
+    public var barDrinkBonusGauge: Int = 1
+
     public init() {}
 
     /// TS `ASSUMPTIONS` 默认值单例

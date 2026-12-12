@@ -58,7 +58,15 @@ enum E2SearchPresentationUI: Equatable {
     case none
     case itemGet(keyItemAsset: String, titleKey: String, textKey: String)
     case tips
-    case painting(paintingId: String, memoryEventId: String, tipId: String)
+    case painting(paintingId: String, memoryEventId: String, tipId: String, confirmEventId: String?, triggersPandora: Bool)
+    /// FEMMEART 确认对话（CS_Search_Painting_* ShowTutorial —— END_060 未達なら毎回）
+    case paintingConfirm(confirmEventId: String, triggersPandora: Bool)
+    /// 梵的资料「読む / やめる」两键（CS_Search_FamRoomDocuments WaitChoice 实证）
+    case documentsChoice
+    /// 读资料后的回想（CS_EVENT_END07_00：PAST_020 文本 + 回想演出）
+    case documentsRecall(memoryEventId: String)
+    /// 梵房间内扉「バーに戻る / まだここにいる」两键（CS_Search_FamRoomExit WaitChoice 实证）
+    case famRoomExitChoice
     case rabbit(coins: Int, memoKey: String)
     case flavor(text: String)
     case soulOffer(soulAsset: String)
@@ -69,6 +77,8 @@ enum E2SearchPresentationUI: Equatable {
     case soulPrayerVideo
     /// 楼梯过场 → 播完落定（normal 已入座 / death 已 gameOver）
     case stairsVideo(death: Bool)
+    /// 「一杯つきあってよ」演出序列（CS_Search_BarDrink 实证：乾杯→飲む→闲谈→回探索）
+    case barDrink(cheersKeys: [String], drinkKeys: [String], talkKeys: [String], talkGroup: String)
 }
 
 // MARK: - 主视图
@@ -300,7 +310,8 @@ struct E2SearchView: View {
         case .painting: return "🖼️"
         case .rabbit: return "🐰"
         case .stool: return "🪑"
-        case .famroom: return "📜"
+        case .famroomDocuments: return "📜"
+        case .famroomExit: return "🚪"
         case .flavor: return "🔍"
         }
     }
@@ -312,6 +323,16 @@ struct E2SearchView: View {
             Text("梵擦着杯子看过来：「要走了吗？」")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            // 「一杯つきあってよ」第三键（CS_Search_FamTalk_Normal 实证：探索 1 回に 1 度，已用则不出现）
+            if vm.state.search?.stool.barDrinkUsed == false {
+                E2PrimaryButton(
+                    title: "一杯つきあってよ —— 陪喝一杯",
+                    systemImage: "wineglass.fill", tint: .pink,
+                    accessibilityId: "btnBarDrink"
+                ) {
+                    vm.searchBarDrink()
+                }
+            }
             E2PrimaryButton(
                 title: vm.state.search?.outcome == .lose ? "勝負する —— 再战" : "勝負する —— 下一场战斗",
                 systemImage: "bolt.fill", tint: .orange,
@@ -350,8 +371,20 @@ struct E2SearchPresentationOverlay: View {
             itemGetOverlay(keyItemAsset: keyItemAsset, textKey: textKey)
         case .tips:
             tipsOverlay
-        case .painting(let paintingId, let memoryEventId, _):
-            paintingOverlay(paintingId: paintingId, memoryEventId: memoryEventId)
+        case .painting(_, let memoryEventId, _, _, _):
+            recallOverlay(title: "🖼️ 凝视挂画……", memoryEventId: memoryEventId) {
+                vm.searchDismissPresentation()
+            }
+        case .paintingConfirm(let confirmEventId, _):
+            paintingConfirmOverlay(confirmEventId: confirmEventId)
+        case .documentsChoice:
+            documentsChoiceOverlay
+        case .documentsRecall(let memoryEventId):
+            recallOverlay(title: "📜 翻开梵的资料……", memoryEventId: memoryEventId) {
+                vm.searchDismissPresentation()
+            }
+        case .famRoomExitChoice:
+            famRoomExitChoiceOverlay
         case .rabbit(let coins, _):
             rabbitOverlay(coins: coins)
         case .flavor(let text):
@@ -372,6 +405,8 @@ struct E2SearchPresentationOverlay: View {
             cutsceneOverlay(stairsVideoKind(), captionKey: "") {
                 vm.searchDismissPresentation()
             }
+        case .barDrink(let cheersKeys, let drinkKeys, let talkKeys, let talkGroup):
+            barDrinkOverlay(cheersKeys: cheersKeys, drinkKeys: drinkKeys, talkKeys: talkKeys, talkGroup: talkGroup)
         }
     }
 
@@ -516,33 +551,135 @@ struct E2SearchPresentationOverlay: View {
         }
     }
 
-    private func paintingOverlay(paintingId: String, memoryEventId: String) -> some View {
+    /// 挂画/资料回想（CS_Search_Painting_* / CS_EVENT_END07_00 实证流：
+    /// 漫画額縁内で T_SPECIALART 動画を繰り返しながら PAST 文本逐句 ——
+    /// 2D 近似：漫画帧背景 + PAST 纯字幕逐句点进（SpecialArt 视频资产未转换 —— 标注·近似）。
+    /// 原作 BGM bgm160/语音 Abyss 加工依赖音频管线未接入（标注）。
+    private func recallOverlay(title: String, memoryEventId: String, onClose: @escaping () -> Void) -> some View {
+        let lines = E2DialogueData.shared.groupEntries(memoryEventId).map { $0.zh }
         let frames = paintingComicFrames(memoryEventId)
         let img = frames.compactMap { E2MediaLoader.shared.comicFrame(named: $0) }.first
+        return E2RecallPlaybackOverlay(
+            title: title,
+            lines: lines,
+            image: img,
+            memoryEventId: memoryEventId,
+            onClose: onClose
+        )
+    }
+
+    /// FEMMEART 确认对话（CS_Search_Painting_* ShowTutorial 实证：
+    /// 三連作の印 + ダイアログ —— END_060 未達なら毎回。原文未登録シート（PAF-287 同様 MISSING），
+    /// 键名沿用 + 中文近似文案标注·推断）。
+    private func paintingConfirmOverlay(confirmEventId: String) -> some View {
+        let copy: (title: String, text: String) = {
+            switch confirmEventId {
+            case "SYS_DIALOGUE_FEMMEART_01":
+                return ("画中的少女", "TIPS 里添上了这幅画的备忘。
+画中的景象似曾相识——其余的画，还在某处等着你。
+（SYS_DIALOGUE_FEMMEART_01 · 原文未登记，近似文案标注）")
+            case "SYS_DIALOGUE_FEMMEART_02":
+                return ("第二幅画", "TIPS 里添上了这幅画的备忘。
+连锁的记忆又接上了一段。最后一幅，在吧台。
+（SYS_DIALOGUE_FEMMEART_02 · 原文未登记，近似文案标注）")
+            default:
+                return ("最后的画", "三联画齐聚了。
+TIPS 里添上了这幅画的备忘——但指尖离不开画框。
+有什么东西，正从画的另一端看过来。
+（SYS_DIALOGUE_FEMMEART_03 · 原文未登记，近似文案标注）")
+            }
+        }()
         return baseOverlay {
             VStack(spacing: 10) {
-                Text("🖼️ 凝视挂画……")
-                    .font(.caption.bold())
+                Text(copy.title)
+                    .font(.headline.bold())
                     .foregroundStyle(.purple)
-                if let img {
-                    Image(uiImage: img)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(maxHeight: 200)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                } else {
-                    Text("🖼️")
-                        .font(.system(size: 72))
-                }
-                Text("画中的景象模糊又熟悉——像是很久以前，某个阳光还暖的下午。")
+                Text(copy.text)
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.85))
                     .multilineTextAlignment(.center)
-                Text("(\(memoryEventId) · 回想 BGM bgm160 未转换，静音降级)")
-                    .font(.caption2)
-                    .foregroundStyle(.white.opacity(0.3))
-                E2PrimaryButton(title: "回过神来", accessibilityId: "btnSearchOverlayOk") {
-                    vm.searchDismissPresentation()
+                E2PrimaryButton(title: "OK", accessibilityId: "btnPaintingConfirmOk") {
+                    vm.searchConfirmPaintingDialog()
+                }
+            }
+        }
+    }
+
+    /// 梵的资料「読む / やめる」（CS_Search_FamRoomDocuments WaitChoice 实证：
+    /// 「ファムの過去について書かれた資料がある。」の黒帯は出さない —— 只出选择支。
+    /// 仮キー SYS_BAR_FAMROOM_DOCUMENTS_READ/CANCEL 原文未登记（PAF-287），中文近似标注）
+    private var documentsChoiceOverlay: some View {
+        baseOverlay {
+            VStack(spacing: 12) {
+                Text("📜 梵的资料")
+                    .font(.headline.bold())
+                    .foregroundStyle(.orange)
+                Text("桌上摊着与梵的过去有关的资料。
+翻开它，也许就再也回不到现在的关系了。")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.85))
+                    .multilineTextAlignment(.center)
+                HStack(spacing: 10) {
+                    Button {
+                        vm.searchFamRoomDocumentsChoice(read: false)
+                    } label: {
+                        Text("やめる（放下）")
+                            .font(.caption.bold())
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: 40)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.gray.opacity(0.7))
+                    .accessibilityIdentifier("btnDocumentsCancel")
+
+                    Button {
+                        vm.searchFamRoomDocumentsChoice(read: true)
+                    } label: {
+                        Text("読む（翻开）")
+                            .font(.caption.bold())
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: 40)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.orange)
+                    .accessibilityIdentifier("btnDocumentsRead")
+                }
+            }
+        }
+    }
+
+    /// 梵房间内扉「バーに戻る / まだここにいる」（CS_Search_FamRoomExit WaitChoice 实证，
+    /// EVE_090_033/036 译文已在管道。「まだここにいる」なら何もしない —— 留在房间可再调查）
+    private var famRoomExitChoiceOverlay: some View {
+        baseOverlay {
+            VStack(spacing: 12) {
+                Text("🚪 房间的内扉")
+                    .font(.headline.bold())
+                    .foregroundStyle(.teal)
+                HStack(spacing: 10) {
+                    Button {
+                        vm.searchFamRoomExitChoice(backToBar: false)
+                    } label: {
+                        Text("继续留在这里")
+                            .font(.caption.bold())
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: 40)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.gray.opacity(0.7))
+                    .accessibilityIdentifier("btnFamRoomStay")
+
+                    Button {
+                        vm.searchFamRoomExitChoice(backToBar: true)
+                    } label: {
+                        Text("返回酒吧")
+                            .font(.caption.bold())
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: 40)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.teal)
+                    .accessibilityIdentifier("btnFamRoomBackToBar")
                 }
             }
         }
@@ -699,6 +836,20 @@ struct E2SearchPresentationOverlay: View {
 
     // MARK: 通用浮层容器
 
+    // MARK: 「一杯つきあってよ」演出（CS_Search_BarDrink 实证时序：
+    //  乾杯（cheersKeys 语音+干杯表情视频）→ 飲む（Strong 喝表情+drinkKeys 语音）
+    //  → ボード両者醉意 0→1 演出（简化文本呈现）→ BarDrinkTalk 闲谈 2 句 → 暗転回探索。
+    //  时序简化标注：原作相机/暗转/グラス落下为 3D 场景演出，2D 适配保留「表情视频+语音+文本」主序列。
+    //  素材缺失（keyed 未烘焙）时跳过视频段，语音/文本不受影响 —— 降级标注。）
+
+    private func barDrinkOverlay(cheersKeys: [String], drinkKeys: [String],
+                                 talkKeys: [String], talkGroup: String) -> some View {
+        E2BarDrinkOverlayView(cheersKeys: cheersKeys, drinkKeys: drinkKeys,
+                              talkKeys: talkKeys, talkGroup: talkGroup) {
+            vm.searchDismissPresentation()
+        }
+    }
+
     private func baseOverlay<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         ZStack {
             Color.black.opacity(0.65)
@@ -713,6 +864,262 @@ struct E2SearchPresentationOverlay: View {
                     .shadow(radius: 20)
             }
             .padding()
+        }
+    }
+}
+
+// MARK: - 「一杯つきあってよ」演出序列视图（CS_Search_BarDrink + CheersVoice/DrinkVoice + BarDrinkTalk 实证）
+//
+//  步骤机（原作 CS 时序的 2D 适配，简化标注）：
+//   1. cheers：干杯表情视频（fam-emotion-mapping battle_cheer_normal，中置信）+ cheersKeys 语音同步起
+//   2. drink ：喝强酒表情视频（battle_drink_strong，高置信）+ drinkKeys 语音（原作 0.22s SE+2.2s 语音时序简化同时起）
+//   3. board ：ボード両者醉意 0→1・提案ゲージ+1 的文本演出（原作 BoardDrinkPreview —— 数值仅演出，引擎预约已写）
+//   4. talk  ：BarDrinkTalk 闲谈 2 句（语音+字幕，dialogueData zh 文本）
+//   5. 完成   ：回探索（引擎已 seated=false —— 不回選択肢，Redmine #704 リテイク实证）
+//  视频素材缺失（keyed 未烘焙）时该步立即跳过（降级标注）；语音缺失自动静音字幕（DialoguePlayer 既有降级）。
+
+private struct E2BarDrinkOverlayView: View {
+    let cheersKeys: [String]
+    let drinkKeys: [String]
+    let talkKeys: [String]
+    let talkGroup: String
+    let onDone: () -> Void
+
+    private enum Step { case cheers, drink, board, talk, done }
+    @State private var step: Step = .cheers
+    @State private var talkIndex = 0
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.72).ignoresSafeArea()
+            VStack(spacing: 12) {
+                Text(stepTitle)
+                    .font(.caption.bold())
+                    .foregroundStyle(.pink)
+                emotionStage
+                Text(stepCaption)
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.85))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                if step == .board || step == .talk || allMediaMissing {
+                    E2PrimaryButton(title: step == .talk ? "（回到探索）" : "继续", accessibilityId: "btnBarDrinkNext") {
+                        advance()
+                    }
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: 340)
+            .background(Color(red: 0.09, green: 0.05, blue: 0.08), in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(.white.opacity(0.15), lineWidth: 1))
+            .shadow(radius: 20)
+            .padding()
+        }
+        .onAppear { startStep() }
+    }
+
+    /// 视频素材是否全缺（此时退化为纯文本点击序列）
+    private var allMediaMissing: Bool {
+        E2MediaLoader.shared.famEmotionMovieURL(semantic: "cheer") == nil
+            && E2MediaLoader.shared.famEmotionMovieURL(semantic: "drink_strong") == nil
+    }
+
+    private var stepTitle: String {
+        switch step {
+        case .cheers: return "🍻 一杯つきあってよ —— 乾杯"
+        case .drink: return "🍸 一饮而尽"
+        case .board: return "🍶 醉意微升"
+        case .talk: return "💬 吧台闲谈"
+        case .done: return ""
+        }
+    }
+
+    private var stepCaption: String {
+        switch step {
+        case .cheers:
+            return captionForKeys(cheersKeys) ?? "梵把杯子推了过来：「就一杯哦」"
+        case .drink:
+            return captionForKeys(drinkKeys) ?? "度数只有 1。梵陪你一口喝干——脸上却泛起了红晕。"
+        case .board:
+            return "玻璃杯底见底。牌桌上的数字轻轻跳动：醉意 0 → 1，提案ゲージ 0 → 1。（下一场战斗双方以醉意 1 开局 —— CS_Search_BarDrink 实证）"
+        case .talk:
+            return talkIndex < talkKeys.count ? (captionForKeys([talkKeys[talkIndex]]) ?? "……") : "……"
+        case .done:
+            return ""
+        }
+    }
+
+    @ViewBuilder
+    private var emotionStage: some View {
+        let semantic: String? = {
+            switch step {
+            case .cheers: return "cheer"
+            case .drink: return "drink_strong"
+            default: return nil
+            }
+        }()
+        if let semantic, let url = E2MediaLoader.shared.famEmotionMovieURL(semantic: semantic) {
+            E2EmotionLayerView(urls: [url], mode: .once) {
+                advance()
+            }
+            .frame(height: 180)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        } else if step == .cheers || step == .drink {
+            // 素材缺失降级：emoji 一瞬 + 可点击推进（语音照播）
+            Text(step == .cheers ? "🍻" : "🍸")
+                .font(.system(size: 64))
+                .frame(height: 180)
+        }
+    }
+
+    private func captionForKeys(_ keys: [String]) -> String? {
+        keys.compactMap { E2DialogueData.shared.entry($0)?.zh }.first
+    }
+
+    private func startStep() {
+        // 原作：乾杯/喝后语音由独立台本流触发（CS_Search_BarDrink_CheersVoice/DrinkVoice）
+        switch step {
+        case .cheers:
+            enqueueVoice(cheersKeys, source: "bardrink_cheers")
+        case .drink:
+            enqueueVoice(drinkKeys, source: "bardrink_drink")
+        case .talk:
+            if talkIndex < talkKeys.count {
+                enqueueVoice([talkKeys[talkIndex]], source: "bardrink_talk:\(talkGroup)")
+            }
+        default:
+            break
+        }
+        // 无视频可播的步骤（或视频缺失）依赖按钮推进；有视频的由 onFinish 推进 ——
+        // 但 cheers/drink 素材缺失时 emoji 不出按钮推进会卡死，此处用延时兜底（降级标注）：
+        if (step == .cheers || step == .drink) && !allMediaMissing {
+            let semantic = step == .cheers ? "cheer" : "drink_strong"
+            if E2MediaLoader.shared.famEmotionMovieURL(semantic: semantic) == nil {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { advance() }
+            }
+        }
+    }
+
+    private func enqueueVoice(_ keys: [String], source: String) {
+        guard !keys.isEmpty else { return }
+        E2DialoguePlayer.shared.enqueue(E2DialogueCue(source: source, keys: keys))
+    }
+
+    private func advance() {
+        switch step {
+        case .cheers:
+            step = .drink
+            startStep()
+        case .drink:
+            step = .board
+        case .board:
+            if talkKeys.isEmpty {
+                step = .done
+                onDone()
+            } else {
+                step = .talk
+                talkIndex = 0
+                startStep()
+            }
+        case .talk:
+            if talkIndex + 1 < talkKeys.count {
+                talkIndex += 1
+                startStep()
+            } else {
+                step = .done
+                onDone()
+            }
+        case .done:
+            onDone()
+        }
+    }
+}
+
+// MARK: - 回想播放浮层（END07 回想链 —— CS_EVENT_END07_00 / CS_Search_Painting_* 实证流）
+
+/// PAST 回想逐句播放（原作：額縁の中で T_SPECIALART 動画を繰り返しながら PAST 文本 —— 画面概要資料 P74/75）。
+/// 2D 适配近似（标注）：
+///  - T_SPECIALART_000/010/020 循环视频资产未转换 → 漫画帧静格 + 呼吸动效替代
+///  - 「回想のセリフ（PAST_）はボイスを鳴らさない」（Redmine #819 实证）→ 纯字幕即为正统呈现
+///  - 原作位置指定（文の上下真ん中 47.x —— 3D 額縁坐标系）在 2D 弹层中简化为底部居中
+///  - bgm160/Abyss 语音加工依赖音频管线（未接入 —— 沿用探索 BGM，标注）
+struct E2RecallPlaybackOverlay: View {
+    let title: String
+    let lines: [String]
+    let image: UIImage?
+    let memoryEventId: String
+    let onClose: () -> Void
+
+    @State private var lineIndex = 0
+    @State private var breathing = false
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.85)
+                .ignoresSafeArea()
+            VStack(spacing: 12) {
+                Text(title)
+                    .font(.caption.bold())
+                    .foregroundStyle(.purple.opacity(0.9))
+                // 額縁近似：漫画帧 + 缓慢呼吸缩放（循环视频降级 —— 标注）
+                ZStack {
+                    if let image {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxHeight: 220)
+                            .scaleEffect(breathing ? 1.03 : 1.0)
+                            .animation(.easeInOut(duration: 3.2).repeatForever(autoreverses: true), value: breathing)
+                            .onAppear { breathing = true }
+                    } else {
+                        Text("🖼️")
+                            .font(.system(size: 72))
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(.yellow.opacity(0.35), lineWidth: 3))
+
+                // PAST 逐句（点击推进；文の位置は上下真ん中 —— 原作坐标系简化为居中，标注）
+                Group {
+                    if lineIndex < lines.count {
+                        Text(lines[lineIndex])
+                            .font(.subheadline)
+                            .foregroundStyle(.white.opacity(0.95))
+                            .multilineTextAlignment(.center)
+                            .frame(minHeight: 60)
+                            .id(lineIndex) // 句切换重排
+                            .transition(.opacity)
+                    } else {
+                        Text("——回想散去。")
+                            .font(.caption)
+                            .foregroundStyle(.white.opacity(0.5))
+                            .frame(minHeight: 60)
+                    }
+                }
+                .animation(.easeInOut(duration: 0.25), value: lineIndex)
+
+                if lineIndex < lines.count {
+                    Text("轻触继续（\(lineIndex + 1)/\(lines.count)）")
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.35))
+                } else {
+                    E2PrimaryButton(title: "回过神来", accessibilityId: "btnRecallClose") {
+                        onClose()
+                    }
+                }
+                Text("(\(memoryEventId) · T_SPECIALART 视频资产未转换，漫画帧近似)")
+                    .font(.caption2)
+                    .foregroundStyle(.white.opacity(0.2))
+            }
+            .padding(16)
+            .frame(maxWidth: 340)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                // 逐句推进（原作 DialogueNoVoice 点击次へ —— 同语义）
+                if lineIndex < lines.count {
+                    lineIndex += 1
+                }
+            }
         }
     }
 }

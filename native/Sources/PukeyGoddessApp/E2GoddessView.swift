@@ -54,11 +54,19 @@ struct E2GoddessView: View {
     var onEmotionFinished: (() -> Void)?
     /// 立绘区高度（iPad 右栏与 iPhone 横幅用不同尺寸）
     var height: CGFloat = 150
+    /// 梵醉意占上限比例（0~1，VM 注入）。puke_warning 前兆循环接入条件：
+    /// ≥0.6 阈值档（任务决策·推断 —— 原作无 CS/字节码证据，fam-emotion-mapping video_044
+    /// 「捂嘴强忍循环」bestUse=呕吐前兆插入/高醉意警戒 为素材语义级证据，触发频率为移植推断）。
+    var bartenderDrunkRatio: Double = 0
 
     @StateObject private var player = E2FlipbookPlayer()
     /// 待机循环池（首次进入 standby 且素材已烘焙时随机抽取乱序；进入后固定轮换）。
     /// 低电量模式不使用视频（AVPlayer 硬解持续耗电，退回 flipbook 降级链）。
     @State private var idleVideoURLs: [URL] = []
+    /// puke_warning 前兆循环展示中（video_044 捂嘴强忍，1s 循环段 —— 叠在待机层上短暂展示）
+    @State private var pukeWarningActive = false
+    /// 前兆抽查计时器（5s 一档 · 25% 概率 —— 推断：原作无证据，取「偶发可见不喧宾夺主」节奏）
+    @State private var pukeWarningTimer: Timer?
 
     /// 低电量模式：视频路径整体关闭（性能约束——省电模式降级 flipbook/emoji）
     private var lowPowerMode: Bool {
@@ -103,11 +111,21 @@ struct E2GoddessView: View {
                 // 待机活立绘：STANDBY 循环池轮换（video_014~028+030 乱序循环；
                 // 首尾帧连续性实测近似无缝——手绘 idle 轻微摆动被循环衔接掩盖，
                 // 且池轮换天然分散注意力，见 docs/表情视频接入报告）
-                E2EmotionLayerView(urls: idleVideoURLs, mode: .loop)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: height)
-                    .clipped()
-                    .accessibilityLabel("梵的待机动画")
+                ZStack {
+                    E2EmotionLayerView(urls: idleVideoURLs, mode: .loop)
+                    // puke_warning 呕吐前兆（video_044 捂嘴强忍循环，fam-emotion-mapping 中置信语义；
+                    // 触发条件为移植推断：醉意 ≥0.6 时每 5s 25% 偶发，展示 2.4s 后回待机——
+                    // 原作触发节奏无 CS/字节码证据，标注推断）
+                    if pukeWarningActive,
+                       let warnURL = E2MediaLoader.shared.famEmotionMovieURL(semantic: "puke_warning") {
+                        E2EmotionLayerView(urls: [warnURL], mode: .loop)
+                            .transition(.opacity)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: height)
+                .clipped()
+                .accessibilityLabel("梵的待机动画")
             }
         }
         .frame(maxWidth: .infinity)
@@ -116,9 +134,33 @@ struct E2GoddessView: View {
             player.play(mood: mood)
             prepareIdlePool()
             finishEmotionIfMissing()
+            startPukeWarningTimer()
+        }
+        .onDisappear {
+            pukeWarningTimer?.invalidate()
+            pukeWarningTimer = nil
         }
         .onChange(of: mood) { _, newMood in player.play(mood: newMood) }
         .onChange(of: emotionCue) { _, _ in finishEmotionIfMissing() }
+    }
+
+    /// puke_warning 前兆抽查（条件/频率均为移植推断 —— 原作无证据）：
+    /// 醉意 ≥0.6 且待机展示中，每 5s 25% 概率展示 2.4s 捂嘴强忍循环。
+    /// 素材缺失时静默不触发（famEmotionMovieURL 返回 nil —— 降级约束）。
+    private func startPukeWarningTimer() {
+        pukeWarningTimer?.invalidate()
+        pukeWarningTimer = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: true) { _ in
+            Task { @MainActor in
+                guard bartenderDrunkRatio >= 0.6, mood == .standby, emotionCue == nil,
+                      !lowPowerMode, !pukeWarningActive,
+                      E2MediaLoader.shared.famEmotionMovieURL(semantic: "puke_warning") != nil else { return }
+                guard Double.random(in: 0..<1) < 0.25 else { return }
+                withAnimation(.easeInOut(duration: 0.25)) { pukeWarningActive = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) {
+                    withAnimation(.easeInOut(duration: 0.25)) { pukeWarningActive = false }
+                }
+            }
+        }
     }
 
     /// 待机池准备：只取已烘焙 keyed 的（loader 已过滤）；乱序一次固定（每次进入 standby 不重洗，
