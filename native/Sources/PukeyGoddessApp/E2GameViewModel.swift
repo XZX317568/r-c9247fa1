@@ -23,6 +23,17 @@ final class E2GameViewModel: ObservableObject {
     @Published private(set) var hasRun = false
     /// spec §6.5 探索模式演出浮层状态（E2SearchPresentationOverlay 驱动）
     @Published private(set) var searchPresentationPublished: E2SearchPresentationUI = .none
+    /// 梵爆杯胜利演出待播（T_PRERENDER_PUKEY_CORRIDO 合成场景 mp4）。
+    /// 触发时机：BustBartender 胜利进入 continueOrLeave/tpCardChoice/discardMode 的
+    /// 那个状态转移（log 出现「梵醉倒！胜利」首帧）。UI 播完或跳过调 dismissBustCutscene()。
+    @Published private(set) var pendingBustCutscene: Bool = false
+    /// 爆杯演出去重：同一行胜利日志只播一次（跨局/跨次胜利日志行含金额必然不同，天然区分）
+    private var lastBustCutsceneLogLine: String?
+
+    /// UI 播完/跳过爆杯演出后调用（幂等）
+    func dismissBustCutscene() {
+        pendingBustCutscene = false
+    }
 
     /// 剧情事件播放协调器（UI 层驱动；触发逻辑在此 VM，队列状态机镜像 TS EventQueue）
     let eventController = E2EventPlayerController()
@@ -89,6 +100,13 @@ final class E2GameViewModel: ObservableObject {
         state = newState
         saveStore.save(newState)
         saveStore.saveEndings(newState.unlockedEndings)
+        // 梵爆杯瞬间（spec §2.10 BustBartender）：胜利日志行首次出现 → 挂起胜利演出。
+        // 素材缺失时 prerenderedMovieURL 为 nil，UI 层静默降级直接 dismiss（绝不阻塞流程）。
+        if let lastLog = newState.log.last, lastLog.contains("梵醉倒！胜利"),
+           lastLog != lastBustCutsceneLogLine {
+            lastBustCutsceneLogLine = lastLog
+            pendingBustCutscene = true
+        }
         syncMediaPresentation(from: newState)
         syncStoryEvents(prevPhase: prevPhase, newState: newState)
     }

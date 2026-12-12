@@ -11,8 +11,10 @@
 //   - 降级链：keyed 烘焙版缺失 → 绿幕类不播（prayer_soul）或回退原版
 //     （prayer_crime/punishment 绿幕仅开头数帧）→ 视频整体缺失 → 调用方走
 //     漫画帧/emoji 现有降级路径，绝不阻塞流程。
-//   - 音频：mp4 内嵌 AAC 为静音占位（真音频在 prerender/*.binka 裸流，未解码
-//     ——另行研究）。本播放器显式静音，演出期间由 BGM/SE 层负责声音。
+//   - 音频：mp4 内嵌 AAC 原为静音占位；2025-12-13 真音频攻克后（prerender-audio
+//     的 Bink Audio 解码产物）已用 ffmpeg 离线 mux 回容器生成 video_NNN_av.mp4，
+//     加载器优先探测 _av 后缀。本播放器**不再静音**——容器内音轨是什么就播什么，
+//     无声原文件（旧侧载）自然静音，mux 版自带演出音频，零播放端分支。
 //
 //  交互：点击跳过 + 播放完成回调，均可到达 onFinish（幂等，只触发一次）。
 //
@@ -77,8 +79,10 @@ struct E2CutsceneVideoOverlay: View {
     }
 }
 
-/// AVPlayerLayer 包装（缩放 aspectFit，显式静音——内嵌 AAC 全是静音占位，
-/// 真音频在未解码的 binka 流里，演出声场交给 BGM/SE 层）。
+/// AVPlayerLayer 包装（缩放 aspectFit）。音频不再显式静音：_av mux 版自带演出
+/// 音轨（离线 ffmpeg 合成），无声原文件天然静音，两种文件零分支处理。
+/// 需要遵守系统静音开关时 AVPlayer 默认行为即为正确行为（playback 会话类别由
+/// app 层 audio session 配置统一控制）。
 private struct E2PlayerLayerView: UIViewRepresentable {
     let url: URL
     var onFinish: () -> Void
@@ -88,7 +92,6 @@ private struct E2PlayerLayerView: UIViewRepresentable {
         let view = E2PlayerUIView()
         let item = AVPlayerItem(url: url)
         let player = AVPlayer(playerItem: item)
-        player.isMuted = true
         view.playerLayer.player = player
         view.playerLayer.videoGravity = .resizeAspect
 

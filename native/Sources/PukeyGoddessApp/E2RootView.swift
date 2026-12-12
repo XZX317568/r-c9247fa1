@@ -89,6 +89,19 @@ struct E2RootView: View {
                 E2SearchPresentationOverlay(vm: vm)
             }
 
+            // 梵爆杯胜利演出（T_PRERENDER_PUKEY_CORRIDO 合成场景 mp4，audio 已 mux 为 _av）。
+            // 素材缺失静默降级：立即 dismiss 不阻塞 continueOrLeave 面板。
+            if vm.pendingBustCutscene {
+                if let url = E2MediaLoader.shared.prerenderedMovieURL(semantic: "bartender_bust") {
+                    E2CutsceneVideoOverlay(url: url) {
+                        vm.dismissBustCutscene()
+                    }
+                } else {
+                    Color.black.opacity(0.001)
+                        .onAppear { vm.dismissBustCutscene() }
+                }
+            }
+
             // 剧情事件全屏播放层（开场/首胜/结局等一次性事件；缺失素材静默降级）
             E2EventPlayerView(controller: vm.eventController)
         }

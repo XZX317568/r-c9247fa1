@@ -199,8 +199,19 @@ final class E2MediaLoader {
 
     /// 视频文件 URL（movies/<name>.mp4，h264 预渲染，iOS 原生可播放）。
     /// 文件名映射在调用方维护（原作视频 carve 文件名为 video_NNN.mp4）。
+    /// 音频合成版：tools/convert_media_batch.sh 离线 ffmpeg 把 prerender-audio 的
+    /// 解码 m4a mux 进 mp4 替换静音占位轨，产物 video_NNN_av.mp4。探测优先 _av 后缀，
+    /// 缺失降级无声原文件（播放端零改动——AVPlayer 只吃容器内音轨）。
     func movieURL(name: String) -> URL? {
         guard isAvailable else { return nil }
+        // 已含 _keyed/_av 后缀的名字不再叠加 _av 探测（避免 video_083_av_av 这种双重后缀，
+        // 但 video_083_keyed → video_083_keyed_av 是合法组合，下面特判处理）
+        if !name.hasSuffix("_av") {
+            let avName = name + "_av"
+            let avURL = mediaRoot.appendingPathComponent("movies", isDirectory: true)
+                .appendingPathComponent(avName + ".mp4")
+            if FileManager.default.fileExists(atPath: avURL.path) { return avURL }
+        }
         let url = mediaRoot.appendingPathComponent("movies", isDirectory: true)
             .appendingPathComponent(name + ".mp4")
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
@@ -220,13 +231,19 @@ final class E2MediaLoader {
         "prayer_soul": "video_079",
         "stairs_normal": "video_008",
         "stairs_death": "video_009",
+        // 梵爆杯胜利演出：video_005（紫光舞台版）/006（红调差分）1920x1080 已合成场景
+        // （无绿幕）。映射置信度中等——时长 2.33s 与 T_PRERENDER_PUKEY_CORRIDO 精确吻合，
+        // 且 DA_ComicMovie_PukeyCorrido 以 BCS_FamAnimationDataAsset 在战斗中由
+        // Fam 演出系统播放（原作爆杯女神反应）；语义最终确认待真机验证（推断·中置信）。
+        "bartender_bust": "video_005",
+        "bartender_bust_variant": "video_006",
     ]
 
     /// 需要绿幕抠像烘焙的语义（`movies/video_NNN_keyed.mp4` 优先；缺失时降级规则因语义而异）
     static let greenscreenSemantics: Set<String> = ["prayer_soul", "prayer_crime", "prayer_punishment"]
 
-    /// 按语义解析演出视频 URL。策略：
-    ///  - keyed 烘焙版（video_NNN_keyed.mp4）存在 → 用它（绿幕已替换为黑底）
+    /// 按语义解析演出视频 URL。策略（movieURL 内部对每个名字再做 _av 优先探测）：
+    ///  - 优先级链：`_keyed_av` → `_keyed` → `_av` → 原版无声
     ///  - 绿幕类视频无 keyed 版：
     ///      prayer_crime/punishment 回退原版（绿幕仅开头数帧，中段背景画可接受，标注降级）
     ///      prayer_soul 不回退（全程绿幕无法看）→ nil 走漫画帧降级

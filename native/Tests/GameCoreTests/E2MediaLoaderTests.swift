@@ -179,71 +179,7 @@ final class E2MediaLoaderTests: XCTestCase {
         XCTAssertNotNil(level0!.searchBgm, "关卡 1 应有 searchBgm（灵魂酒吧）")
     }
 
-    // MARK: - P0 预渲染演出视频（movies/video_NNN[_keyed].mp4）
-
-    /// 写入一个合成 mp4 占位文件（loader 只做存在性探测，解码归 AVPlayer）
-    private func writeFakeMovie(named name: String) {
-        let dir = makeMediaDir("movies")
-        // 最小 ftyp box，形似 mp4（内容无关紧要，loader 不解码）
-        var data = Data([0x00, 0x00, 0x00, 0x18])
-        data.append(contentsOf: "ftypisom".utf8)
-        data.append(contentsOf: [0x00, 0x00, 0x00, 0x00])
-        data.append(contentsOf: "isommp42".utf8)
-        try? data.write(to: dir.appendingPathComponent(name + ".mp4"))
-    }
-
-    func testMovieMissingWhenMediaAbsent() {
-        let missing = E2MediaLoader(rootOverride: tempRoot.appendingPathComponent("nope", isDirectory: true))
-        XCTAssertNil(missing.movieURL(name: "video_008"))
-        XCTAssertNil(missing.prerenderedMovieURL(semantic: "stairs_normal"))
-    }
-
-    func testMovieMissingWhenFileAbsent() {
-        // media 根存在但 mp4 未侧载 → nil（UI 走漫画帧/跳过降级）
-        XCTAssertNil(loader.movieURL(name: "video_008"))
-        XCTAssertNil(loader.prerenderedMovieURL(semantic: "stairs_normal"))
-        XCTAssertNil(loader.prerenderedMovieURL(semantic: "prayer_crime"))
-    }
-
-    func testNonGreenscreenSemanticUsesOriginal() {
-        // 楼梯视频无绿幕：原版直接可用
-        writeFakeMovie(named: "video_008")
-        let url = loader.prerenderedMovieURL(semantic: "stairs_normal")
-        XCTAssertNotNil(url)
-        XCTAssertTrue(url!.lastPathComponent == "video_008.mp4")
-    }
-
-    func testKeyedVersionPreferredWhenPresent() {
-        // keyed 烘焙版存在时优先于原版
-        writeFakeMovie(named: "video_008")
-        writeFakeMovie(named: "video_008_keyed")
-        let url = loader.prerenderedMovieURL(semantic: "stairs_normal")
-        XCTAssertTrue(url!.lastPathComponent == "video_008_keyed.mp4")
-    }
-
-    func testPrayerSoulRequiresKeyedVersion() {
-        // prayer_soul 全程绿幕：只有原版时不可播（避免绿幕直接暴露给玩家）
-        writeFakeMovie(named: "video_079")
-        XCTAssertNil(loader.prerenderedMovieURL(semantic: "prayer_soul"))
-        // keyed 烘焙后可播
-        writeFakeMovie(named: "video_079_keyed")
-        let url = loader.prerenderedMovieURL(semantic: "prayer_soul")
-        XCTAssertTrue(url!.lastPathComponent == "video_079_keyed.mp4")
-    }
-
-    func testPrayerKeysFallbackToOriginal() {
-        // crime/punishment 绿幕仅开头数帧、中段切入插画背景：无 keyed 版时回退原版（标注降级）
-        writeFakeMovie(named: "video_083")
-        writeFakeMovie(named: "video_084")
-        XCTAssertTrue(loader.prerenderedMovieURL(semantic: "prayer_crime")!.lastPathComponent == "video_083.mp4")
-        XCTAssertTrue(loader.prerenderedMovieURL(semantic: "prayer_punishment")!.lastPathComponent == "video_084.mp4")
-        // keyed 版出现后立即切换
-        writeFakeMovie(named: "video_083_keyed")
-        XCTAssertTrue(loader.prerenderedMovieURL(semantic: "prayer_crime")!.lastPathComponent == "video_083_keyed.mp4")
-    }
-
-    func testUnknownSemanticReturnsNil() {
-        writeFakeMovie(named: "video_008")
-        XCTAssertNil(loader.prerenderedMovieURL(semantic: "nonexistent"))
-    }
+    // MARK: - P0 预渲染演出视频
+    // 视频探测测试已迁移至 E2MovieLoaderTests.swift（纯 FileManager 逻辑，
+    // 不依赖 UIKit，Windows 本地验证链也可跑——本文件因图像解码依赖被 Windows 排除）。
 }
