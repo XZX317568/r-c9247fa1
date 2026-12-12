@@ -95,8 +95,18 @@ public struct E2Assumptions {
     public var cooldownTrickAsset: String = "DA_SkillItemV2_0003"
     /// 呕吐之吻卡资产 —— 碎片吐出胜利方式判定（CS_EVENT_GoddessFragment_00 实证）
     public var pukeyKissTrickAsset: String = "DA_SkillItemV2_0009"
-    /// END06 自灭触发次数（CS 注释实证「1 試合で 3 回」）
+    /// END06 自灭触发次数（CS 注释实证「1 試合で 3 回」；
+    /// native reverse §23：min(16, DA_MainGameRule.SelfDestructUseCount=3) —— 数据驱动优先，此为兜底）
     public var cooldownSelfDestructCount: Int = 3
+
+    /// reverse §21 LP 消费场景（推断·中置信 —— native 消费点未证实，「LP>0 判定在调用方」实证）：
+    /// 爆杯免败 —— 玩家单方醉倒且残机 >0 时，扣 1 LP 免除败北、醉意压回上限半数继续战斗。
+    public var lpRevivesOnBust: Bool = true
+    /// reverse §21 LP 消费场景（推断·低置信，默认关闭）：败北再战消耗 1 残机。
+    /// 默认 false —— L1 表值 LP=0（数据已证实），若再战强制耗残机则 L1 玩家一败即终局，与原作循环矛盾。
+    public var lpCostsRetry: Bool = false
+    /// reverse §21 LP 消费场景（推断·低置信）：END05 楼梯摔死抽中时，残机 >0 则扣 1 免死继续回吧台。
+    public var lpSavesFromTripDeath: Bool = true
 
     // MARK: - 实现补充假设（字节码无直接证据的小决策）
 

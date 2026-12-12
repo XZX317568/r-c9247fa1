@@ -567,14 +567,14 @@ final class Engine2Tests: XCTestCase {
         XCTAssertEqual(after.discardReturnPhase, .continueOrLeave)
     }
 
-    /// reverse §10：手牌上限等级表 L1=2, L2-5=3, L6-10=4, L11+=5
+    /// reverse §10：手牌上限等级表 L1=2, L2-5=3, L6-10=4, L11+=5（DT 数据已证实，L20=7）
     func testHandLimitLevelTable() {
-        XCTAssertEqual(Engine2.handLimitForLevel(1), 2)
-        XCTAssertEqual(Engine2.handLimitForLevel(2), 3)
-        XCTAssertEqual(Engine2.handLimitForLevel(5), 3)
-        XCTAssertEqual(Engine2.handLimitForLevel(6), 4)
-        XCTAssertEqual(Engine2.handLimitForLevel(10), 4)
-        XCTAssertEqual(Engine2.handLimitForLevel(11), 5)
+        XCTAssertEqual(Engine2.handLimitForLevel(data: data, level: 1), 2)
+        XCTAssertEqual(Engine2.handLimitForLevel(data: data, level: 2), 3)
+        XCTAssertEqual(Engine2.handLimitForLevel(data: data, level: 5), 3)
+        XCTAssertEqual(Engine2.handLimitForLevel(data: data, level: 6), 4)
+        XCTAssertEqual(Engine2.handLimitForLevel(data: data, level: 10), 4)
+        XCTAssertEqual(Engine2.handLimitForLevel(data: data, level: 11), 5)
     }
 
     /// TS: 弃牌不足上限时保持 discardMode

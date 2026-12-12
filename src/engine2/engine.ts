@@ -15,8 +15,13 @@ import {
   initialAlcoholMax,
   initialUnlockedDrinks,
   levels,
+  maxPlayerLevel,
+  playerLevelByLevel,
+  playerLevels,
   playerSkillByAsset,
   playerSkills,
+  selfDestructTrickAsset,
+  selfDestructUseCount,
   soulByAsset,
   souls,
   transformRules,
@@ -26,7 +31,9 @@ import type {
   EngineState,
   Glass,
   HandCard,
+  LevelUpParamDiff,
   NextRoundBuffs,
+  PlayerLevelRow,
   RandomFn,
   RoundModifiers,
 } from './types';
@@ -106,14 +113,164 @@ export function playerLimit(state: EngineState): number {
   return state.playerLimitBase + bonus;
 }
 
-/** reverse §10（A10 裁决）：手牌上限 = DT_PlayerLevelStatus 等级表（L1=2, L2-5=3, L6-10=4, L11+=5）
- *  + 灵魂 HandLimitBonus 加法叠加（+0x234 + +0x250 反汇编直读）。
- *  实现注：玩家等级升级系统未接入，state.playerLevel 暂恒 1。 */
+/** reverse §25 GetHandLimit / §10（A10 裁决）：手牌上限 = DT_PlayerLevelStatus 等级表
+ *  （数据已证实：L1=2 / L2-5=3 / L6-10=4 / L11-15=5 / L16-19=6 / L20=7）
+ *  + 灵魂 HandLimitBonus 加法叠加（+0x234 + +0x250 反汇编直读）。 */
 export function handLimitForLevel(level: number): number {
-  if (level <= 1) return 2;
-  if (level <= 5) return 3;
-  if (level <= 10) return 4;
-  return 5;
+  const row = levelRow(level);
+  // 表缺失兜底沿用旧曲线（native 表缺失默认 20 级但行数据无源 —— 实现补充假设）
+  if (!row) {
+    if (level <= 1) return 2;
+    if (level <= 5) return 3;
+    if (level <= 10) return 4;
+    if (level <= 15) return 5;
+    if (level <= 19) return 6;
+    return 7;
+  }
+  return row.handLimit;
+}
+
+// ---------- reverse §20/§21/§25：玩家成长系统 ----------
+
+/** reverse §20.3 GetMaxPlayerLevel：表行数驱动，表缺失默认 20（实证），clamp [1, max] */
+export function levelRow(level: number): PlayerLevelRow | undefined {
+  return playerLevelByLevel.get(Math.max(1, Math.min(maxPlayerLevel, level)));
+}
+
+/** reverse §20.2 xpCost 选择（实证直读）：困难/挑战用 row[+0xc] 列，负数回退 row[+8] 普通列 */
+export function xpCostOfLevel(level: number, hard: boolean): number {
+  const row = levelRow(level);
+  if (!row) return 0;
+  if (hard && row.xpToThisLevelHard >= 0) return row.xpToThisLevelHard;
+  return row.xpToThisLevel;
+}
+
+/** reverse §20.3 GetXPToNextLevel（实证）：累计 Σ xpCost(1..playerLevel) + xpCost(playerLevel+1) − totalXP */
+export function xpToNextLevel(playerLevel: number, totalXP: number, hard: boolean): number {
+  if (playerLevel >= maxPlayerLevel) return 0;
+  let sum = 0;
+  for (let lv = 1; lv <= playerLevel; lv += 1) sum += xpCostOfLevel(lv, hard);
+  const nextCost = xpCostOfLevel(playerLevel + 1, hard);
+  return Math.max(0, sum + nextCost - totalXP);
+}
+
+/** reverse §20.4 GetLevelUpParamDiff（实证）：两行逐字段差分 —— 成长画面数据源 */
+export function levelUpParamDiff(fromLv: number, toLv: number): LevelUpParamDiff | null {
+  const from = levelRow(fromLv);
+  const to = levelRow(toLv);
+  if (!from || !to || toLv <= fromLv) return null;
+  return {
+    fromLevel: fromLv,
+    toLevel: toLv,
+    alcoholMax: { from: from.alcoholMax, to: to.alcoholMax },
+    handLimit: { from: from.handLimit, to: to.handLimit },
+    trickCount: { from: from.trickCount, to: to.trickCount },
+    lp: { from: from.lp, to: to.lp },
+    soulCapacity: { from: from.soulCapacity, to: to.soulCapacity },
+    soulVariety: { from: from.soulVariety, to: to.soulVariety },
+  };
+}
+
+/** reverse §21：LP 上限 = 等级表 LP 列（[+0x248] 由等级表写入，实证） */
+export function lpMaxForLevel(level: number): number {
+  return levelRow(level)?.lp ?? 0;
+}
+
+/** reverse §25 GetSoulCapacity（thunk 内联 [+0x264] 直读 ✅） */
+export function soulCapacityForLevel(level: number): number {
+  return levelRow(level)?.soulCapacity ?? 3;
+}
+
+/** reverse §25 GetSoulVariety（thunk 内联 [+0x268] 直读 ✅）。
+ *  消费点推断·低置信：灵魂候选池按种类数截断（见 drawSoulOffers）。 */
+export function soulVarietyForLevel(level: number): number {
+  return levelRow(level)?.soulVariety ?? 7;
+}
+
+/** reverse §25 GetInitialActiveTrickCount（thunk 内联 clamp([+0x278]+[+0x27c], 0, 5) ✅）。
+ *  消费点推断·低置信：开局手牌（asm.initialHand 固定 2 张）之外追加抽取的随机卡数，
+ *  clamp 上限 5 —— 等级表 TrickCount 0→2 驱动。 */
+export function initialTrickCount(level: number): number {
+  const row = levelRow(level);
+  if (!row) return 0;
+  return Math.max(0, Math.min(5, row.trickCount));
+}
+
+/**
+ * reverse §20.1/§20.3：AddBattleXP（实证主体）——
+ *  XP = 本场饮酒量 1:1 无系数饱和累加（CS_Battle_Win 传「この試合で飲んだ分」实证）。
+ *  推断·中置信：胜负都加 XP —— native AddBattleXP 与胜负无关是纯累加（reverse §20.1），
+ *  败北侧走 ApplyGameOverGrowth（入口已确认内部未展开 ❌，reverse §25），
+ *  CS 注释「敗北不弹成长画面」仅指画面不弹；本实现：败北也结算 XP+升级写值，但不弹成长画面。
+ *  升级处理：跨级连升（while 循环），等级写入六参数（diff 增量应用，
+ *  reverse §22 三层模型实证：表值进基础 [+0x23c]，灵魂/修正走加算项 [+0x240]）。
+ *  返回 { state, leveledFrom, leveledTo }。
+ */
+export function settleBattleXP(
+  state: EngineState,
+  showGrowthScreen: boolean,
+): { state: EngineState; diff: LevelUpParamDiff | null } {
+  const amount = Math.max(0, state.battleAlcoholConsumed);
+  if (amount <= 0) {
+    // 无饮酒仍可调用（防御）；无任何变化
+    return { state, diff: null };
+  }
+  // reverse §20.1：clamp(+amount, 0, int32max) 饱和累加
+  const totalXP = Math.max(0, Math.min(2147483647, state.totalXP + amount));
+  const hard = state.difficulty === 'hard';
+  let level = state.playerLevel;
+  // 跨级连升：while totalXP 满足下一级累计需求
+  while (level < maxPlayerLevel && xpToNextLevel(level, totalXP, hard) <= 0) {
+    level += 1;
+  }
+  const diff = level > state.playerLevel ? levelUpParamDiff(state.playerLevel, level) : null;
+  if (!diff) {
+    return { state: { ...state, totalXP }, diff: null };
+  }
+  // reverse §20.4/§22：等级参数写值 —— 基础上限走增量（AddAlcoholMax 加法项相对基础合成，
+  // 表 L1=15 与 InitialAlcoholMax=14 不冲突：不同字段，14 经 SetAlcoholMax 写修正项 = 15+(−1)，reverse §22 裁决）。
+  // playerLimitBase 按表 alcoholMax 增量累加（保留冷静/梵的祝福等既有修正）。
+  const fromRow = levelRow(state.playerLevel)!;
+  const toRow = levelRow(level)!;
+  const lpGain = toRow.lp - fromRow.lp; // reverse §21：上限写表值；升级时当前值按增量补（推断·中置信 —— 写值路径未展开）
+  const leveled: EngineState = {
+    ...state,
+    totalXP,
+    playerLevel: level,
+    playerLimitBase: state.playerLimitBase + (toRow.alcoholMax - fromRow.alcoholMax),
+    lp: Math.max(0, Math.min(toRow.lp, state.lp + lpGain)),
+    log: [
+      ...state.log,
+      `战斗经验 +${amount}（累计 ${totalXP}）→ 等级 ${state.playerLevel} → ${level}！`,
+    ],
+  };
+  // 胜利必弹成长画面（CS 注释实证）；败北不弹（CS 注释 + ApplyGameOverGrowth ❌ 未展开，按注释口径）
+  const report = showGrowthScreen ? diff : null;
+  return {
+    state: {
+      ...leveled,
+      growthReport: report,
+      growthReportPending: report !== null,
+    },
+    diff: report,
+  };
+}
+
+/** 成长画面关闭（UI 在胜利后展示 growthReport，确认后调用） */
+export function dismissGrowthReport(state: EngineState): EngineState {
+  if (!state.growthReportPending) return state;
+  return { ...state, growthReportPending: false, growthReport: null };
+}
+
+/** reverse §21 DecreaseLP（impl 0x4e06390 实证）：SetLP([+0x244] − 1)，无脑减 1 —— LP>0 判定在调用方 */
+export function decreaseLP(state: EngineState): EngineState {
+  return { ...state, lp: Math.max(0, state.lp - 1) };
+}
+
+/** reverse §21 ResetLP（impl 0x4e0d560 实证主体）：SetLP([+0x248]) 回满。
+ *  🟡 ResetLP 前半段条件分支（酒神模式？）未展开，按主路径实现。 */
+export function resetLP(state: EngineState): EngineState {
+  return { ...state, lp: Math.max(0, lpMaxForLevel(state.playerLevel)) };
 }
 export function handLimit(state: EngineState, asm: Assumptions = ASSUMPTIONS): number {
   let bonus = 0;
@@ -381,6 +538,22 @@ export function rollDice(random: RandomFn): number {
   return 1 + Math.floor(clampRoll(random) * 6);
 }
 
+/** 开局手牌 = asm.initialHand 固定卡 + 等级表 TrickCount 张随机主动卡（推断·低置信消费点，
+ *  reverse §25 GetInitialActiveTrickCount clamp([+0x278]+[+0x27c], 0, 5) 实证；卡池按 randomDrawRate 加权） */
+export function buildInitialHand(level: number, asm: Assumptions, random: RandomFn): HandCard[] {
+  const hand: HandCard[] = asm.initialHand.map((asset) => ({ asset, remainingTurns: null, faceDown: false }));
+  const extra = initialTrickCount(level);
+  if (extra > 0) {
+    const pool = playerSkills
+      .filter((s) => !s.passive && s.randomDrawRate > 0)
+      .map((s) => ({ asset: s.asset, weight: s.randomDrawRate }));
+    for (let i = 0; i < extra && hand.length < 5 && pool.length > 0; i += 1) {
+      hand.push({ asset: pickWeighted(pool, random).asset, remainingTurns: null, faceDown: false });
+    }
+  }
+  return hand;
+}
+
 export function newBattle(
   levelIndex = 0,
   roundIndex = 0,
@@ -412,7 +585,7 @@ export function newBattle(
     playerGlassIds: [],
     bartenderGlassIds: [],
     unlockedDrinks,
-    hand: asm.initialHand.map((asset) => ({ asset, remainingTurns: null, faceDown: false })),
+    hand: buildInitialHand(1, asm, random),
     skillRankUps: {},
     ownedSouls: [],
     keyItems: [],
@@ -442,6 +615,13 @@ export function newBattle(
     famRuleChangeCount: 0,
     trickUseCount: 0,
     playerLevel: 1,
+    totalXP: 0,
+    battleAlcoholConsumed: 0,
+    lp: lpMaxForLevel(1), // reverse §21：L1 表值 LP=0（数据已证实）
+    trickUseCounts: {},
+    selfDestructPending: false,
+    growthReport: null,
+    growthReportPending: false,
     tpCardOptions: [],
     discardReturnPhase: null,
     lastBattleLost: false,
@@ -874,24 +1054,37 @@ export function playTrick(
     }
   }
 
+  // reverse §23：每张诡卡的本场使用计数（trick[+0xac] 实证，key=卡 asset）
+  next = {
+    ...next,
+    trickUseCounts: { ...next.trickUseCounts, [card.asset]: (next.trickUseCounts[card.asset] ?? 0) + 1 },
+  };
+
   // A11/END06 自灭（CS_EVENT_END06_00 实证：「クールダウン（アイスピック）の使いすぎで自滅」，
-  // 次数「1 試合で 3 回」2026-11-04 ユーザー決定）。原作触发点在次轮グラス選択の頭，
-  // 本移植简化为第 3 次使用即结算（标注：触发时机简化，次数阈值实证）。
+  // 次数「1 試合で 3 回」2026-11-04 ユーザー決定；native reverse §23：阈值 min(16, SelfDestructUseCount=3)，
+  // trick 归属资产 = DA_MainGameRule.SelfDestructTrick（数据已证实 = 冷静卡）。
+  // 超用 → 醉意上限压到 0 → IsTrickOveruseSelfDestructPending 检出（[+0x12c]≤0 实证）。
+  // 🟡 压上限中间链路未完全展开（reverse §23），保守实现：超用即压 playerLimitBase 到 0 并置
+  // selfDestructPending，当次用卡直接终局结算（原作触发点在次轮グラス選択の頭 —— 触发时机简化，次数阈值实证）。
+  const selfDestructTrick = selfDestructTrickAsset ?? asm.cooldownTrickAsset;
+  const uses = next.trickUseCounts[card.asset] ?? 0;
   if (card.asset === asm.cooldownTrickAsset) {
-    const uses = (next.cooldownUseCount ?? 0) + 1;
     next = { ...next, cooldownUseCount: uses };
-    if (asm.a11_selfDestructEnabled && uses >= asm.cooldownSelfDestructCount) {
-      const ending = 'T_ENDING_050';
-      const endings = next.unlockedEndings.includes(ending) ? next.unlockedEndings : [...next.unlockedEndings, ending];
-      return {
-        ...next,
-        phase: 'gameOver',
-        winner: 'goddess',
-        unlockedEndings: endings,
-        lastBattleLost: true,
-        log: [...next.log, `冷静第 ${uses} 次使用——冰锥自灭！END_050 SELF-POLLUTION（A11 实证链）`],
-      };
-    }
+  }
+  if (asm.a11_selfDestructEnabled && card.asset === selfDestructTrick
+    && uses >= Math.min(16, selfDestructUseCount || asm.cooldownSelfDestructCount)) {
+    const ending = 'T_ENDING_050';
+    const endings = next.unlockedEndings.includes(ending) ? next.unlockedEndings : [...next.unlockedEndings, ending];
+    return {
+      ...next,
+      playerLimitBase: 0, // reverse §23：超用惩罚 —— 醉意上限压到 0（🟡 中间链路近似）
+      selfDestructPending: true,
+      phase: 'gameOver',
+      winner: 'goddess',
+      unlockedEndings: endings,
+      lastBattleLost: true,
+      log: [...next.log, `冷静第 ${uses} 次使用——醉意上限归零，冰锥自灭！END_050 SELF-POLLUTION（A11/§23 实证链）`],
+    };
   }
 
   // spec §2.3/§4 bForceMoveToSelectGlass：用后直接进入选杯，不可再出卡（出牌循环终止）
@@ -1060,6 +1253,9 @@ export function resolveCheer(state: EngineState, random: RandomFn = Math.random,
   const playerLimitFinal = Math.max(1, limit - playerLimitPenalty);
   const playerBust = playerAlcohol >= playerLimitFinal;
 
+  // reverse §20.1 +0x258：本场饮酒量累计（AddRunAlcoholConsumed 饱和累加实证）——
+  // 计入玩家实际增加的醉意（呕吐之吻转移后 playerSum 归零，转移给梵的部分不算玩家喝的 —— 推断·低置信）
+
   // ---- 酒杯回收：spec §2.5 Back to Deck —— 双方喝掉的每杯 AddDrinkToDeckRandom 随机插回牌堆 ----
   const consumedIds = [...state.playerGlassIds, ...state.bartenderGlassIds];
   const glasses = state.glasses.map((g) => (
@@ -1172,6 +1368,8 @@ export function resolveCheer(state: EngineState, random: RandomFn = Math.random,
     ...state,
     playerAlcohol,
     bartenderAlcohol,
+    // reverse §20.1：本场饮酒量饱和累加（反向修正如冷静的 −8 不扣减已喝总量 —— 「飲んだ分」按增量正向累计，推断·低置信）
+    battleAlcoholConsumed: Math.max(0, Math.min(2147483647, state.battleAlcoholConsumed + Math.max(0, playerSum))),
     playerLimitBase: Math.max(1, state.playerLimitBase - playerLimitPenalty),
     glasses,
     drinkDeck: deck,
@@ -1189,6 +1387,23 @@ export function resolveCheer(state: EngineState, random: RandomFn = Math.random,
 
   // ---- spec §2.4 第 8 步：Busted 检查分派 —— 玩家爆优先判、双倒最内层（严格按字节码嵌套方向） ----
   if (playerBust) {
+    // reverse §21 LP 消费场景之一（推断·中置信，native 消费点未证实）：「爆杯免败」——
+    // 有残机时扣 1 LP 免除本场败北，醉意压回上限的半数以下继续战斗。
+    // 依据：reverse §21「DecreaseLP 无脑减 1、LP>0 判定在调用方」+ 残机（ライフ）街机语义。
+    // 双倒（梵同时爆杯）不免败 —— 免的是「玩家单方醉倒」，推断·低置信。
+    if (!bartenderBust && state.lp > 0 && asm.lpRevivesOnBust) {
+      const revived: EngineState = {
+        ...base,
+        lp: state.lp - 1,
+        playerAlcohol: Math.max(0, Math.floor(playerLimitFinal / 2)),
+        log: [...base.log, `爆杯！残机 -1（剩 ${state.lp - 1}）免除败北，醉意压回 ${Math.max(0, Math.floor(playerLimitFinal / 2))}`],
+      };
+      // 免败后走正常未分胜负流程（规则提案）
+      if (revived.hand.length > handLimit(revived, asm)) {
+        return { ...revived, phase: 'discardMode', discardReturnPhase: 'ruleProposal' };
+      }
+      return proposeRules({ ...revived, winner: null }, random);
+    }
     // spec §6.5 END05：超醉（≥上限+10，推断·低置信阈值）败北 —— 楼梯摔死抽选资格标记
     const overkill = playerAlcohol >= playerLimitFinal + asm.overkillThreshold;
     if (bartenderBust) {
@@ -1199,8 +1414,12 @@ export function resolveCheer(state: EngineState, random: RandomFn = Math.random,
     return finishGame(base, 'goddess', asm, overkill);
   }
   if (bartenderBust) {
+    // reverse §20.1/§20.4：XP 结算 + 升级写值 —— 胜利必弹成长画面（CS 注释实证）。
+    // XP = 本场饮酒量 1:1；跨级连升；六参数按表增量写入（含醉意基础上限与 LP）。
+    const xp = settleBattleXP(base, true);
+    const base2 = xp.state;
     // spec §2.10 BustBartender：胜利 + CalcVictoryCoinReward（§11-2 native 黑盒占位）+ 继续/离开选择
-    const reward = victoryReward(base, asm); // reverse §2：醉意取结算后值
+    const reward = victoryReward(base2, asm); // reverse §2：醉意取结算后值
     // 呕吐之吻转移爆杯判定：本回合玩家醉意增量被转移给梵且梵因此爆杯（CS_EVENT_GoddessFragment_00
     // 实证「ピューキーキスを使ったラウンドで勝つと、ファムが女神の欠片を吐き出す」）。
     // 严格口径：transfer>0 且梵爆杯（梵原本已爆的回合不算 —— 转移必须是致命一击，推断·中置信）。
@@ -1209,7 +1428,7 @@ export function resolveCheer(state: EngineState, random: RandomFn = Math.random,
     // 梵结算醉意 ≥ 上限+10（overkill 口径与终杯宣告对齐，推断·低置信阈值）
     const overkillWin = state.levelIndex >= 2 && bartenderAlcohol >= state.bartenderLimit + asm.overkillThreshold;
     let next: EngineState = {
-      ...base,
+      ...base2,
       coins: state.coins + reward,
       winner: 'player',
       levelWinCount: state.levelWinCount + 1,
@@ -1217,7 +1436,7 @@ export function resolveCheer(state: EngineState, random: RandomFn = Math.random,
       searchMeta: overkillWin
         ? { ...state.searchMeta, overkillWins: state.searchMeta.overkillWins + 1 }
         : state.searchMeta,
-      log: [...base.log, `梵醉倒！胜利奖励 +${reward} 硬币（CalcVictoryCoinReward 占位）`],
+      log: [...base2.log, `梵醉倒！胜利奖励 +${reward} 硬币（CalcVictoryCoinReward 占位）`],
     };
     // 女神碎片吐出（CS_EVENT_GoddessFragment_00 实证链：呕吐 → 欠片落下 → 拾取 → 台座）。
     // 引擎层直接入 keyItems（拾取演出属 UI 层）；EVE_GoddessFragment 事件经触发器排队。
@@ -1359,22 +1578,26 @@ export function discardCards(state: EngineState, indexes: number[], asm: Assumpt
 }
 
 function finishGame(state: EngineState, winner: 'goddess' | 'draw', asm: Assumptions, overkill = false): EngineState {
+  // reverse §20.1：败北/平手也结算 XP 与升级写值 —— native AddBattleXP 与胜负无关是纯累加（实证），
+  // 败北侧走 ApplyGameOverGrowth（❌ 内部未展开，reverse §25）；CS 注释「败北不弹成长画面」
+  // 仅指画面 —— 本实现：XP 照加、参数照升，growthReport 不弹（推断·中置信，任务裁决口径）。
+  const withXP = winner === 'goddess' || winner === 'draw' ? settleBattleXP(state, false).state : state;
   // spec §8 + (A18): 结局解锁点沿用原型
   const ending = winner === 'draw' ? asm.a18_endingDraw : asm.a18_endingLose;
-  const endings = state.unlockedEndings.includes(ending) ? state.unlockedEndings : [...state.unlockedEndings, ending];
+  const endings = withXP.unlockedEndings.includes(ending) ? withXP.unlockedEndings : [...withXP.unlockedEndings, ending];
   return {
-    ...state,
+    ...withXP,
     phase: 'gameOver',
     winner,
     // spec §2.9：玩家失败 —— 标记以在再战时为梵保留 trunc(×0.1) 醉意
-    lastBattleLost: winner === 'goddess' ? true : state.lastBattleLost,
+    lastBattleLost: winner === 'goddess' ? true : withXP.lastBattleLost,
     // spec §6.5 END05：超醉败北资格（overkill 时累计，仅败北计数——平手不计入超醉败北，推断）
     lastDefeatWasOverkill: winner === 'goddess' && overkill,
     searchMeta: winner === 'goddess' && overkill
-      ? { ...state.searchMeta, overkillDefeats: state.searchMeta.overkillDefeats + 1 }
-      : state.searchMeta,
+      ? { ...withXP.searchMeta, overkillDefeats: withXP.searchMeta.overkillDefeats + 1 }
+      : withXP.searchMeta,
     unlockedEndings: endings,
-    log: [...state.log, winner === 'draw' ? '双双醉倒，平手' : `玩家醉倒，失败${winner === 'goddess' && overkill ? '（超醉 overkill）' : ''}`],
+    log: [...withXP.log, winner === 'draw' ? '双双醉倒，平手' : `玩家醉倒，失败${winner === 'goddess' && overkill ? '（超醉 overkill）' : ''}`],
   };
 }
 
@@ -1638,7 +1861,14 @@ function openBattle(
     famRuleChangeCount: 0,
     // reverse §4：诡计税计数随每场重置（🟡 native count 归属回合/场次未定，保守按场）
     trickUseCount: 0,
-    playerLevel: state.playerLevel, // 玩家等级跨场保留
+    playerLevel: state.playerLevel, // 玩家等级跨场保留（reverse §20：成长属 meta 层持久）
+    totalXP: state.totalXP,
+    battleAlcoholConsumed: 0, // reverse §20.1 +0x258：本场饮酒量每场清零
+    lp: state.lp, // reverse §21：残机跨场保留（ResetLP 回满点不在 openBattle —— 🟡 未展开，保守不重置）
+    trickUseCounts: {}, // reverse §23 trick[+0xac]：per-trick 使用计数随每场重置（「1 試合で 3 回」实证）
+    selfDestructPending: false,
+    growthReport: null,
+    growthReportPending: false,
     tpCardOptions: [],
     discardReturnPhase: null,
     pendingTrick: {
@@ -1699,9 +1929,15 @@ export function retryAfterDefeat(state: EngineState, random: RandomFn = Math.ran
   if (asm.searchModeEnabled) {
     return enterSearch(state, 'Lose', random, asm);
   }
-  const carried = Math.trunc(state.bartenderAlcohol * 0.1);
-  const next = openBattle(state, state.levelIndex, state.roundIndex, carried, random, asm,
-    `失败再战：梵保留 ${carried} 醉意（trunc ×0.1）`);
+  // reverse §21 LP 消费（推断·低置信，asm.lpCostsRetry）：再战扣 1 残机；耗尽则不可再战（终局）。
+  // reverse §21 实证「LP>0 判定在调用方」—— 调用方即此。
+  if (asm.lpCostsRetry && state.lp <= 0) {
+    return { ...state, log: [...state.log, '残机耗尽——无法再战（终局）'] };
+  }
+  const withCost = asm.lpCostsRetry ? decreaseLP(state) : state;
+  const carried = Math.trunc(withCost.bartenderAlcohol * 0.1);
+  const next = openBattle(withCost, withCost.levelIndex, withCost.roundIndex, carried, random, asm,
+    `失败再战：梵保留 ${carried} 醉意（trunc ×0.1）${asm.lpCostsRetry ? `，残机 -1（剩 ${withCost.lp}）` : ''}`);
   return { ...next, lastBattleLost: false };
 }
 
@@ -1724,10 +1960,16 @@ export function soulAvailable(soulAsset: string, state: EngineState): boolean {
   return true;
 }
 
-/** spec §6 (A15): 获胜后灵魂酒吧 3 候选，按 drawWeight 加权，符合条件过滤，bGuaranteedWhenAvailable 必出现 */
+/** spec §6 (A15): 获胜后灵魂酒吧 3 候选，按 drawWeight 加权，符合条件过滤，bGuaranteedWhenAvailable 必出现。
+ *  reverse §25 灵魂种类（SoulVariety 7→13 数据已证实）：候选池按等级表种类数截断
+ *  （消费点推断·低置信 —— 「种类」读作出场魂池广度；截断序按语义目录 id 序，确定性）。 */
 export function drawSoulOffers(state: EngineState, appearOn: 'Win' | 'Lose', random: RandomFn, asm: Assumptions = ASSUMPTIONS): string[] {
-  const eligible = souls.filter((s) => soulAvailable(s.asset, state)
+  const variety = soulVarietyForLevel(state.playerLevel);
+  const pool0 = souls.filter((s) => soulAvailable(s.asset, state)
     && (s.appearOn === null || s.appearOn === appearOn));
+  // 已持有数不计入种类配额？—— 推断·低置信：种类=可出现种类总数，已持有已被 soulAvailable 排除，池截断即可
+  const capped = pool0.slice(0, Math.max(1, variety));
+  const eligible = capped.length > 0 ? capped : pool0;
   const guaranteed = eligible.filter((s) => s.guaranteedWhenAvailable).map((s) => s.asset);
   const offers = [...guaranteed];
   const pool = eligible.filter((s) => !s.guaranteedWhenAvailable).map((s) => ({
@@ -1797,6 +2039,11 @@ export function contractSoul(state: EngineState, soulAsset: string): EngineState
   if (state.phase !== 'soulBar' || !state.soulOffers.includes(soulAsset)) return state;
   const soul = soulByAsset.get(soulAsset);
   if (!soul || state.coins < soul.requiredCoin) return state;
+  // reverse §25 灵魂容量（SoulCapacity 3→7 数据已证实）：持有数达容量不可再契约
+  // （消费点推断·中置信 —— 「容量」最直接的读法即持有上限；native 未见直接证据）
+  if (state.ownedSouls.length >= soulCapacityForLevel(state.playerLevel)) {
+    return { ...state, log: [...state.log, `灵魂容量已满（${soulCapacityForLevel(state.playerLevel)}），无法契约`] };
+  }
   const contracted = applySoulContract(state, soulAsset);
   return { ...contracted, soulOffers: state.soulOffers.filter((a) => a !== soulAsset) };
 }

@@ -107,6 +107,30 @@ struct E2RootView: View {
 
             // 剧情事件全屏播放层（开场/首胜/结局等一次性事件；缺失素材静默降级）
             E2EventPlayerView(controller: vm.eventController)
+
+            // END_090 职员表视频优先层（video_068 —— CS_EVENT_END10_00 @PlayStaffRoll 实证）。
+            // 当事件队列激活的是 EVE_STAFFROLL 且素材可用时，全屏视频替代文本播放层；
+            // 素材缺失静默降级（文本职员表已在播放层中呈现）。
+            if vm.eventController.activeEventId == "EVE_STAFFROLL",
+               let url = E2MediaLoader.shared.prerenderedMovieURL(semantic: "staffroll_ending") {
+                E2CutsceneVideoOverlay(url: url) {
+                    vm.eventController.skipEvent() // 视频播完即关闭职员表事件（接续 EPILOGUE）
+                }
+                .zIndex(3)
+            }
+
+            // 结局分流分支点浮层（地狱之门四键 / 回想二择 / 命运两键 —— CS 实证链，
+            // 见 docs/剧情事件侦察.md；事件播完且队列空闲后由 VM.updateBranchOverlay 出现）
+            if let overlay = vm.pendingBranchOverlay {
+                E2BranchChoiceOverlay(overlay: overlay)
+                    .zIndex(4)
+            }
+
+            // 胜利成长画面（reverse §20.4 GetLevelUpParamDiff 数据源；CS 注释实证「勝利後は必ず成長画面」）
+            if vm.pendingGrowthOverlay {
+                E2GrowthOverlay()
+                    .zIndex(5)
+            }
         }
         .onAppear { vm.syncMediaPresentationOnce() }
     }
@@ -953,5 +977,161 @@ struct E2RootView: View {
         E2GoddessView(mood: vm.goddessMood, emotionCue: vm.goddessEmotionCue, onEmotionFinished: { vm.finishEmotionCue() }, height: 110)
             .background(E2Theme.cardFill, in: RoundedRectangle(cornerRadius: 12))
             .accessibilityIdentifier("goddessBanner")
+    }
+}
+
+// MARK: - 结局分流分支点选择浮层（2026-12-12 结局分流 —— CS 实证链）
+
+/// 分支点选择浮层：黑底全屏 + 分支键。
+/// 文案按 CS 脚本选择支键名语义直译（EVE_120_CHOICE_* / EVE_220 / EVE_240 实证）。
+private struct E2BranchChoiceOverlay: View {
+    @EnvironmentObject private var vm: E2GameViewModel
+    let overlay: E2BranchOverlay
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.88).ignoresSafeArea()
+            VStack(spacing: 18) {
+                Spacer()
+                switch overlay {
+                case .hellgateChoice:
+                    Text("「你要怎么选呢，达令？」")
+                        .font(.headline.bold())
+                        .foregroundStyle(.purple)
+                        .padding(.bottom, 6)
+                    branchButton(title: "让我们继续吧", subtitle: "继续下一场胜负（続きがしたい）", id: "btnHellgateContinue", prominent: true) {
+                        vm.chooseHellgateContinue()
+                    }
+                    branchButton(title: "我想打开门", subtitle: "离开地狱，重返繁星之下（扉を開けたい）", id: "btnHellgateDoor") {
+                        vm.chooseHellgateDoor()
+                    }
+                    if vm.hellgateCanCloseHell {
+                        branchButton(title: "我想关闭地狱", subtitle: "直面过往，终结这一切（地獄を閉じたい）", id: "btnHellgateCloseHell") {
+                            vm.chooseHellgateCloseHell()
+                        }
+                    }
+                    branchButton(title: "再想想吧", subtitle: "继续探索酒吧（探索を続ける）", id: "btnHellgateExplore") {
+                        vm.chooseHellgateExplore()
+                    }
+                case .hellRecallChoice:
+                    Text("灵魂承受住了回想。但门后还有答案。")
+                        .font(.headline.bold())
+                        .foregroundStyle(.purple)
+                        .padding(.bottom, 6)
+                    branchButton(title: "继续前进", subtitle: "走向更深的地方 —— LEVEL4（原作：@StartMainGame LevelAdvanced）", id: "btnRecallProceed", prominent: true) {
+                        vm.chooseHellRecallProceed()
+                    }
+                    branchButton(title: "就在此终结", subtitle: "直面内心的地狱 —— END_070（原作 CASE ResultIndex == 2 实证）", id: "btnRecallEndNow") {
+                        vm.chooseHellRecallEndNow()
+                    }
+                case .fateChoice:
+                    Text("「用这杯酒，选择命运吧。」")
+                        .font(.headline.bold())
+                        .foregroundStyle(.purple)
+                        .padding(.bottom, 6)
+                    branchButton(title: "封闭地狱", subtitle: "女神重临 —— END_080 GODDESS REGAINED", id: "btnFateSeal", prominent: true) {
+                        vm.chooseFateSeal()
+                    }
+                    branchButton(title: "继续地狱", subtitle: "失乐园 —— END_090 PARADISE LOST（职员表与尾声）", id: "btnFateContinue") {
+                        vm.chooseFateContinueHell()
+                    }
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 40)
+        }
+        .accessibilityIdentifier("branchChoiceOverlay")
+    }
+
+    private func branchButton(title: String, subtitle: String, id: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Text(title)
+                    .font(.subheadline.bold())
+                Text(subtitle)
+                    .font(.caption2)
+                    .foregroundStyle(prominent ? .white.opacity(0.75) : .secondary)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: 52)
+        }
+        .buttonStyle(prominent ? .borderedProminent : .bordered)
+        .tint(prominent ? .purple : nil)
+        .accessibilityIdentifier(id)
+    }
+}
+
+// MARK: - 胜利成长画面（reverse §20.4 —— 勝利後は必ず成長画面 CS 注释实证）
+
+/// 成长画面：展示 LevelUpParamDiff 六项参数差分（升级前 → 升级后），
+/// 与现有分支浮层同风格（黑底 + 紫色点缀 + bordered 按钮）。
+/// 数据源：state.growthReport（reverse §20.4 GetLevelUpParamDiff 实证语义）。
+private struct E2GrowthOverlay: View {
+    @EnvironmentObject private var vm: E2GameViewModel
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.9).ignoresSafeArea()
+            VStack(spacing: 16) {
+                Spacer()
+                if let diff = vm.state.growthReport {
+                    Text("成长")
+                        .font(.title2.bold())
+                        .foregroundStyle(.orange)
+                    Text("LEVEL \(diff.fromLevel) → \(diff.toLevel)")
+                        .font(.headline.bold())
+                        .foregroundStyle(.purple)
+                    VStack(spacing: 8) {
+                        growthRow(label: "醉意上限", range: diff.alcoholMax)
+                        growthRow(label: "手牌上限", range: diff.handLimit)
+                        growthRow(label: "初始诡卡", range: diff.trickCount)
+                        growthRow(label: "残机（LP）", range: diff.lp)
+                        growthRow(label: "灵魂容量", range: diff.soulCapacity)
+                        growthRow(label: "灵魂种类", range: diff.soulVariety)
+                    }
+                    .padding(.horizontal, 48)
+                    Text("经验累计 \(vm.state.totalXP)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button {
+                    vm.dismissGrowth()
+                } label: {
+                    Text("继续")
+                        .font(.subheadline.bold())
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 48)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.purple)
+                .padding(.horizontal, 48)
+                .padding(.bottom, 24)
+                .accessibilityIdentifier("btnGrowthDismiss")
+            }
+        }
+        .accessibilityIdentifier("growthOverlay")
+    }
+
+    @ViewBuilder
+    private func growthRow(label: String, range: E2LevelUpParamDiff.ParamRange) -> some View {
+        HStack {
+            Text(label)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Spacer()
+            if range.to != range.from {
+                Text("\(range.from) → \(range.to)")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(.green)
+                Text("+\(range.to - range.from)")
+                    .font(.caption.bold())
+                    .foregroundStyle(.orange)
+            } else {
+                Text("\(range.to)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 }

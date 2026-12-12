@@ -422,6 +422,66 @@ public struct E2SoulDef: Equatable {
     }
 }
 
+/// reverse §20（DT_PlayerLevelStatus 数据已证实）：玩家等级行。
+/// xpToThisLevel 为「本级累计需求增量」——native 逐行累加生成累计表（row[+8] 普通 / row[+0xc] 困难，
+/// 困难列为负时回退普通列，reverse §20.2 实证）。
+public struct E2PlayerLevelRow: Equatable, Codable {
+    public var level: Int
+    public var xpToThisLevel: Int
+    public var xpToThisLevelHard: Int
+    public var alcoholMax: Int
+    public var trickCount: Int
+    public var handLimit: Int
+    public var lp: Int
+    public var soulCapacity: Int
+    public var soulVariety: Int
+
+    public init(level: Int, xpToThisLevel: Int, xpToThisLevelHard: Int, alcoholMax: Int,
+                trickCount: Int, handLimit: Int, lp: Int, soulCapacity: Int, soulVariety: Int) {
+        self.level = level
+        self.xpToThisLevel = xpToThisLevel
+        self.xpToThisLevelHard = xpToThisLevelHard
+        self.alcoholMax = alcoholMax
+        self.trickCount = trickCount
+        self.handLimit = handLimit
+        self.lp = lp
+        self.soulCapacity = soulCapacity
+        self.soulVariety = soulVariety
+    }
+}
+
+/// reverse §20.4 GetLevelUpParamDiff：升级前后六参数差分（成长画面数据源）
+public struct E2LevelUpParamDiff: Equatable, Codable {
+    public struct ParamRange: Equatable, Codable {
+        public var from: Int
+        public var to: Int
+        public init(from: Int, to: Int) {
+            self.from = from
+            self.to = to
+        }
+    }
+    public var fromLevel: Int
+    public var toLevel: Int
+    public var alcoholMax: ParamRange
+    public var handLimit: ParamRange
+    public var trickCount: ParamRange
+    public var lp: ParamRange
+    public var soulCapacity: ParamRange
+    public var soulVariety: ParamRange
+
+    public init(fromLevel: Int, toLevel: Int, alcoholMax: ParamRange, handLimit: ParamRange,
+                trickCount: ParamRange, lp: ParamRange, soulCapacity: ParamRange, soulVariety: ParamRange) {
+        self.fromLevel = fromLevel
+        self.toLevel = toLevel
+        self.alcoholMax = alcoholMax
+        self.handLimit = handLimit
+        self.trickCount = trickCount
+        self.lp = lp
+        self.soulCapacity = soulCapacity
+        self.soulVariety = soulVariety
+    }
+}
+
 // MARK: - 运行时状态
 
 public struct E2Glass: Equatable, Codable {
@@ -710,8 +770,24 @@ public struct E2EngineState: Equatable, Codable {
     public var famRuleChangeCount: Int
     /// reverse §4：本场已用诡卡数 —— 诡计税递增输入（未用卡=0 税）
     public var trickUseCount: Int
-    /// reverse §10：玩家等级（DT_PlayerLevelStatus 手牌上限表输入；升级系统未接入，暂恒 1）
+    /// reverse §10：玩家等级（DT_PlayerLevelStatus 表输入，跨场持久）
     public var playerLevel: Int
+    /// reverse §20.1：累计经验 = 饮酒总量 1:1 饱和累加（AddBattleXP 实证，跨场持久）
+    public var totalXP: Int
+    /// reverse §20.1 +0x258：本场累计饮酒量（每场清零；native 归属两解读冲突见 reverse §26，
+    /// 本引擎按「本场饮酒 = 本场 XP」实现 —— 与 CS_Battle_Win 传「この試合で飲んだ分」一致，推断·中置信）
+    public var battleAlcoholConsumed: Int
+    /// reverse §21：残机（LP）当前值（跨场持久；上限由等级表写入 —— 实证）
+    public var lp: Int
+    /// reverse §23：每张诡卡的本场使用计数（key=skill asset；trick[+0xac] 实证）
+    public var trickUseCounts: [String: Int]
+    /// reverse §23：自毁待发 —— 醉意上限被压 ≤ 0（IsTrickOveruseSelfDestructPending 实证语义；
+    /// 🟡 压上限中间链路未展开，保守实现：超用即压 0 + pending）
+    public var selfDestructPending: Bool
+    /// reverse §20.4：升级参数差分（胜利后成长画面数据源）
+    public var growthReport: E2LevelUpParamDiff?
+    /// 胜利后成长画面待决（胜利必弹实证：CS 注释「勝利後は必ず成長画面」）
+    public var growthReportPending: Bool
     /// spec §2.8：TP 满 3 时的 3 张候选技能卡（tpCardChoice 阶段展示）
     public var tpCardOptions: [String]
     /// discardMode 弃牌完成后返回的阶段（ruleProposal / continueOrLeave）
@@ -758,7 +834,10 @@ public struct E2EngineState: Equatable, Codable {
                 trickUseCount: Int = 0, playerLevel: Int = 1,
                 cooldownUseCount: Int = 0, fragmentJustSpat: Bool = false,
                 fateChoicePending: Bool = false, hellRecallPending: Bool = false,
-                hellgateChoicePending: Bool = false) {
+                hellgateChoicePending: Bool = false,
+                totalXP: Int = 0, battleAlcoholConsumed: Int = 0, lp: Int = 0,
+                trickUseCounts: [String: Int] = [:], selfDestructPending: Bool = false,
+                growthReport: E2LevelUpParamDiff? = nil, growthReportPending: Bool = false) {
         self.phase = phase
         self.difficulty = difficulty
         self.levelIndex = levelIndex
@@ -810,6 +889,13 @@ public struct E2EngineState: Equatable, Codable {
         self.fateChoicePending = fateChoicePending
         self.hellRecallPending = hellRecallPending
         self.hellgateChoicePending = hellgateChoicePending
+        self.totalXP = totalXP
+        self.battleAlcoholConsumed = battleAlcoholConsumed
+        self.lp = lp
+        self.trickUseCounts = trickUseCounts
+        self.selfDestructPending = selfDestructPending
+        self.growthReport = growthReport
+        self.growthReportPending = growthReportPending
     }
 
     // 存档向后兼容：confiscatedKeys 为后加字段，旧存档缺失时解码为空数组而非整体失败
@@ -868,6 +954,14 @@ public struct E2EngineState: Equatable, Codable {
         fateChoicePending = try c.decodeIfPresent(Bool.self, forKey: .fateChoicePending) ?? false
         hellRecallPending = try c.decodeIfPresent(Bool.self, forKey: .hellRecallPending) ?? false
         hellgateChoicePending = try c.decodeIfPresent(Bool.self, forKey: .hellgateChoicePending) ?? false
+        // 存档向后兼容：成长系统字段（2026-12-13 后加），旧档缺失按默认值解码
+        totalXP = try c.decodeIfPresent(Int.self, forKey: .totalXP) ?? 0
+        battleAlcoholConsumed = try c.decodeIfPresent(Int.self, forKey: .battleAlcoholConsumed) ?? 0
+        lp = try c.decodeIfPresent(Int.self, forKey: .lp) ?? 0
+        trickUseCounts = try c.decodeIfPresent([String: Int].self, forKey: .trickUseCounts) ?? [:]
+        selfDestructPending = try c.decodeIfPresent(Bool.self, forKey: .selfDestructPending) ?? false
+        growthReport = try c.decodeIfPresent(E2LevelUpParamDiff.self, forKey: .growthReport)
+        growthReportPending = try c.decodeIfPresent(Bool.self, forKey: .growthReportPending) ?? false
     }
 }
 

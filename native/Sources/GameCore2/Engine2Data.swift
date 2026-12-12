@@ -62,6 +62,20 @@ private struct RawCatalog: Decodable {
     let drinks: [RawDrink]
     let mainRule: [String: AnyCodable]
     let levels: [RawLevel]
+    // reverse §20：DT_PlayerLevelStatus 20 级成长表（后加字段，缺失按空解码）
+    let playerLevels: [RawPlayerLevel]?
+}
+
+private struct RawPlayerLevel: Decodable {
+    let level: Int
+    let xpToThisLevel: Int?
+    let xpToThisLevelHard: Int?
+    let alcoholMax: Int?
+    let trickCount: Int?
+    let handLimit: Int?
+    let lp: Int?
+    let soulCapacity: Int?
+    let soulVariety: Int?
 }
 
 private struct RawPlayerSkill: Decodable {
@@ -217,6 +231,11 @@ public final class E2GameData {
     public let levels: [E2LevelDef]
     public let souls: [E2SoulDef]
     public let soulByAsset: [String: E2SoulDef]
+    /// reverse §20（DT_PlayerLevelStatus 数据已证实）：20 级成长表
+    public let playerLevels: [E2PlayerLevelRow]
+    public let playerLevelByLevel: [Int: E2PlayerLevelRow]
+    /// reverse §20.3 GetMaxPlayerLevel：表行数（表缺失默认 20）
+    public let maxPlayerLevel: Int
 
     /// 便利常量：水 / 地狱生命之水 / 阿斯塔龙舌兰
     public static let drinkWater = "DA_Drink_0030"
@@ -331,6 +350,23 @@ public final class E2GameData {
         self.checkSkillAsset = refAsset(mr["checkSkillItem"]) ?? "DA_SkillItemV2_0001"
         self.selfDestructTrickAsset = refAsset(mr["selfDestructTrick"])
         self.selfDestructUseCount = Int(mr["selfDestructUseCount"]?.e2Number ?? 3)
+
+        // --- playerLevels（reverse §20：DT_PlayerLevelStatus 20 级成长表；表缺失默认 20 级 —— reverse §20.3） ---
+        self.playerLevels = (raw.playerLevels ?? []).map { r in
+            E2PlayerLevelRow(
+                level: r.level,
+                xpToThisLevel: r.xpToThisLevel ?? 0,
+                xpToThisLevelHard: r.xpToThisLevelHard ?? -1,
+                alcoholMax: r.alcoholMax ?? 0,
+                trickCount: r.trickCount ?? 0,
+                handLimit: r.handLimit ?? 0,
+                lp: r.lp ?? 0,
+                soulCapacity: r.soulCapacity ?? 0,
+                soulVariety: r.soulVariety ?? 0
+            )
+        }
+        self.playerLevelByLevel = Dictionary(uniqueKeysWithValues: playerLevels.map { ($0.level, $0) })
+        self.maxPlayerLevel = playerLevels.last?.level ?? 20
 
         // --- levels ---
         self.levels = raw.levels.map { l in

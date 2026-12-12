@@ -237,6 +237,10 @@ final class E2MediaLoader {
         // Fam 演出系统播放（原作爆杯女神反应）；语义最终确认待真机验证（推断·中置信）。
         "bartender_bust": "video_005",
         "bartender_bust_variant": "video_006",
+        // END_090 职员表滚动字幕：video_068（原作 CS_EVENT_END10_00 @PlayStaffRoll DA_StaffRoll_Ending
+        // 实证 —— DT_StaffRoll_Ending 表数据 bgm210 / 2 分 19 秒 TargetDurationSeconds=135.74）。
+        // 素材缺失静默降级 EVE_STAFFROLL 文本事件（台词行播放层），绝不阻塞结局流程。
+        "staffroll_ending": "video_068",
     ]
 
     /// 需要绿幕抠像烘焙的语义（`movies/video_NNN_keyed.mp4` 优先；缺失时降级规则因语义而异）

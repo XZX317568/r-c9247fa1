@@ -97,21 +97,171 @@ public enum Engine2 {
         return state.playerLimitBase + bonus
     }
 
-    /// reverse §10（A10 裁决）：手牌上限 = DT_PlayerLevelStatus 等级表（L1=2, L2-5=3, L6-10=4, L11+=5）
+    /// reverse §25 GetHandLimit / §10（A10 裁决）：手牌上限 = DT_PlayerLevelStatus 等级表
+    /// （数据已证实：L1=2 / L2-5=3 / L6-10=4 / L11-15=5 / L16-19=6 / L20=7）
     /// + 灵魂 HandLimitBonus 加法叠加（+0x234 + +0x250 反汇编直读）。
-    /// 实现注：玩家等级升级系统未接入，state.playerLevel 暂恒 1。
-    public static func handLimitForLevel(_ level: Int) -> Int {
-        if level <= 1 { return 2 }
-        if level <= 5 { return 3 }
-        if level <= 10 { return 4 }
-        return 5
+    public static func handLimitForLevel(data: E2GameData, level: Int) -> Int {
+        guard let row = levelRow(data: data, level: level) else {
+            // 表缺失兜底沿用旧曲线（native 表缺失默认 20 级但行数据无源 —— 实现补充假设）
+            if level <= 1 { return 2 }
+            if level <= 5 { return 3 }
+            if level <= 10 { return 4 }
+            if level <= 15 { return 5 }
+            if level <= 19 { return 6 }
+            return 7
+        }
+        return row.handLimit
     }
     public static func handLimit(data: E2GameData, state: E2EngineState, asm: E2Assumptions = .standard) -> Int {
         var bonus = 0
         for s in state.ownedSouls {
             bonus += data.soulByAsset[s]?.passiveEffect.handLimitBonus ?? 0
         }
-        return handLimitForLevel(state.playerLevel) + bonus
+        return handLimitForLevel(data: data, level: state.playerLevel) + bonus
+    }
+
+    // MARK: - reverse §20/§21/§25：玩家成长系统
+
+    /// reverse §20.3 GetMaxPlayerLevel：表行数驱动，表缺失默认 20（实证），clamp [1, max]
+    public static func levelRow(data: E2GameData, level: Int) -> E2PlayerLevelRow? {
+        data.playerLevelByLevel[max(1, min(data.maxPlayerLevel, level))]
+    }
+
+    /// reverse §20.2 xpCost 选择（实证直读）：困难/挑战用 row[+0xc] 列，负数回退 row[+8] 普通列
+    public static func xpCostOfLevel(data: E2GameData, level: Int, hard: Bool) -> Int {
+        guard let row = levelRow(data: data, level: level) else { return 0 }
+        if hard && row.xpToThisLevelHard >= 0 { return row.xpToThisLevelHard }
+        return row.xpToThisLevel
+    }
+
+    /// reverse §20.3 GetXPToNextLevel（实证）：累计 Σ xpCost(1..playerLevel) + xpCost(playerLevel+1) − totalXP
+    public static func xpToNextLevel(data: E2GameData, playerLevel: Int, totalXP: Int, hard: Bool) -> Int {
+        if playerLevel >= data.maxPlayerLevel { return 0 }
+        var sum = 0
+        for lv in 1...playerLevel { sum += xpCostOfLevel(data: data, level: lv, hard: hard) }
+        let nextCost = xpCostOfLevel(data: data, level: playerLevel + 1, hard: hard)
+        return max(0, sum + nextCost - totalXP)
+    }
+
+    /// reverse §20.4 GetLevelUpParamDiff（实证）：两行逐字段差分 —— 成长画面数据源
+    public static func levelUpParamDiff(data: E2GameData, fromLv: Int, toLv: Int) -> E2LevelUpParamDiff? {
+        guard let from = levelRow(data: data, level: fromLv),
+              let to = levelRow(data: data, level: toLv), toLv > fromLv else { return nil }
+        typealias R = E2LevelUpParamDiff.ParamRange
+        return E2LevelUpParamDiff(
+            fromLevel: fromLv, toLevel: toLv,
+            alcoholMax: R(from: from.alcoholMax, to: to.alcoholMax),
+            handLimit: R(from: from.handLimit, to: to.handLimit),
+            trickCount: R(from: from.trickCount, to: to.trickCount),
+            lp: R(from: from.lp, to: to.lp),
+            soulCapacity: R(from: from.soulCapacity, to: to.soulCapacity),
+            soulVariety: R(from: from.soulVariety, to: to.soulVariety)
+        )
+    }
+
+    /// reverse §21：LP 上限 = 等级表 LP 列（[+0x248] 由等级表写入，实证）
+    public static func lpMaxForLevel(data: E2GameData, level: Int) -> Int {
+        levelRow(data: data, level: level)?.lp ?? 0
+    }
+
+    /// reverse §25 GetSoulCapacity（thunk 内联 [+0x264] 直读 ✅）。
+    /// 消费点推断·中置信：持有魂数上限（contractSoul 拒绝点）。
+    public static func soulCapacityForLevel(data: E2GameData, level: Int) -> Int {
+        levelRow(data: data, level: level)?.soulCapacity ?? 3
+    }
+
+    /// reverse §25 GetSoulVariety（thunk 内联 [+0x268] 直读 ✅）。
+    /// 消费点推断·低置信：灵魂候选池按种类数截断（见 drawSoulOffers）。
+    public static func soulVarietyForLevel(data: E2GameData, level: Int) -> Int {
+        levelRow(data: data, level: level)?.soulVariety ?? 7
+    }
+
+    /// reverse §25 GetInitialActiveTrickCount（clamp([+0x278]+[+0x27c], 0, 5) ✅）。
+    /// 消费点推断·低置信：开局手牌（asm.initialHand 固定 2 张）之外追加抽取的随机卡数。
+    public static func initialTrickCount(data: E2GameData, level: Int) -> Int {
+        guard let row = levelRow(data: data, level: level) else { return 0 }
+        return max(0, min(5, row.trickCount))
+    }
+
+    /// 开局手牌 = asm.initialHand 固定卡 + 等级表 TrickCount 张随机主动卡（推断·低置信消费点；卡池按 randomDrawRate 加权）
+    public static func buildInitialHand(data: E2GameData, level: Int, asm: E2Assumptions, random: E2Random) -> [E2HandCard] {
+        var hand = asm.initialHand.map { E2HandCard(asset: $0, remainingTurns: nil, faceDown: false) }
+        let extra = initialTrickCount(data: data, level: level)
+        if extra > 0 {
+            let pool: [(item: String, weight: Double)] = data.playerSkills
+                .filter { !$0.passive && $0.randomDrawRate > 0 }
+                .map { (item: $0.asset, weight: $0.randomDrawRate) }
+            var i = 0
+            while i < extra && hand.count < 5 && !pool.isEmpty {
+                let picked = pickWeighted(pool, random: random)
+                hand.append(E2HandCard(asset: picked, remainingTurns: nil, faceDown: false))
+                i += 1
+            }
+        }
+        return hand
+    }
+
+    /// reverse §20.1/§20.3：AddBattleXP（实证主体）——
+    /// XP = 本场饮酒量 1:1 无系数饱和累加。推断·中置信：胜负都加 XP（native AddBattleXP 纯累加实证；
+    /// 败北侧 ApplyGameOverGrowth ❌ 未展开；CS 注释「败北不弹成长画面」仅指画面）。
+    /// 升级处理：跨级连升；六参数按表增量写入（reverse §22 三层模型实证）。
+    @discardableResult
+    public static func settleBattleXP(data: E2GameData, state: E2EngineState, showGrowthScreen: Bool) -> (state: E2EngineState, diff: E2LevelUpParamDiff?) {
+        let amount = max(0, state.battleAlcoholConsumed)
+        guard amount > 0 else { return (state, nil) }
+        // reverse §20.1：clamp(+amount, 0, int32max) 饱和累加
+        let totalXPWide = Int64(state.totalXP) + Int64(amount)
+        let totalXP = Int(max(Int64(0), min(Int64(Int32.max), totalXPWide)))
+        let hard = state.difficulty == .hard
+        var level = state.playerLevel
+        // 跨级连升
+        while level < data.maxPlayerLevel && xpToNextLevel(data: data, playerLevel: level, totalXP: totalXP, hard: hard) <= 0 {
+            level += 1
+        }
+        var next = state
+        next.totalXP = totalXP
+        guard level > state.playerLevel,
+              let fromRow = levelRow(data: data, level: state.playerLevel),
+              let toRow = levelRow(data: data, level: level) else {
+            return (next, nil)
+        }
+        let diff = levelUpParamDiff(data: data, fromLv: state.playerLevel, toLv: level)
+        // reverse §20.4/§22：表 alcoholMax 增量累加进 playerLimitBase（保留冷静等既有修正 ——
+        // 表 L1=15 与 InitialAlcoholMax=14 不同字段裁决：14 经 SetAlcoholMax 写修正项 = 15+(−1)，reverse §22）
+        // LP 升级时按增量补当前值（推断·中置信 —— 写值路径未展开）
+        next.playerLevel = level
+        next.playerLimitBase = state.playerLimitBase + Double(toRow.alcoholMax - fromRow.alcoholMax)
+        next.lp = max(0, min(toRow.lp, state.lp + (toRow.lp - fromRow.lp)))
+        next.log.append("战斗经验 +\(amount)（累计 \(totalXP)）→ 等级 \(state.playerLevel) → \(level)！")
+        // 胜利必弹成长画面（CS 注释实证）；败北不弹（CS 注释口径）
+        let report = showGrowthScreen ? diff : nil
+        next.growthReport = report
+        next.growthReportPending = report != nil
+        return (next, report)
+    }
+
+    /// 成长画面关闭（UI 在胜利后展示 growthReport，确认后调用）
+    public static func dismissGrowthReport(state: E2EngineState) -> E2EngineState {
+        guard state.growthReportPending else { return state }
+        var next = state
+        next.growthReportPending = false
+        next.growthReport = nil
+        return next
+    }
+
+    /// reverse §21 DecreaseLP（impl 0x4e06390 实证）：SetLP([+0x244] − 1) 无脑减 1 —— LP>0 判定在调用方
+    public static func decreaseLP(state: E2EngineState) -> E2EngineState {
+        var next = state
+        next.lp = max(0, state.lp - 1)
+        return next
+    }
+
+    /// reverse §21 ResetLP（impl 0x4e0d560 实证主体）：SetLP([+0x248]) 回满。
+    /// 🟡 ResetLP 前半段条件分支（酒神模式？）未展开，按主路径实现。
+    public static func resetLP(data: E2GameData, state: E2EngineState) -> E2EngineState {
+        var next = state
+        next.lp = max(0, lpMaxForLevel(data: data, level: state.playerLevel))
+        return next
     }
 
     /// reverse §3：native finite_or_1 —— 费用乘区 float 若为非有限数或 <0 则按 1.0 计
@@ -356,7 +506,7 @@ public enum Engine2 {
             playerGlassIds: [],
             bartenderGlassIds: [],
             unlockedDrinks: unlockedDrinks,
-            hand: asm.initialHand.map { E2HandCard(asset: $0, remainingTurns: nil, faceDown: false) },
+            hand: buildInitialHand(data: data, level: 1, asm: asm, random: random),
             skillRankUps: [:],
             ownedSouls: [],
             keyItems: [],
@@ -785,19 +935,30 @@ public enum Engine2 {
             }
         }
 
-        // A11/END06 自灭（CS_EVENT_END06_00 实证「1 試合で 3 回」）。原作触发点在次轮グラス選択の頭，
-        // 本移植简化为第 3 次使用即结算（标注：触发时机简化，次数阈值实证）。
+        // reverse §23：每张诡卡的本场使用计数（trick[+0xac] 实证，key=卡 asset）
+        next.trickUseCounts[card.asset] = (next.trickUseCounts[card.asset] ?? 0) + 1
+
+        // A11/END06 自灭（CS_EVENT_END06_00 实证「1 試合で 3 回」；native reverse §23：
+        // 阈值 min(16, SelfDestructUseCount=3)，trick 归属资产 = DA_MainGameRule.SelfDestructTrick 数据已证实）。
+        // 超用 → 醉意上限压到 0 → IsTrickOveruseSelfDestructPending 检出（[+0x12c]≤0 实证）。
+        // 🟡 压上限中间链路未完全展开，保守实现：超用即压 playerLimitBase 到 0 并置 pending，
+        // 当次用卡直接终局结算（原作触发点在次轮グラス選択の頭 —— 触发时机简化，次数阈值实证）。
+        let uses = next.trickUseCounts[card.asset] ?? 0
         if card.asset == asm.cooldownTrickAsset {
-            next.cooldownUseCount += 1
-            if asm.a11_selfDestructEnabled && next.cooldownUseCount >= asm.cooldownSelfDestructCount {
-                let ending = "T_ENDING_050"
-                if !next.unlockedEndings.contains(ending) { next.unlockedEndings.append(ending) }
-                next.phase = .gameOver
-                next.winner = .goddess
-                next.lastBattleLost = true
-                next.log.append("冷静第 \(next.cooldownUseCount) 次使用——冰锥自灭！END_050 SELF-POLLUTION（A11 实证链）")
-                return next
-            }
+            next.cooldownUseCount = uses
+        }
+        let selfDestructTrick = data.selfDestructTrickAsset ?? asm.cooldownTrickAsset
+        if asm.a11_selfDestructEnabled && card.asset == selfDestructTrick
+            && uses >= min(16, data.selfDestructUseCount > 0 ? data.selfDestructUseCount : asm.cooldownSelfDestructCount) {
+            let ending = "T_ENDING_050"
+            if !next.unlockedEndings.contains(ending) { next.unlockedEndings.append(ending) }
+            next.playerLimitBase = 0 // reverse §23：超用惩罚 —— 醉意上限压到 0（🟡 中间链路近似）
+            next.selfDestructPending = true
+            next.phase = .gameOver
+            next.winner = .goddess
+            next.lastBattleLost = true
+            next.log.append("冷静第 \(uses) 次使用——醉意上限归零，冰锥自灭！END_050 SELF-POLLUTION（A11/§23 实证链）")
+            return next
         }
 
         // spec §2.3/§4 bForceMoveToSelectGlass：用后直接进入选杯，不可再出卡（出牌循环终止）
@@ -1072,6 +1233,9 @@ public enum Engine2 {
         var base = state
         base.playerAlcohol = playerAlcohol
         base.bartenderAlcohol = bartenderAlcohol
+        // reverse §20.1：本场饮酒量饱和累加（反向修正如冷静的 −8 不扣减已喝总量 —— 按增量正向累计，推断·低置信）
+        let consumedWide = Int64(state.battleAlcoholConsumed) + Int64(max(0, playerSum))
+        base.battleAlcoholConsumed = Int(max(Int64(0), min(Int64(Int32.max), consumedWide)))
         base.playerLimitBase = max(1, state.playerLimitBase - playerLimitPenalty)
         base.glasses = glasses
         base.drinkDeck = deck
@@ -1085,23 +1249,44 @@ public enum Engine2 {
 
         // ---- spec §2.4 第 8 步：Busted 检查分派 —— 玩家爆优先判、双倒最内层（严格按字节码嵌套方向） ----
         if playerBust {
+            // reverse §21 LP 消费场景之一（推断·中置信，native 消费点未证实）：「爆杯免败」——
+            // 有残机时扣 1 LP 免除本场败北，醉意压回上限的半数以下继续战斗。
+            // 依据：reverse §21「DecreaseLP 无脑减 1、LP>0 判定在调用方」+ 残机街机语义。
+            // 双倒（梵同时爆杯）不免败 —— 免的是「玩家单方醉倒」，推断·低置信。
+            if !bartenderBust && state.lp > 0 && asm.lpRevivesOnBust {
+                var revived = base
+                revived.lp = state.lp - 1
+                revived.playerAlcohol = max(0, (playerLimitFinal / 2).rounded(.down))
+                revived.winner = nil
+                revived.log.append("爆杯！残机 -1（剩 \(state.lp - 1)）免除败北，醉意压回 \(formatNumber(revived.playerAlcohol))")
+                if revived.hand.count > handLimit(data: data, state: revived, asm: asm) {
+                    revived.phase = .discardMode
+                    revived.discardReturnPhase = .ruleProposal
+                    return revived
+                }
+                return proposeRules(data: data, state: revived, random: random)
+            }
             // spec §6.5 END05：超醉（≥上限+10，推断·低置信阈值）败北 —— 楼梯摔死抽选资格标记
             let overkill = playerAlcohol >= playerLimitFinal + asm.overkillThreshold
             if bartenderBust {
                 // BustBoth：双倒平手
-                return finishGame(base, winner: .draw, asm: asm, overkill: overkill)
+                return finishGame(data: data, base, winner: .draw, asm: asm, overkill: overkill)
             }
             // BustPlayer：失败
-            return finishGame(base, winner: .goddess, asm: asm, overkill: overkill)
+            return finishGame(data: data, base, winner: .goddess, asm: asm, overkill: overkill)
         }
         if bartenderBust {
+            // reverse §20.1/§20.4：XP 结算 + 升级写值 —— 胜利必弹成长画面（CS 注释实证）。
+            // XP = 本场饮酒量 1:1；跨级连升；六参数按表增量写入（含醉意基础上限与 LP）。
+            let xp = settleBattleXP(data: data, state: base, showGrowthScreen: true)
+            let base2 = xp.state
             // spec §2.10 BustBartender：胜利 + CalcVictoryCoinReward（§11-2 native 黑盒占位）+ 继续/离开选择
-            let reward = victoryReward(state: base, asm: asm) // reverse §2：醉意取结算后值
+            let reward = victoryReward(state: base2, asm: asm) // reverse §2：醉意取结算后值
             // 呕吐之吻转移爆杯判定（CS_EVENT_GoddessFragment_00 实证「ピューキーキスを使ったラウンドで勝つ」）。
             let kissFinish = transfer > 0 && state.pendingTrick.pukeyKiss
             // 超醉胜利判定（EVE_080 依据，CS_EVENT_080_00 实证：LEVEL3 以降 overkill 勝利）
             let overkillWin = state.levelIndex >= 2 && bartenderAlcohol >= state.bartenderLimit + asm.overkillThreshold
-            var next = base
+            var next = base2
             next.coins = state.coins + Int(reward)
             next.winner = .player
             next.levelWinCount = state.levelWinCount + 1
@@ -1247,10 +1432,13 @@ public enum Engine2 {
         return next
     }
 
-    static func finishGame(_ state: E2EngineState, winner: E2Winner, asm: E2Assumptions, overkill: Bool = false) -> E2EngineState {
+    static func finishGame(data: E2GameData, _ state: E2EngineState, winner: E2Winner, asm: E2Assumptions, overkill: Bool = false) -> E2EngineState {
+        // reverse §20.1：败北/平手也结算 XP 与升级写值 —— native AddBattleXP 与胜负无关是纯累加（实证），
+        // 败北侧走 ApplyGameOverGrowth（❌ 内部未展开）；CS 注释「败北不弹成长画面」仅指画面
+        // —— XP 照加、参数照升，growthReport 不弹（推断·中置信）。
+        var next = settleBattleXP(data: data, state: state, showGrowthScreen: false).state
         // spec §8 + (A18): 结局解锁点沿用原型
         let ending = winner == .draw ? asm.a18_endingDraw : asm.a18_endingLose
-        var next = state
         next.phase = .gameOver
         next.winner = winner
         // spec §2.9：玩家失败 —— 标记以在再战时为梵保留 trunc(×0.1) 醉意
@@ -1536,6 +1724,13 @@ public enum Engine2 {
         next.famRuleChangeCount = 0
         // reverse §4：诡计税计数随每场重置（🟡 native count 归属回合/场次未定，保守按场）
         next.trickUseCount = 0
+        // reverse §20.1 +0x258：本场饮酒量每场清零；totalXP/playerLevel/lp 跨场保留（成长属 meta 层持久）
+        next.battleAlcoholConsumed = 0
+        // reverse §23 trick[+0xac]：per-trick 使用计数随每场重置（「1 試合で 3 回」实证）
+        next.trickUseCounts = [:]
+        next.selfDestructPending = false
+        next.growthReport = nil
+        next.growthReportPending = false
         // 每场重置：自灭计数/碎片吐出瞬时标记（hellgate/fate/recall 待决为探索态标志不清）
         next.cooldownUseCount = 0
         next.fragmentJustSpat = false
@@ -1591,10 +1786,17 @@ public enum Engine2 {
         if asm.searchModeEnabled {
             return E2SearchEngine.enterSearch(data: data, state: state, outcome: .lose, random: random, asm: asm)
         }
-        let carried = (state.bartenderAlcohol * 0.1).rounded(.towardZero)
-        var next = openBattle(data: data, state: state, levelIndex: state.levelIndex, roundIndex: state.roundIndex,
+        // reverse §21 LP 消费（推断·低置信，默认关闭 asm.lpCostsRetry）：再战扣 1 残机；耗尽则不可再战。
+        if asm.lpCostsRetry && state.lp <= 0 {
+            var denied = state
+            denied.log.append("残机耗尽——无法再战（终局）")
+            return denied
+        }
+        let withCost = asm.lpCostsRetry ? decreaseLP(state: state) : state
+        let carried = (withCost.bartenderAlcohol * 0.1).rounded(.towardZero)
+        var next = openBattle(data: data, state: withCost, levelIndex: withCost.levelIndex, roundIndex: withCost.roundIndex,
                               bartenderAlcohol: carried, random: random, asm: asm,
-                              logMsg: "失败再战：梵保留 \(formatNumber(carried)) 醉意（trunc ×0.1）")
+                              logMsg: "失败再战：梵保留 \(formatNumber(carried)) 醉意（trunc ×0.1）\(asm.lpCostsRetry ? "，残机 -1（剩 \(withCost.lp)）" : "")")
         next.lastBattleLost = false
         return next
     }
@@ -1620,13 +1822,18 @@ public enum Engine2 {
         return true
     }
 
-    /// spec §6 (A15): 获胜后灵魂酒吧 3 候选，按 drawWeight 加权，符合条件过滤，bGuaranteedWhenAvailable 必出现
+    /// spec §6 (A15): 获胜后灵魂酒吧 3 候选，按 drawWeight 加权，符合条件过滤，bGuaranteedWhenAvailable 必出现。
+    /// reverse §25 灵魂种类（SoulVariety 7→13 数据已证实）：候选池按等级表种类数截断
+    /// （消费点推断·低置信 —— 「种类」读作出场魂池广度；截断序按语义目录序，确定性）。
     public static func drawSoulOffers(data: E2GameData, state: E2EngineState, appearOn: String,
                                       random: E2Random, asm: E2Assumptions = .standard) -> [String] {
-        let eligible = data.souls.filter {
+        let variety = soulVarietyForLevel(data: data, level: state.playerLevel)
+        let pool0 = data.souls.filter {
             soulAvailable(data: data, soulAsset: $0.asset, state: state)
                 && ($0.appearOn == nil || $0.appearOn == appearOn)
         }
+        let capped = Array(pool0.prefix(max(1, variety)))
+        let eligible = capped.isEmpty ? pool0 : capped
         var offers = eligible.filter { $0.guaranteedWhenAvailable }.map { $0.asset }
         var pool: [(asset: String, weight: Double)] = eligible
             .filter { !$0.guaranteedWhenAvailable }
@@ -1647,6 +1854,14 @@ public enum Engine2 {
     public static func contractSoul(data: E2GameData, state: E2EngineState, soulAsset: String) -> E2EngineState {
         guard state.phase == .soulBar, state.soulOffers.contains(soulAsset) else { return state }
         guard let soul = data.soulByAsset[soulAsset], state.coins >= soul.requiredCoin else { return state }
+        // reverse §25 灵魂容量（SoulCapacity 3→7 数据已证实）：持有数达容量不可再契约
+        // （消费点推断·中置信 —— 「容量」最直接的读法即持有上限；native 未见直接证据）
+        let capacity = soulCapacityForLevel(data: data, level: state.playerLevel)
+        if state.ownedSouls.count >= capacity {
+            var denied = state
+            denied.log.append("灵魂容量已满（\(capacity)），无法契约")
+            return denied
+        }
         var next = applySoulContract(data: data, state: state, soulAsset: soulAsset)
         next.soulOffers = state.soulOffers.filter { $0 != soulAsset }
         return next

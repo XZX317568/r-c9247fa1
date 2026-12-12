@@ -363,6 +363,13 @@ public enum E2SearchEngine {
               let soul = data.soulByAsset[soulAsset],
               state.search!.soulSpots.contains(where: { $0.soulAsset == soulAsset }),
               state.coins >= soul.requiredCoin else { return state }
+        // reverse §25 灵魂容量（等级表 SoulCapacity 数据已证实）：持有数达容量不可再契约（推断·中置信消费点）
+        let capacity = Engine2.soulCapacityForLevel(data: data, level: state.playerLevel)
+        if state.ownedSouls.count >= capacity {
+            var denied = state
+            denied.log.append("灵魂容量已满（\(capacity)），无法契约")
+            return denied
+        }
         var next = Engine2.applySoulContract(data: data, state: state, soulAsset: soulAsset)
         next.search?.soulSpots.removeAll { $0.soulAsset == soulAsset }
         if soul.acquireScript?.contains("GetKey") == true {
@@ -464,6 +471,15 @@ public enum E2SearchEngine {
             let reachedBefore = state.unlockedEndings.contains(asm.endingTripDeath)
             let rate = reachedBefore ? asm.tripDeathRateAfter : asm.tripDeathRateFirst
             if Engine2.clampRoll(random) < rate {
+                // reverse §21 LP 消费场景（推断·低置信，asm.lpSavesFromTripDeath）：摔死免死 ——
+                // 残机 >0 时扣 1 LP 免除摔死结局，正常回吧台（native 消费点未证实；DecreaseLP 无脑减 1 实证）。
+                if asm.lpSavesFromTripDeath && state.lp > 0 {
+                    var saved = state
+                    saved.lp = state.lp - 1
+                    saved.search?.actionsLeft = max(0, (saved.search?.actionsLeft ?? 0) - 1)
+                    saved.log.append("楼梯上一脚踏空——残机发动！（-1 LP，剩 \(state.lp - 1)）勉强稳住了身体")
+                    return saved
+                }
                 var next = state
                 next.phase = .gameOver
                 next.winner = .goddess

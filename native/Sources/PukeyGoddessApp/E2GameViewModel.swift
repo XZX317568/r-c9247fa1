@@ -68,7 +68,7 @@ final class E2GameViewModel: ObservableObject {
             self.state = Self.freshBattle(data: data, difficulty: .normal, endings: saveStore.loadEndings())
             self.isFirstLaunch = true
         }
-        // 事件播完：落存档标记 + 出队下一个
+        // 事件播完：落存档标记 + 出队下一个 + 选择支待决浮层检查（2026-12-12 结局分流）
         eventController.onFinished = { [weak self] in
             guard let self else { return }
             if let id = self.eventQueue.activeId {
@@ -76,6 +76,11 @@ final class E2GameViewModel: ObservableObject {
             }
             self.eventQueue.finishActive()
             self.startNextEventIfIdle()
+            // 事件队列全部播完后，若分支点仍待决则弹出选择浮层（实证顺序：
+            // EVE_120 播完 → 地狱之门四键；EVE_200 播完 → 回想二择；EVE_230 播完 → 命运两键）
+            if self.eventQueue.idle && self.pendingBranchOverlay == nil {
+                self.updateBranchOverlay()
+            }
         }
     }
 
@@ -97,6 +102,9 @@ final class E2GameViewModel: ObservableObject {
             pendingTrickIndex = nil
         }
         let prevPhase = state.phase
+        let prevKeyItems = state.keyItems
+        let prevLevelIndex = state.levelIndex
+        let prevEndings = state.unlockedEndings
         state = newState
         saveStore.save(newState)
         saveStore.saveEndings(newState.unlockedEndings)
@@ -107,19 +115,118 @@ final class E2GameViewModel: ObservableObject {
             lastBustCutsceneLogLine = lastLog
             pendingBustCutscene = true
         }
+        // 结局分流：结局达成瞬间（unlockedEndings 增加）记录到 VM 供结算画面展示与事件触发精确分流
+        if newState.unlockedEndings.count > prevEndings.count, let newEnding = newState.unlockedEndings.last {
+            lastEndingReached = newEnding
+            transientEndingId = newEnding
+        }
         syncMediaPresentation(from: newState)
         syncEmotions(prevPhase: prevPhase, newState: newState)
-        syncStoryEvents(prevPhase: prevPhase, newState: newState)
+        syncStoryEvents(prevPhase: prevPhase, prevKeyItems: prevKeyItems, prevLevelIndex: prevLevelIndex, newState: newState)
+        // 分支点待决浮层（非事件驱动路径 —— 例：无存档恢复时直接落在待决态）
+        if eventQueue.idle && !eventController.isPresenting && pendingBranchOverlay == nil {
+            updateBranchOverlay()
+        }
     }
 
     // MARK: - 剧情事件触发（置信度分级见 Engine2EventData.swift / docs/剧情事件侦察.md）
 
-    /// 引擎阶段转移 → 一次性剧情事件入队。
-    /// 开场事件（firstLaunch）不走这里——它在首次界面出现时由 syncMediaPresentationOnce 触发。
-    private func syncStoryEvents(prevPhase: E2Phase, newState: E2EngineState) {
+    /// 最近一次达成的结局 id（结局分流结算画面展示依据；apply 内 unlockedEndings 增长时更新）
+    @Published private(set) var lastEndingReached: String?
+    /// 本次转移新增的结局 id（一次性消费 —— syncStoryEvents 精确分流输入）
+    private var transientEndingId: String?
+    /// 分支点选择浮层（2026-12-12 结局分流：地狱之门四键 / 回想二择 / 命运两键）
+    @Published private(set) var pendingBranchOverlay: E2BranchOverlay?
+    /// 胜利成长画面浮层（reverse §20.4：勝利後は必ず成長画面 CS 注释实证）
+    @Published private(set) var pendingGrowthOverlay: Bool = false
+
+    /// 成长画面确认 —— dismiss 后若有分支点待决（如 LEVEL4 命运选择）再出现（对照 TS dismissGrowthReport）
+    func dismissGrowth() {
+        apply(Engine2.dismissGrowthReport(state: state))
+        pendingGrowthOverlay = false
+        updateBranchOverlay()
+    }
+
+    // MARK: - 结局分流分支点 UI（对照 TS hellgateChoice/hellRecallChoice/fateChoice —— CS 实证链）
+
+    /// 分支点浮层待决检查：优先级 fate > recall > hellgate（互斥 —— 同时只应有一个待决）。
+    /// 事件演出期间抑制（onFinished 在队列空闲时再次调用本方法）。
+    func updateBranchOverlay() {
+        // reverse §20.4：胜利成长画面 —— CS 注释实证「勝利後は必ず成長画面」。
+        // 成长画面优先于分支点（胜利结算先于任何命运选择展示 —— 原作：戦闘→成長画面→その後）
+        if state.growthReportPending, state.growthReport != nil {
+            pendingGrowthOverlay = true
+            return
+        }
+        pendingGrowthOverlay = false
+        if state.fateChoicePending {
+            pendingBranchOverlay = .fateChoice
+        } else if state.hellRecallPending {
+            // 无碎片者灵魂必崩 —— 回想播完直接结算 END_070，无二择（CS_EVENT_200_00 IF SoulEnduresRecall 实证）
+            let hasFragment = state.keyItems.contains("DA_KeyItem_GoddessFragment")
+            if hasFragment {
+                pendingBranchOverlay = .hellRecallChoice
+            } else {
+                apply(Engine2.hellRecallChoice(data: data, state: state, choice: .proceed))
+            }
+        } else if state.hellgateChoicePending {
+            pendingBranchOverlay = .hellgateChoice
+        }
+    }
+
+    /// 地狱之门选择（EVE_120 实证链）。选项可见性按 CS 实证（PAF-766）：地狱关门需碎片或已达成 END_020
+    var hellgateCanCloseHell: Bool {
+        state.keyItems.contains("DA_KeyItem_GoddessFragment") || state.unlockedEndings.contains("T_ENDING_020")
+    }
+
+    func chooseHellgateContinue() {
+        pendingBranchOverlay = nil
+        apply(Engine2.hellgateChoice(data: data, state: state, choice: .continueBattle))
+    }
+
+    func chooseHellgateDoor() {
+        pendingBranchOverlay = nil
+        apply(Engine2.hellgateChoice(data: data, state: state, choice: .door))
+    }
+
+    func chooseHellgateCloseHell() {
+        pendingBranchOverlay = nil
+        apply(Engine2.hellgateChoice(data: data, state: state, choice: .closeHell))
+    }
+
+    func chooseHellgateExplore() {
+        pendingBranchOverlay = nil
+        apply(Engine2.hellgateChoice(data: data, state: state, choice: .explore))
+    }
+
+    /// 回想二择（EVE_220 实证）：proceed = 升 LEVEL4 / endNow = 直坠 END_070
+    func chooseHellRecallProceed() {
+        pendingBranchOverlay = nil
+        apply(Engine2.hellRecallChoice(data: data, state: state, choice: .proceed))
+    }
+
+    func chooseHellRecallEndNow() {
+        pendingBranchOverlay = nil
+        apply(Engine2.hellRecallChoice(data: data, state: state, choice: .endNow))
+    }
+
+    /// 命运两键（EVE_240 实证）：seal = 封闭地狱 END_080 / continueHell = 继续地狱 END_090
+    func chooseFateSeal() {
+        pendingBranchOverlay = nil
+        apply(Engine2.fateChoice(data: data, state: state, choice: .seal))
+    }
+
+    func chooseFateContinueHell() {
+        pendingBranchOverlay = nil
+        apply(Engine2.fateChoice(data: data, state: state, choice: .continueHell))
+    }
+
+    /// 引擎阶段转移 → 剧情事件入队。上下文快照含 2026-12-12 结局分流新增字段
+    /// （keyItems/keysGained/fragmentJustSpat/overkillWins/待决标志/levelAdvanced —— 对照 TS EventTriggerContext）。
+    private func syncStoryEvents(prevPhase: E2Phase, prevKeyItems: [String], prevLevelIndex: Int, newState: E2EngineState) {
         let played = saveStore.loadPlayedEvents()
         let playedSet = Set(played)
-        let ctx = E2EventTriggerContext(
+        var ctx = E2EventTriggerContext(
             firstLaunch: false,
             levelIndex: newState.levelIndex,
             levelWinCount: newState.levelWinCount,
@@ -127,8 +234,24 @@ final class E2GameViewModel: ObservableObject {
             nextPhase: newState.phase.rawValue,
             winner: newState.winner?.rawValue,
             played: { playedSet.contains($0) },
-            endingId: newState.unlockedEndings.last
+            endingId: nil
         )
+        // endingId 精确分流：仅在本次转移中新增结局时传递（apply 内比较前后 unlockedEndings 判定；
+        // 持续态的 unlockedEndings.last 会误触发旧结局重播 —— endingsGained 计算在 apply 完成）。
+        // 一次性消费但有保护：选择支链（fate/recall 等）转移中 pending 未清时保留快照 —
+        // hellgate closeHell 的探索内中间转移不该偷走尚未到达的 reachEnding 的触发凭据
+        // （reachEnding 本身会再次写入 transientEndingId，防御性保留双保险）。
+        ctx.endingId = transientEndingId
+        transientEndingId = nil
+        ctx.keyItems = newState.keyItems
+        ctx.keysGained = newState.keyItems.filter { !prevKeyItems.contains($0) }
+        ctx.fragmentJustSpat = newState.fragmentJustSpat
+        ctx.overkillWins = newState.searchMeta.overkillWins
+        ctx.fateChoicePending = newState.fateChoicePending
+        ctx.hellgateChoicePending = newState.hellgateChoicePending
+        ctx.hellRecallPending = newState.hellRecallPending
+        ctx.unlockedEndings = newState.unlockedEndings
+        ctx.levelAdvanced = newState.phase == .playDrinkToBoard && newState.levelIndex != prevLevelIndex
         for id in E2EventTriggers.eventsForTransition(ctx) {
             eventQueue.enqueue(id)
         }
@@ -805,4 +928,16 @@ extension E2GameViewModel {
         guard state.phase == .exploring else { return }
         apply(E2SearchEngine.stoolContinueSearch(state))
     }
+}
+
+// MARK: - 结局分流分支浮层类型（对照 TS 结局分流设计 —— docs/剧情事件侦察.md）
+
+/// 分支点选择浮层（2026-12-12 结局分流）：
+///  - hellgateChoice：EVE_120 地狱之门四键（続きがしたい / 扉を開けたい / 地獄を閉じたい / 探索を続ける —— CS_EVENT_120_00 实证）
+///  - hellRecallChoice：EVE_220 回想二择（原作 CASE ResultIndex == 2 → END08 实证）
+///  - fateChoice：EVE_240 命运两键（封闭地狱 END_080 / 继续地狱 END_090 —— CS_EVENT_230/240 实证）
+public enum E2BranchOverlay {
+    case hellgateChoice
+    case hellRecallChoice
+    case fateChoice
 }

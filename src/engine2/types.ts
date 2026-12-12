@@ -157,6 +157,33 @@ export type SoulDef = {
   };
 };
 
+/** reverse §20（DT_PlayerLevelStatus 数据已证实）：玩家等级行。
+ *  xpToThisLevel 为「本级累计需求增量」——native 逐行累加生成累计表（row[+8] 普通 / row[+0xc] 困难，
+ *  困难列为负时回退普通列，reverse §20.2 实证）。 */
+export type PlayerLevelRow = {
+  level: number;
+  xpToThisLevel: number;
+  xpToThisLevelHard: number;
+  alcoholMax: number;
+  trickCount: number;
+  handLimit: number;
+  lp: number;
+  soulCapacity: number;
+  soulVariety: number;
+};
+
+/** reverse §20.4 GetLevelUpParamDiff：升级前后六参数差分（成长画面数据源） */
+export type LevelUpParamDiff = {
+  fromLevel: number;
+  toLevel: number;
+  alcoholMax: { from: number; to: number };
+  handLimit: { from: number; to: number };
+  trickCount: { from: number; to: number };
+  lp: { from: number; to: number };
+  soulCapacity: { from: number; to: number };
+  soulVariety: { from: number; to: number };
+};
+
 // ---------- 运行时状态 ----------
 
 export type Glass = {
@@ -371,8 +398,27 @@ export type EngineState = {
   famRuleChangeCount: number;
   /** reverse §4：本场已用诡卡数 —— 诡计税递增输入（未用卡=0 税） */
   trickUseCount: number;
-  /** reverse §10：玩家等级（DT_PlayerLevelStatus 手牌上限表输入；升级系统未接入，暂恒 1） */
+  /** reverse §10：玩家等级（DT_PlayerLevelStatus 表输入，跨场持久） */
   playerLevel: number;
+  /** reverse §20.1：累计经验 = 饮酒总量 1:1 饱和累加（AddBattleXP 实证，跨场持久） */
+  totalXP: number;
+  /** reverse §20.1 +0x258：本场累计饮酒量（RunAlcoholConsumed，每场清零）。
+   *  战斗结束 XP 结算的输入（推断·中置信 —— native +0x258 归属两解读冲突，见 reverse §26；
+   *  本引擎按「本场饮酒 = 本场 XP」实现，与 CS_Battle_Win 传「この試合で飲んだ分」注释一致）。 */
+  battleAlcoholConsumed: number;
+  /** reverse §21：残机（LP）当前值（跨场持久；上限由等级表写入，DecreaseLP 减 1 / ResetLP 回满 —— 均实证） */
+  lp: number;
+  /** reverse §23：每张诡卡的本场使用计数（key=skill asset）。自毁阈值 per-trick 3 次的输入（trick[+0xac] 实证）。 */
+  trickUseCounts: Record<string, number>;
+  /** reverse §23/§20.4：自毁待发 —— 醉意上限被压 ≤ 0（IsTrickOveruseSelfDestructPending 实证语义）。
+   *  🟡 压上限中间链路未完全展开（reverse §23 标注），保守实现：超用计数触发时直接置 pending
+   *  并在压上限处体现（playerLimitBase 压到 0），终局判定读 pending。 */
+  selfDestructPending: boolean;
+  /** reverse §20.4：升级参数差分（胜利后成长画面数据源）。胜利结算时写入，UI 展示后由 openBattle 清除。 */
+  growthReport: LevelUpParamDiff | null;
+  /** 胜利后成长画面待决（成长画面必弹实证：CS 注释「勝利後は必ず成長画面」）。
+   *  UI 在该标记为 true 时先展示成长画面，dismissGrowthReport() 后才进 continueOrLeave。 */
+  growthReportPending: boolean;
   /** spec §2.8：TP 满 3 时的 3 张候选技能卡（tpCardChoice 阶段展示） */
   tpCardOptions: string[];
   /** discardMode 弃牌完成后返回的阶段（ruleProposal / continueOrLeave） */

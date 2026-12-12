@@ -23,6 +23,7 @@ import {
   newBattle,
   pickWeighted,
   soulAvailable,
+  soulCapacityForLevel,
 } from './engine';
 
 // ---------- 交互点目录（2D 适配：3 场景页；交互点 id 沿用原作枚举名） ----------
@@ -385,6 +386,10 @@ export function contractSoulInSearch(state: EngineState, soulAsset: string): Eng
   const spot = state.search.soulSpots.find((s) => s.soulAsset === soulAsset);
   const soul = soulByAsset.get(soulAsset);
   if (!spot || !soul || state.coins < soul.requiredCoin) return state;
+  // reverse §25 灵魂容量（等级表 SoulCapacity 数据已证实）：持有数达容量不可再契约（推断·中置信消费点）
+  if (state.ownedSouls.length >= soulCapacityForLevel(state.playerLevel)) {
+    return { ...state, log: [...state.log, `灵魂容量已满（${soulCapacityForLevel(state.playerLevel)}），无法契约`] };
+  }
   const contracted = applySoulContract(state, soulAsset);
   return {
     ...contracted,
@@ -502,6 +507,16 @@ export function useDoorToBar(state: EngineState, random: RandomFn = Math.random,
     const reachedBefore = state.unlockedEndings.includes(asm.endingTripDeath);
     const rate = reachedBefore ? asm.tripDeathRateAfter : asm.tripDeathRateFirst;
     if (clampRoll(random) < rate) {
+      // reverse §21 LP 消费场景（推断·低置信，asm.lpSavesFromTripDeath）：摔死免死 ——
+      // 残机 >0 时扣 1 LP 免除摔死结局，正常回吧台（native 消费点未证实；DecreaseLP 无脑减 1 实证）。
+      if (asm.lpSavesFromTripDeath && state.lp > 0) {
+        return {
+          ...state,
+          lp: state.lp - 1,
+          search: { ...state.search, actionsLeft: Math.max(0, state.search.actionsLeft - 1) },
+          log: [...state.log, `楼梯上一脚踏空——残机发动！（-1 LP，剩 ${state.lp - 1}）勉强稳住了身体`],
+        };
+      }
       const endings = reachedBefore ? state.unlockedEndings : [...state.unlockedEndings, asm.endingTripDeath];
       return {
         ...state,

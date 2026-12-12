@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-12T00:50:33.614Z",
+  "generatedAt": "2026-12-12T07:41:01.688Z",
   "source": "UE5.8 cooked DataAssets parsed via CUE4Parse + Mappings.usmap (extraction only, semantics not interpreted)",
   "playerSkills": [
     {
@@ -4669,6 +4669,228 @@
           "SOULS_UNIQUE_WRATH03"
         ]
       }
+    }
+  ],
+  "playerLevels": [
+    {
+      "level": 1,
+      "xpToThisLevel": 0,
+      "xpToThisLevelHard": 0,
+      "alcoholMax": 15,
+      "trickCount": 0,
+      "handLimit": 2,
+      "lp": 0,
+      "soulCapacity": 3,
+      "soulVariety": 7
+    },
+    {
+      "level": 2,
+      "xpToThisLevel": 30,
+      "xpToThisLevelHard": 33,
+      "alcoholMax": 16,
+      "trickCount": 0,
+      "handLimit": 3,
+      "lp": 0,
+      "soulCapacity": 3,
+      "soulVariety": 7
+    },
+    {
+      "level": 3,
+      "xpToThisLevel": 33,
+      "xpToThisLevelHard": 38,
+      "alcoholMax": 17,
+      "trickCount": 0,
+      "handLimit": 3,
+      "lp": 1,
+      "soulCapacity": 3,
+      "soulVariety": 7
+    },
+    {
+      "level": 4,
+      "xpToThisLevel": 37,
+      "xpToThisLevelHard": 44,
+      "alcoholMax": 18,
+      "trickCount": 0,
+      "handLimit": 3,
+      "lp": 1,
+      "soulCapacity": 3,
+      "soulVariety": 7
+    },
+    {
+      "level": 5,
+      "xpToThisLevel": 41,
+      "xpToThisLevelHard": 50,
+      "alcoholMax": 19,
+      "trickCount": 0,
+      "handLimit": 3,
+      "lp": 1,
+      "soulCapacity": 4,
+      "soulVariety": 7
+    },
+    {
+      "level": 6,
+      "xpToThisLevel": 45,
+      "xpToThisLevelHard": 57,
+      "alcoholMax": 20,
+      "trickCount": 1,
+      "handLimit": 4,
+      "lp": 2,
+      "soulCapacity": 4,
+      "soulVariety": 7
+    },
+    {
+      "level": 7,
+      "xpToThisLevel": 50,
+      "xpToThisLevelHard": 64,
+      "alcoholMax": 21,
+      "trickCount": 1,
+      "handLimit": 4,
+      "lp": 2,
+      "soulCapacity": 4,
+      "soulVariety": 7
+    },
+    {
+      "level": 8,
+      "xpToThisLevel": 54,
+      "xpToThisLevelHard": 71,
+      "alcoholMax": 22,
+      "trickCount": 1,
+      "handLimit": 4,
+      "lp": 2,
+      "soulCapacity": 4,
+      "soulVariety": 10
+    },
+    {
+      "level": 9,
+      "xpToThisLevel": 59,
+      "xpToThisLevelHard": 79,
+      "alcoholMax": 23,
+      "trickCount": 1,
+      "handLimit": 4,
+      "lp": 2,
+      "soulCapacity": 4,
+      "soulVariety": 10
+    },
+    {
+      "level": 10,
+      "xpToThisLevel": 64,
+      "xpToThisLevelHard": 87,
+      "alcoholMax": 24,
+      "trickCount": 1,
+      "handLimit": 4,
+      "lp": 3,
+      "soulCapacity": 5,
+      "soulVariety": 10
+    },
+    {
+      "level": 11,
+      "xpToThisLevel": 69,
+      "xpToThisLevelHard": 96,
+      "alcoholMax": 25,
+      "trickCount": 1,
+      "handLimit": 5,
+      "lp": 3,
+      "soulCapacity": 5,
+      "soulVariety": 10
+    },
+    {
+      "level": 12,
+      "xpToThisLevel": 75,
+      "xpToThisLevelHard": 105,
+      "alcoholMax": 26,
+      "trickCount": 1,
+      "handLimit": 5,
+      "lp": 3,
+      "soulCapacity": 5,
+      "soulVariety": 10
+    },
+    {
+      "level": 13,
+      "xpToThisLevel": 80,
+      "xpToThisLevelHard": 114,
+      "alcoholMax": 27,
+      "trickCount": 1,
+      "handLimit": 5,
+      "lp": 3,
+      "soulCapacity": 5,
+      "soulVariety": 10
+    },
+    {
+      "level": 14,
+      "xpToThisLevel": 86,
+      "xpToThisLevelHard": 124,
+      "alcoholMax": 28,
+      "trickCount": 1,
+      "handLimit": 5,
+      "lp": 3,
+      "soulCapacity": 5,
+      "soulVariety": 10
+    },
+    {
+      "level": 15,
+      "xpToThisLevel": 92,
+      "xpToThisLevelHard": 134,
+      "alcoholMax": 29,
+      "trickCount": 2,
+      "handLimit": 5,
+      "lp": 3,
+      "soulCapacity": 6,
+      "soulVariety": 13
+    },
+    {
+      "level": 16,
+      "xpToThisLevel": 98,
+      "xpToThisLevelHard": 145,
+      "alcoholMax": 30,
+      "trickCount": 2,
+      "handLimit": 6,
+      "lp": 3,
+      "soulCapacity": 6,
+      "soulVariety": 13
+    },
+    {
+      "level": 17,
+      "xpToThisLevel": 105,
+      "xpToThisLevelHard": 156,
+      "alcoholMax": 31,
+      "trickCount": 2,
+      "handLimit": 6,
+      "lp": 3,
+      "soulCapacity": 6,
+      "soulVariety": 13
+    },
+    {
+      "level": 18,
+      "xpToThisLevel": 111,
+      "xpToThisLevelHard": 167,
+      "alcoholMax": 32,
+      "trickCount": 2,
+      "handLimit": 6,
+      "lp": 3,
+      "soulCapacity": 6,
+      "soulVariety": 13
+    },
+    {
+      "level": 19,
+      "xpToThisLevel": 118,
+      "xpToThisLevelHard": 179,
+      "alcoholMax": 33,
+      "trickCount": 2,
+      "handLimit": 6,
+      "lp": 3,
+      "soulCapacity": 6,
+      "soulVariety": 13
+    },
+    {
+      "level": 20,
+      "xpToThisLevel": 125,
+      "xpToThisLevelHard": 191,
+      "alcoholMax": 34,
+      "trickCount": 2,
+      "handLimit": 7,
+      "lp": 3,
+      "soulCapacity": 7,
+      "soulVariety": 13
     }
   ],
   "drinks": [

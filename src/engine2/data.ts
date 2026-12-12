@@ -6,6 +6,7 @@ import type {
   FamRuleDef,
   LevelDef,
   PlayerSkillDef,
+  PlayerLevelRow,
   SoulDef,
   TransformRule,
   DeckPattern,
@@ -106,6 +107,22 @@ export const drinkDeckPatterns: DeckPattern[] = ((catalog.mainRule as any).drink
 export const initialUnlockedDrinks: string[] = ((catalog.mainRule as any).initialUnlockedDrinks as any[])
   .map(refAsset)
   .filter((a): a is string => a !== null);
+
+/** reverse §20（DT_PlayerLevelStatus 数据已证实）：20 级成长表。表缺失时 native 默认 20 级（reverse §20.3）。 */
+export const playerLevels: PlayerLevelRow[] = ((catalog.playerLevels ?? []) as any[]).map((r) => ({
+  level: r.level,
+  xpToThisLevel: r.xpToThisLevel ?? 0,
+  xpToThisLevelHard: r.xpToThisLevelHard ?? -1,
+  alcoholMax: r.alcoholMax ?? 0,
+  trickCount: r.trickCount ?? 0,
+  handLimit: r.handLimit ?? 0,
+  lp: r.lp ?? 0,
+  soulCapacity: r.soulCapacity ?? 0,
+  soulVariety: r.soulVariety ?? 0,
+}));
+export const playerLevelByLevel = new Map(playerLevels.map((r) => [r.level, r]));
+/** reverse §20.3 GetMaxPlayerLevel：表行数（表缺失默认 20） */
+export const maxPlayerLevel: number = playerLevels.length > 0 ? playerLevels[playerLevels.length - 1].level : 20;
 
 export const initialAlcoholMax: number = (catalog.mainRule as any).initialAlcoholMax ?? 14;
 export const hardFamAlcoholMultiplier: number = (catalog.mainRule as any).hardModifiers?.FamAlcoholMaxMultiplier ?? 1.5;

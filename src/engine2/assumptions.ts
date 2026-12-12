@@ -94,8 +94,20 @@ export const ASSUMPTIONS = {
   cooldownTrickAsset: 'DA_SkillItemV2_0003',
   /** 呕吐之吻卡资产 —— 女神碎片吐出的胜利方式判定（CS_EVENT_GoddessFragment_00 实证） */
   pukeyKissTrickAsset: 'DA_SkillItemV2_0009',
-  /** END06 自灭触发次数（CS 注释实证「1 試合で 3 回，2026-11-04 ユーザーと決定」） */
+  /** END06 自灭触发次数（CS 注释实证「1 試合で 3 回，2026-11-04 ユーザーと決定」；
+   *  native reverse §23：min(16, DA_MainGameRule.SelfDestructUseCount=3) —— 数据驱动优先，此为兜底） */
   cooldownSelfDestructCount: 3,
+
+  /** reverse §21 LP 消费场景（推断·中置信 —— native 消费点未证实，「LP>0 判定在调用方」实证）：
+   *  爆杯免败 —— 玩家单方醉倒且残机 >0 时，扣 1 LP 免除败北、醉意压回上限半数继续战斗。 */
+  lpRevivesOnBust: true,
+  /** reverse §21 LP 消费场景（推断·低置信，默认关闭）：败北再战消耗 1 残机。
+   *  默认 false —— L1 表值 LP=0（数据已证实），若再战强制耗残机则 L1 玩家一败即终局，
+   *  与原作「失败后 continue 再战」的常规循环矛盾（reverse §21 注：消费点在调用方蓝图层，未证实）。
+   *  摔死免死（END05 抽中时残机免死）已实现于 useDoorToBar —— 推断·低置信消费点。 */
+  lpCostsRetry: false,
+  /** reverse §21 LP 消费场景（推断·低置信）：END05 楼梯摔死抽中时，残机 >0 则扣 1 免死继续回吧台。 */
+  lpSavesFromTripDeath: true,
 
   // ---------- 实现补充假设（字节码无直接证据的小决策） ----------
 

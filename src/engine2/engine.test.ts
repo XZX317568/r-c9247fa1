@@ -41,6 +41,13 @@ import {
   trickUseCoinCost,
   trickUseFailure,
   victoryReward,
+  buildInitialHand as buildInitialHandImported,
+  decreaseLP as decreaseLPImported,
+  dismissGrowthReport as dismissGrowthReportImported,
+  lpMaxForLevel as lpMaxForLevelImported,
+  resetLP as resetLPImported,
+  settleBattleXP as settleBattleXPImported,
+  xpToNextLevel as xpToNextLevelImported,
 } from './engine';
 import { drinkByAsset, DRINK_HELL_SPIRITUS, DRINK_WATER, levels as levelsForTest, playerSkillByAsset, soulByAsset } from './data';
 import { emptyModifiers, type EngineState, type Glass } from './types';
@@ -1319,14 +1326,19 @@ describe('数据已证实 · 钥匙没收与归还（KeyItemsLostOnLevelStart / 
 });
 
 describe('reverse 逆向公式专项（第二轮 native 反汇编）', () => {
-  it('reverse §10：手牌上限等级表 L1=2, L2-5=3, L6-10=4, L11+=5', () => {
+  it('reverse §10：手牌上限等级表 L1=2, L2-5=3, L6-10=4, L11-15=5, L16-19=6, L20=7（DT 数据已证实）', () => {
     expect(handLimitForLevel(1)).toBe(2);
     expect(handLimitForLevel(2)).toBe(3);
     expect(handLimitForLevel(5)).toBe(3);
     expect(handLimitForLevel(6)).toBe(4);
     expect(handLimitForLevel(10)).toBe(4);
     expect(handLimitForLevel(11)).toBe(5);
-    expect(handLimitForLevel(99)).toBe(5);
+    expect(handLimitForLevel(15)).toBe(5);
+    expect(handLimitForLevel(16)).toBe(6);
+    expect(handLimitForLevel(19)).toBe(6);
+    expect(handLimitForLevel(20)).toBe(7);
+    // 超表等级 clamp 到 20（GetMaxPlayerLevel 表行数实证）
+    expect(handLimitForLevel(99)).toBe(7);
   });
 
   it('reverse §9：同名卡在手权重 ×0.7^张数衰减（轮盘赌必抽一张）', () => {
@@ -1557,5 +1569,231 @@ describe('超醉胜利计数（EVE_080 依据）', () => {
     const after = selectGlass(s, 1, rng(0.99));
     expect(after.winner).toBe('player');
     expect(after.searchMeta.overkillWins).toBe(1);
+  });
+});
+
+// ---------- reverse §20-§25：玩家成长系统（第三轮 native 反汇编实证） ----------
+
+/** 直接构造 battleAlcoholConsumed 并结算（升级逻辑单测辅助） */
+function settleTest(state: EngineState, consumed: number): EngineState {
+  return settleBattleXPImported({ ...state, battleAlcoholConsumed: consumed }, true).state;
+}
+
+/** 玩家喝 1 杯酒 + 梵喝爆（胜利用例）：glass0=玩家酒，glass1/2=梵酒 */
+function victoryWithPlayerDrink(playerDrink: string, playerAlcohol: number, bartenderAlcohol: number, bartenderLimit: number): EngineState {
+  let s = battleAtSelect();
+  const glasses = [glassWith(0, playerDrink), glassWith(1, 'DA_Drink_0040'), glassWith(2, 'DA_Drink_0040')];
+  s = {
+    ...s,
+    glasses,
+    playerAlcohol,
+    bartenderAlcohol,
+    bartenderLimit,
+    bartenderGlassIds: [1],
+    playerGlassIds: [],
+    waitingOn: 'player' as const,
+  };
+  return selectGlass(s, 0, rng(0.99));
+}
+
+describe('reverse §20 XP/升级系统', () => {
+  it('XP = 本场饮酒量 1:1（DA_Drink_0010 度数 1 → totalXP+1）', () => {
+    const won = victoryWithPlayerDrink('DA_Drink_0010', 0, 0, 6);
+    expect(won.winner).toBe('player');
+    expect(won.battleAlcoholConsumed).toBe(1);
+    expect(won.totalXP).toBe(1);
+    expect(won.playerLevel).toBe(1);
+  });
+
+  it('跨级连升：XP 100 → L1 直达 L4（累计 30+33+37=100，表数据实证）', () => {
+    // 玩家醉意 99 + 喝 1 度酒 = 100 增量上限内不爆（上限抬高规避）
+    const won = victoryWithPlayerDrink('DA_Drink_0010', 99, 0, 6);
+    // 玩家醉意 99+1=100 vs 上限 14 —— 玩家爆了！改为直接设 battleAlcoholConsumed 测试升级逻辑
+    expect(won.playerLevel).toBeGreaterThanOrEqual(1); // 烟测：此路径玩家爆杯走 LP/败北，升级验证见下
+    const lv = settleTest(newBattle(0, 0, 'normal', rng(0.99)), 100);
+    expect(lv.playerLevel).toBe(4);
+    expect(lv.totalXP).toBe(100);
+  });
+
+  it('升级写值：L1→L2 醉意基础上限 +1（表 15→16 增量，InitialAlcoholMax=14 是修正项 —— reverse §22 裁决）', () => {
+    const lv = settleTest(newBattle(0, 0, 'normal', rng(0.99)), 30);
+    expect(lv.playerLevel).toBe(2);
+    expect(lv.playerLimitBase).toBe(14 + 1); // 14（初值修正合成）+ alcoholMax diff(16-15)
+  });
+
+  it('升级 LP 增量：L2→L3 残机 0→1（表 LP 列数据已证实）', () => {
+    let s = newBattle(0, 0, 'normal', rng(0.99));
+    s = { ...s, playerLevel: 2, lp: 0, totalXP: 30, battleAlcoholConsumed: 33 };
+    const { state } = settleBattleXPImported(s, true);
+    expect(state.playerLevel).toBe(3);
+    expect(state.lp).toBe(1);
+  });
+
+  it('困难模式升级更慢：XP 33 普通=L2 已满；困难列 33<33+38 → 仍 L2 门槛未满两级', () => {
+    const normal = settleTest(newBattle(0, 0, 'normal', rng(0.99)), 63);
+    expect(normal.playerLevel).toBe(3); // 30+33=63 正好 L3
+    const hard = settleTest(newBattle(0, 0, 'hard', rng(0.99)), 63);
+    expect(hard.playerLevel).toBe(2); // 33+38=71 > 63 —— 困难列（reverse §20.2 实证）
+  });
+
+  it('胜利弹成长画面（CS 实证），败北不弹但 XP 照加（推断·中置信）', () => {
+    // 胜利：爆梵 + 足量 XP
+    let s = battleAtSelect();
+    const glasses = [glassWith(0, 'DA_Drink_0020'), glassWith(1, 'DA_Drink_0040'), glassWith(2, 'DA_Drink_0040')];
+    s = {
+      ...s, glasses, playerAlcohol: 25, bartenderAlcohol: 0, bartenderLimit: 6,
+      bartenderGlassIds: [1], playerGlassIds: [], waitingOn: 'player' as const, playerLimitBase: 60,
+      battleAlcoholConsumed: 25, // 前几轮已喝 25（+0x258 累计实证）
+    };
+    const won = selectGlass(s, 0, rng(0.99));
+    expect(won.winner).toBe('player');
+    // 本场饮酒 = 25 + 5 = 30 → XP+30 → L2（需 30，表数据实证）
+    expect(won.totalXP).toBe(30);
+    expect(won.playerLevel).toBe(2);
+    expect(won.growthReportPending).toBe(true);
+    expect(won.growthReport).not.toBeNull();
+    expect(won.growthReport!.handLimit).toEqual({ from: 2, to: 3 });
+    expect(won.growthReport!.alcoholMax).toEqual({ from: 15, to: 16 });
+    // 败北：爆杯（无残机）→ XP 照加、无成长画面
+    let lose = battleAtSelect();
+    lose = {
+      ...lose,
+      glasses: [glassWith(0, 'DA_Drink_0040'), glassWith(1, 'DA_Drink_0010'), glassWith(2, 'DA_Drink_0010')],
+      playerAlcohol: 10, playerLimitBase: 5, lp: 0, bartenderAlcohol: 0, bartenderLimit: 999,
+      bartenderGlassIds: [1], playerGlassIds: [], waitingOn: 'player' as const,
+    };
+    const lost = selectGlass(lose, 0, rng(0.99));
+    expect(lost.winner).toBe('goddess');
+    expect(lost.totalXP).toBe(9); // 增量 1:1（10 起始醉意不算本场喝的）
+    expect(lost.growthReportPending).toBe(false);
+    expect(lost.playerLevel).toBe(1); // 19 < 30 未升级
+  });
+
+  it('xpToNextLevel 与表一致：L1 普通需 30，困难需 33', () => {
+    expect(xpToNextLevelImported(1, 0, false)).toBe(30);
+    expect(xpToNextLevelImported(1, 0, true)).toBe(33);
+    expect(xpToNextLevelImported(1, 20, false)).toBe(10);
+  });
+
+  it('growthReport dismiss 后清除待决', () => {
+    let s = newBattle(0, 0, 'normal', rng(0.99));
+    s = { ...s, battleAlcoholConsumed: 30 };
+    const { state } = settleBattleXPImported(s, true);
+    expect(state.growthReportPending).toBe(true);
+    const dismissed = dismissGrowthReportImported(state);
+    expect(dismissed.growthReportPending).toBe(false);
+    expect(dismissed.growthReport).toBeNull();
+  });
+});
+
+describe('reverse §21 LP 残机', () => {
+  it('等级表上限：L1=0 / L3=1 / L6=2 / L10=3（数据已证实）', () => {
+    expect(lpMaxForLevelImported(1)).toBe(0);
+    expect(lpMaxForLevelImported(3)).toBe(1);
+    expect(lpMaxForLevelImported(6)).toBe(2);
+    expect(lpMaxForLevelImported(10)).toBe(3);
+    expect(lpMaxForLevelImported(20)).toBe(3);
+  });
+
+  it('爆杯免败：残机 >0 时扣 1 免除败北继续战斗（推断·中置信）', () => {
+    let s = battleAtSelect();
+    s = {
+      ...s,
+      glasses: [glassWith(0, 'DA_Drink_0040'), glassWith(1, 'DA_Drink_0010'), glassWith(2, 'DA_Drink_0010')],
+      playerAlcohol: 10, playerLimitBase: 5, lp: 1, bartenderAlcohol: 0, bartenderLimit: 999,
+      bartenderGlassIds: [1], playerGlassIds: [], waitingOn: 'player' as const,
+    };
+    const after = selectGlass(s, 0, rng(0.99));
+    expect(after.winner).toBeNull(); // 未分胜负 —— 战斗继续
+    expect(after.lp).toBe(0);
+    expect(after.phase).not.toBe('gameOver');
+    expect(after.playerAlcohol).toBeLessThan(5); // 压回上限半数以下
+  });
+
+  it('无残机照常败北（默认 L1 lp=0 行为不变）', () => {
+    let s = battleAtSelect();
+    s = {
+      ...s,
+      glasses: [glassWith(0, 'DA_Drink_0040'), glassWith(1, 'DA_Drink_0010'), glassWith(2, 'DA_Drink_0010')],
+      playerAlcohol: 10, playerLimitBase: 5, lp: 0, bartenderAlcohol: 0, bartenderLimit: 999,
+      bartenderGlassIds: [1], playerGlassIds: [], waitingOn: 'player' as const,
+    };
+    const after = selectGlass(s, 0, rng(0.99));
+    expect(after.phase).toBe('gameOver');
+    expect(after.winner).toBe('goddess');
+  });
+
+  it('decreaseLP 无脑减 1 带下限 0 / resetLP 回满等级表上限（reverse §21 实证）', () => {
+    let s = newBattle(0, 0, 'normal', rng(0.99));
+    s = { ...s, playerLevel: 10, lp: 3 };
+    expect(decreaseLPImported(s).lp).toBe(2);
+    expect(decreaseLPImported({ ...s, lp: 0 }).lp).toBe(0);
+    expect(resetLPImported({ ...s, lp: 1 }).lp).toBe(3);
+  });
+});
+
+describe('reverse §23 自毁计数（per-trick trickUseCounts）', () => {
+  it('用卡即计 per-trick 次数（key=asset，跨卡独立）', () => {
+    let s = battleAtTrick();
+    s = withHand(s, ['DA_SkillItemV2_0003', 'DA_SkillItemV2_0001']);
+    s = { ...s, playerAlcohol: 40 };
+    const p1 = playTrick(s, 0, undefined, rng(0.5));
+    expect(p1.trickUseCounts['DA_SkillItemV2_0003']).toBe(1);
+    // 查验需目标；能出则出（playerAlcohol 高，req 满足）
+    const p2 = playTrick({ ...p1, hand: [...p1.hand] }, 0, undefined, rng(0.5));
+    expect(p2.trickUseCounts['DA_SkillItemV2_0001'] ?? 0).toBe(1);
+    expect(p2.trickUseCounts['DA_SkillItemV2_0003']).toBe(1); // 互不影响
+  });
+
+  it('END_050 解锁链：冷静第 3 次 → 上限压 0 + selfDestructPending + gameOver', () => {
+    let s = battleAtTrick();
+    s = withHand(s, ['DA_SkillItemV2_0003', 'DA_SkillItemV2_0003', 'DA_SkillItemV2_0003']);
+    s = { ...s, playerAlcohol: 40 };
+    let cur = playTrick(s, 0, undefined, rng(0.5));
+    cur = playTrick({ ...cur, hand: [...cur.hand, { asset: 'DA_SkillItemV2_0003', remainingTurns: null, faceDown: false }] }, cur.hand.length, undefined, rng(0.5));
+    cur = playTrick({ ...cur, hand: [...cur.hand, { asset: 'DA_SkillItemV2_0003', remainingTurns: null, faceDown: false }] }, cur.hand.length, undefined, rng(0.5));
+    expect(cur.trickUseCounts['DA_SkillItemV2_0003']).toBe(3);
+    expect(cur.selfDestructPending).toBe(true);
+    expect(cur.playerLimitBase).toBe(0); // reverse §23：醉意上限压到 0（🟡 中间链路近似）
+    expect(cur.phase).toBe('gameOver');
+    expect(cur.unlockedEndings).toContain('T_ENDING_050');
+  });
+
+  it('trickUseCounts 随新场重置（「1 試合で 3 回」实证）', () => {
+    let s = newBattle(0, 0, 'normal', rng(0.99));
+    s = { ...s, trickUseCounts: { DA_SkillItemV2_0003: 2 }, phase: 'continueOrLeave' };
+    const next = chooseContinue(s, rng(0.5));
+    expect(next.trickUseCounts['DA_SkillItemV2_0003'] ?? 0).toBe(0);
+  });
+});
+
+describe('reverse §25 等级参数消费点', () => {
+  it('灵魂容量：L1=3 持有 3 魂后不可再契约（推断·中置信）', () => {
+    let s = newBattle(0, 0, 'normal', rng(0.99));
+    const pool = soulByAsset;
+    const first3 = [...pool.keys()].slice(0, 3);
+    s = {
+      ...s,
+      phase: 'soulBar',
+      coins: 999,
+      ownedSouls: first3,
+      soulOffers: [...pool.keys()].filter((k) => !first3.includes(k)).slice(0, 1),
+    };
+    if (s.soulOffers.length === 0) return; // 数据不足时跳过（防御）
+    const after = contractSoul(s, s.soulOffers[0]);
+    expect(after.ownedSouls.length).toBe(3); // 容量满拒绝
+    // 升到 L5（容量 4）→ 可契约
+    const leveled = { ...s, playerLevel: 5 };
+    const after2 = contractSoul(leveled, leveled.soulOffers[0]);
+    expect(after2.ownedSouls.length).toBe(4);
+  });
+
+  it('初始诡卡：L6+ 开局手牌 = 固定 2 张 + 随机（推断·低置信消费点）', () => {
+    const hand1 = newBattle(0, 0, 'normal', rng(0.99)).hand;
+    expect(hand1.length).toBe(2); // L1 trickCount=0
+    const h6 = buildInitialHandImported(6, ASSUMPTIONS, rng(0.5));
+    expect(h6.length).toBe(3); // L6 trickCount=1
+    const h15 = buildInitialHandImported(15, ASSUMPTIONS, rng(0.5));
+    expect(h15.length).toBe(4); // L15 trickCount=2
   });
 });
