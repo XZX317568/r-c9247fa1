@@ -126,6 +126,20 @@ struct E2RootView: View {
                     .zIndex(4)
             }
 
+            // reverse §28（✅ 触发门已破解）：NegaPulse 负脉冲演出 —— 纯视觉，
+            // 无任何玩法数值产出（TP 加倍不存在，§28 裁决证伪）。
+            // 原作是材质后期效果 M_PP_NegaPulse 三轨道涟漪；2D 适配 = 屏幕暗脉冲泛红涟漪 overlay
+            // （视觉近似非精确还原，标注）。fireCount 递增触发，包络 attack/hold/release
+            // = DA_NegaPulse uexp 直读值（0.435/0.07/0.835，层相位 0.677，几何衰减 0.3）。
+            // 不拦截输入（allowsHitTesting(false)）——演出层绝不影响出牌流程。
+            if vm.state.negaPulse.fireCount > 0 {
+                E2NegaPulseOverlay(fireCount: vm.state.negaPulse.fireCount,
+                                   magnitude: vm.state.negaPulse.lastMagnitude)
+                    .id(vm.state.negaPulse.fireCount) // 每次触发重建动画
+                    .zIndex(6)
+                    .allowsHitTesting(false)
+            }
+
             // 胜利成长画面（reverse §20.4 GetLevelUpParamDiff 数据源；CS 注释实证「勝利後は必ず成長画面」）
             if vm.pendingGrowthOverlay {
                 E2GrowthOverlay()

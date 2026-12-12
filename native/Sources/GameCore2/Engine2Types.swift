@@ -829,6 +829,11 @@ public struct E2EngineState: Equatable, Codable {
     /// 「一杯つきあってよ」预约（CS_Search_BarDrink 注释实证：@UseBarDrink で予約し
     /// CS_Battle_Start の @ApplyBattleStartBonus で入れる —— 次の試合双方醉意 1・提案ゲージ 1）
     public var barDrinkReserved: E2BarDrinkReservation?
+    /// reverse §28（✅ 触发门+演出全破解）：NegaPulse 负脉冲演出状态 —— 纯视觉系统，
+    /// 无任何玩法数值产出（TP 加倍机制不存在，§28 裁决证伪）。
+    /// 触发门（0x4df8d60 ✅ 直读）：enabled && alcoholSum >= minAlcohol（DA MinAlcohol=5）；
+    /// 双倍规则 tag 命中时传 alcoholSum=0 → 演出静默（suppressedCount 计数）。
+    public var negaPulse: E2NegaPulseState
 
     public init(phase: E2Phase, difficulty: E2Difficulty, levelIndex: Int, roundIndex: Int,
                 turnCount: Int, playerAlcohol: Double, bartenderAlcohol: Double,
@@ -853,7 +858,8 @@ public struct E2EngineState: Equatable, Codable {
                 totalXP: Int = 0, battleAlcoholConsumed: Int = 0, lp: Int = 0,
                 trickUseCounts: [String: Int] = [:], selfDestructPending: Bool = false,
                 growthReport: E2LevelUpParamDiff? = nil, growthReportPending: Bool = false,
-                barDrinkReserved: E2BarDrinkReservation? = nil) {
+                barDrinkReserved: E2BarDrinkReservation? = nil,
+                negaPulse: E2NegaPulseState = E2NegaPulseState()) {
         self.phase = phase
         self.difficulty = difficulty
         self.levelIndex = levelIndex
@@ -913,6 +919,7 @@ public struct E2EngineState: Equatable, Codable {
         self.growthReport = growthReport
         self.growthReportPending = growthReportPending
         self.barDrinkReserved = barDrinkReserved
+        self.negaPulse = negaPulse
     }
 
 
@@ -981,6 +988,32 @@ public struct E2EngineState: Equatable, Codable {
         selfDestructPending = try c.decodeIfPresent(Bool.self, forKey: .selfDestructPending) ?? false
         growthReport = try c.decodeIfPresent(E2LevelUpParamDiff.self, forKey: .growthReport)
         growthReportPending = try c.decodeIfPresent(Bool.self, forKey: .growthReportPending) ?? false
+        // 存档向后兼容：NegaPulse 字段（reverse §28，2026-12-13 后加），旧档缺失按默认值解码
+        negaPulse = try c.decodeIfPresent(E2NegaPulseState.self, forKey: .negaPulse) ?? E2NegaPulseState()
+    }
+}
+
+/// reverse §28（✅ 第四轮逆向）：NegaPulse 负脉冲演出状态 —— 纯视觉系统。
+/// 演出参数（uexp 浮点直读）：attack=0.435 / hold=0.07 / release=0.835 三段包络，
+/// 层相位递减 0.677、几何衰减权重 0.3；原作材质后期效果 M_PP_NegaPulse，
+/// 2D 适配 = 屏幕暗脉冲泛红涟漪 overlay（视觉近似非精确还原，标注）。
+public struct E2NegaPulseState: Equatable, Codable {
+    public var enabled: Bool
+    public var minAlcohol: Double
+    /// 演出已触发次数（UI 层观测其递增来播放脉冲动画 —— 喝酒动画结束后 StartPulse 的一次性事件镜像）
+    public var fireCount: Int
+    /// 最近一次触发的幅度（=alcoholSum，max 0 —— reverse §28 [+0x78]=max(0,magnitude) 直读）
+    public var lastMagnitude: Double
+    /// 双倍规则 tag 命中导致静默的次数（SelectInt(0, alcoholSum, hasTag) —— 演出隐藏非 TP 加倍）
+    public var suppressedCount: Int
+
+    public init(enabled: Bool = true, minAlcohol: Double = 5, fireCount: Int = 0,
+                lastMagnitude: Double = 0, suppressedCount: Int = 0) {
+        self.enabled = enabled
+        self.minAlcohol = minAlcohol
+        self.fireCount = fireCount
+        self.lastMagnitude = lastMagnitude
+        self.suppressedCount = suppressedCount
     }
 }
 

@@ -3,6 +3,7 @@ import { ASSUMPTIONS } from './assumptions';
 import {
   acceptBoard,
   acceptRuleProposal,
+  applyAlcoholTransforms,
   addDrinkToDeckRandom,
   bartenderPickQuota,
   buildDeck,
@@ -865,10 +866,22 @@ describe('spec §4 · 被动卡 offset 与过期', () => {
     });
   };
 
-  it('恶魔之肝饮酒 offset -2 净效 +3', () => {
+  // reverse §29（✅ 汇编直读，🟡 实机验证待做）行为修正 2026-12-13：
+  // 未消耗杯效果链为 max 聚合（只增不减）——负向 offset 在该路径恒惰性。
+  // v2.1 的「总额叠加」实现（5-2=3）证伪：恶魔之肝在字面口径下不减醉意。
+  // 裁决开关 asm.drinkGlassesUseMaxAggregation（见 assumptions 注释：「未消耗」标注语义存疑，
+  // 若喝下杯实为「消耗杯」走串联路径，负向效果生效——本测试覆盖两种口径）。
+  it('恶魔之肝饮酒 offset -2：max 聚合路径下惰性（reverse §29 ✅🟡）', () => {
     const s = passiveSetup('DA_SkillItemV2_0102');
     const after = selectGlass(s, 0, rng(0.99)); // 0.99×100=99 ≥ 70+20+10? 权重和100 → 命中双杯(20)... 不影响 offset
-    expect(after.playerAlcohol).toBe(3); // 5-2
+    expect(after.playerAlcohol).toBe(5); // max 聚合：3 < 5 不采纳（只增不减）
+  });
+
+  it('恶魔之肝饮酒 offset -2：串联路径下生效 5-2=3（drinkGlassesUseMaxAggregation=false）', () => {
+    const s = passiveSetup('DA_SkillItemV2_0102');
+    const chainAsm = { ...ASSUMPTIONS, drinkGlassesUseMaxAggregation: false };
+    const after = selectGlass(s, 0, rng(0.99), chainAsm);
+    expect(after.playerAlcohol).toBe(3); // 串联覆盖：5-2
   });
 
   it('烂醉 Lv.2 饮酒 offset +2', () => {
@@ -1795,5 +1808,112 @@ describe('reverse §25 等级参数消费点', () => {
     expect(h6.length).toBe(3); // L6 trickCount=1
     const h15 = buildInitialHandImported(15, ASSUMPTIONS, rng(0.5));
     expect(h15.length).toBe(4); // L15 trickCount=2
+  });
+});
+
+describe('reverse §29 · 效果变换链统一模式（第四轮逆向 ✅🟡）', () => {
+  it('max 聚合边界（✅🟡）：「取最强者」的裁决语义 —— 变换输入是 running max', () => {
+    // reverse §29 伪码：newV = Transform(alcohol running)；if newV > alcohol → 采纳。
+    // base 5：+1 → 6 采纳；+4 输入为 6 → 10 采纳。结果 10 —— 即「非叠加」
+    // 体现为：减益/不改善的变换被丢弃（jle skip），而非正增益互相独立取 max。
+    // ⚠️ 若原作输入是 base 而非 running max（汇编寄存器复读歧义 🟡 实机验证待做），
+    // 则结果应为 max(6, 9)=9 —— 此测试钉死 running-max 口径，差异即裁决点。
+    const result = applyAlcoholTransforms(5, [
+      { kind: 'offset', value: 1 },
+      { kind: 'offset', value: 4 },
+    ], false, rng(0.5));
+    expect(result).toBe(10);
+  });
+
+  it('max 聚合：不改善的变换被丢弃（+0 / 负向恒惰性，「只增不减」直读）', () => {
+    const result = applyAlcoholTransforms(5, [
+      { kind: 'offset', value: -2 },
+      { kind: 'offset', value: 0 },
+      { kind: 'offset', value: 1 },
+    ], false, rng(0.5));
+    expect(result).toBe(6); // -2 → 3<5 丢弃；+0 → 5 不大于 5 丢弃；+1 → 6 采纳
+  });
+
+  it('max 聚合：FixGlassAlchool 低定值不覆盖较高 running（语义一致性检查）', () => {
+    const result = applyAlcoholTransforms(5, [
+      { kind: 'offset', value: 4 },  // → 9
+      { kind: 'fix', value: 2 },     // 2 < 9 → 丢弃
+    ], false, rng(0.5));
+    expect(result).toBe(9);
+  });
+
+  it('已消耗杯串联覆盖：逐个变换直取最后值（负向生效）', () => {
+    const result = applyAlcoholTransforms(5, [
+      { kind: 'offset', value: -2 },
+      { kind: 'offset', value: -1 },
+    ], true, rng(0.5));
+    expect(result).toBe(2); // 5-2-1 串联
+  });
+
+  it('已消耗杯串联：FixGlassAlchool 定值覆盖夹在链中按序生效', () => {
+    const result = applyAlcoholTransforms(5, [
+      { kind: 'offset', value: 3 },
+      { kind: 'fix', value: 2 },
+      { kind: 'offset', value: 1 },
+    ], true, rng(0.5));
+    expect(result).toBe(3); // 5+3=8 → fix 2 → 2+1=3
+  });
+
+  it('clamp(-99,+99)：输入与输出双 clamp + 负值归零（cmovs 直读）', () => {
+    expect(applyAlcoholTransforms(150, [], false, rng(0.5))).toBe(99);
+    expect(applyAlcoholTransforms(-150, [], false, rng(0.5))).toBe(0); // -99 负值归零
+    expect(applyAlcoholTransforms(95, [{ kind: 'offset', value: 20 }], true, rng(0.5))).toBe(99);
+  });
+
+  it('ReduceAlcoholResultRandom：减免判定按 randomPercent（每杯独立）', () => {
+    // percent=100 必减免：5 → trunc(5/2)=2；但 max 路径 2<5 惰性；串联路径生效
+    expect(applyAlcoholTransforms(5, [{ kind: 'halveChance', percent: 100 }], true, rng(0.5))).toBe(2);
+    // percent=0 永不减免
+    expect(applyAlcoholTransforms(5, [{ kind: 'halveChance', percent: 0 }], true, rng(0.5))).toBe(5);
+  });
+});
+
+describe('reverse §28 · NegaPulse 触发门（✅🟡 纯视觉，TP 加倍不存在）', () => {
+  const negaSetup = (alcohol: string, magnitude: number) => {
+    let s = battleAtSelect();
+    const glasses = [glassWith(0, alcohol), glassWith(1, 'DA_Drink_0010'), glassWith(2, 'DA_Drink_0010')];
+    return atPlayerPick({
+      ...s,
+      glasses,
+      playerAlcohol: 0,
+      bartenderLimit: 99,
+      bartenderGlassIds: [1],
+      hand: [],
+      modifiers: { ...emptyModifiers(), magnitude, activeRules: [] },
+    });
+  };
+
+  it('门槛触发：alcoholSum >= 5 时 fireCount+1 且 lastMagnitude=饮量', () => {
+    const s = negaSetup('DA_Drink_0020', 1); // 5 度酒
+    const after = selectGlass(s, 0, rng(0.99));
+    expect(after.negaPulse.fireCount).toBe(1);
+    expect(after.negaPulse.lastMagnitude).toBe(5);
+  });
+
+  it('门槛未达：alcoholSum < 5 不触发', () => {
+    const s = negaSetup('DA_Drink_0010', 1); // 度数 < 5
+    const after = selectGlass(s, 0, rng(0.99));
+    expect(after.negaPulse.fireCount).toBe(0);
+  });
+
+  it('双倍规则 tag（magnitude>1 近似）：演出静默 —— alcoholSum 按 0 计', () => {
+    const s = negaSetup('DA_Drink_0020', 2); // 双倍规则生效 → 静默
+    const after = selectGlass(s, 0, rng(0.99));
+    expect(after.negaPulse.fireCount).toBe(0);
+    expect(after.negaPulse.suppressedCount).toBe(1);
+    // 且 TP 不加倍（裁决：TP 加倍机制不存在）——5度酒 TP 按面值累加，无双倍
+  });
+
+  it('TP 双倍规则下不加倍（reverse §28 证伪）：tpTrack 只按酒面值累加', () => {
+    const s = negaSetup('DA_Drink_0020', 2);
+    const tpBefore = s.tpTrack;
+    const after = selectGlass(s, 0, rng(0.99));
+    const def = drinkByAsset.get('DA_Drink_0020');
+    expect(after.tpTrack - tpBefore).toBe(def?.tp ?? 0); // 无 ×2
   });
 });

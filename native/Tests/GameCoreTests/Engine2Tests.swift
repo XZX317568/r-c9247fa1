@@ -967,11 +967,22 @@ final class Engine2Tests: XCTestCase {
         return atPlayerPick(s)
     }
 
-    /// TS: 恶魔之肝饮酒 offset -2 净效 +3
+    /// TS: 恶魔之肝饮酒 offset -2：max 聚合路径下惰性（reverse §29 ✅🟡）
+    /// reverse §29 行为修正 2026-12-13：未消耗杯效果链为 max 聚合（只增不减），
+    /// 负向 offset 恒惰性 —— v2.1 的「总额叠加」实现（5-2=3）证伪。
     func testLiverOffsetNegative() {
         let s = passiveSetup("DA_SkillItemV2_0102")
         let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.99))
-        XCTAssertEqual(after.playerAlcohol, 3) // 5-2
+        XCTAssertEqual(after.playerAlcohol, 5) // max 聚合：3 < 5 不采纳（只增不减）
+    }
+
+    /// TS: 恶魔之肝饮酒 offset -2：串联路径下生效 5-2=3（drinkGlassesUseMaxAggregation=false）
+    func testLiverOffsetNegativeChainPath() {
+        let s = passiveSetup("DA_SkillItemV2_0102")
+        var chainAsm = E2Assumptions.standard
+        chainAsm.drinkGlassesUseMaxAggregation = false
+        let after = Engine2.selectGlass(data: data, state: s, glassId: 0, random: rng(0.99), asm: chainAsm)
+        XCTAssertEqual(after.playerAlcohol, 3) // 串联覆盖：5-2
     }
 
     /// TS: 烂醉 Lv.2 饮酒 offset +2

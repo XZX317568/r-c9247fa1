@@ -27,6 +27,7 @@ import {
   transformRules,
 } from './data';
 import type {
+  AlcoholTransform,
   DrinkDef,
   EngineState,
   Glass,
@@ -637,6 +638,7 @@ export function newBattle(
     hellRecallPending: false,
     hellgateChoicePending: false,
     barDrinkReserved: null,
+    negaPulse: emptyNegaPulse(asm),
     log: [`ダイスの目：${diceRoll}（${roundStarter === 'player' ? '玩家' : '梵'}先手）`],
   };
 }
@@ -1146,18 +1148,82 @@ function lockSelections(state: EngineState, random: RandomFn, asm: Assumptions =
 }
 
 
+// ---------- reverse §29 效果变换链（✅ 第四轮逆向破解，统一 int→int 变换器模式） ----------
+
+/** reverse §29 单变换器求值（TransformDispatcher 0x4cf45c0 的语义表实现）：
+ *  default native = 恒等直通；各效果类按 reverse §29 语义表折叠为 int→int 变换。
+ *  - offset：±Value（OffsetAlcoholResult ✅）
+ *  - halveChance：randomPercent% 概率减免（ReduceAlcoholResultRandom ✅🟡 ——
+ *    「减半醉意上升」描述直读，减免取半为推断实现）
+ *  - fix：定值覆盖（FixGlassAlchool ✅）
+ *  注意：MultiplyGlassAlcohol 不进链（倍率在杯数据落桌时 baked 进 DrinkData.Alcohol，
+ *  reverse §29「Multiplier 消费真相」✅）；MultiplyCoin 只作用金币乘区，同样不进链。 */
+export function evalTransform(t: AlcoholTransform, value: number, random: RandomFn): number {
+  switch (t.kind) {
+    case 'offset': return value + t.value;
+    case 'fix': return t.value;
+    case 'halveChance': {
+      if (t.percent > 0 && clampRoll(random) * 100 < t.percent) return Math.trunc(value / 2);
+      return value;
+    }
+    default: return value;
+  }
+}
+
+/** reverse §29（✅ 汇编直读 PerDrinkAlcohol 0x4da7430）单杯醉意变换链：
+ *  1. 输入 clamp(-99, +99)（ebp=0x63/-0x63 双 clamp 直读）
+ *  2. 未消耗杯（consumed=false）：**最大值聚合** —— 逐个变换后仅当 newV > alcohol 才采纳
+ *     （`cmp eax,edi; jle skip` 序列直读；每次迭代输入也重 clamp ±99）。
+ *     ⚠️ 语义反直觉：多个正增益取最强者而非叠加；负向变换在此路径恒惰性。
+ *     汇编直读 ✅，🟡 实机验证待做（reverse §29/§30 明确标注）。
+ *     已消耗杯（consumed=true）：串联覆盖 —— 逐个变换直取最后值。
+ *  3. 尾处理：负值归零（cmovs 直读：per-drink 结果 floor 0）+ clamp(-99, +99)。 */
+export function applyAlcoholTransforms(
+  baseAlcohol: number,
+  transforms: AlcoholTransform[],
+  consumed: boolean,
+  random: RandomFn,
+): number {
+  let alcohol = Math.max(-99, Math.min(99, Math.trunc(baseAlcohol)));
+  if (consumed) {
+    for (const t of transforms) {
+      const input = Math.max(-99, Math.min(99, alcohol));
+      alcohol = evalTransform(t, input, random);
+    }
+  } else {
+    for (const t of transforms) {
+      const input = Math.max(-99, Math.min(99, alcohol));
+      const newV = evalTransform(t, input, random);
+      if (newV > alcohol) alcohol = newV; // reverse §29 ✅🟡：只增不减 —— max 聚合
+    }
+  }
+  return Math.max(0, Math.max(-99, Math.min(99, alcohol)));
+}
+
+/** reverse §28 NegaPulse 演出状态出厂值（触发门与演出参数见 assumptions.negaPulse*） */
+export const emptyNegaPulse = (asm: Assumptions = ASSUMPTIONS): EngineState['negaPulse'] => ({
+  enabled: asm.negaPulseEnabled,
+  minAlcohol: asm.negaPulseMinAlcohol,
+  fireCount: 0,
+  lastMagnitude: 0,
+  suppressedCount: 0,
+});
+
 // ---------- spec §2.4 Cheer 结算核心（字节码裁决：A3 证伪，顺序结算） ----------
 
 /**
- * spec §2.4（字节码裁决，严格按序实现）：
- * 1. 取杯求和：每杯醉意 = trunc(杯度数 × EffectToDrink.Multiplier)，逐杯累加，每人最多 2 杯
- *    （实现注：per-glass EffectToDrink 倍率体系在本引擎以 modifiers.magnitude 占位——native 黑盒 §11-1/§11-11）
+ * spec §2.4（字节码裁决，严格按序实现）+ reverse §29（第四轮逆向，2026-12-13）：
+ * 1. 取杯求和：每杯醉意 = trunc(杯度数 × 规则倍率) → 过 reverse §29 的 int→int 变换链
+ *    （per-glass；未消耗杯 max 聚合🟡/已消耗杯串联覆盖），逐杯累加，每人最多 2 杯。
+ *    Multiplier 不进链——倍率在杯数据落桌时 baked 进整数底数（reverse §29「Multiplier 消费真相」✅）。
  * 2. 先 Apply Drink Bartender（一次调用传整批）→ IsBustedBartender
  * 3. 演出间隔（引擎无计时，略）
  * 4. 后 Apply Drink Player → IsBustedPlayer；且 IsBustedBartender OR= 梵 native bBusted
  *    （呕吐之吻转移等导致玩家结算补判梵 —— 字节码确认的 OR 语义）
  * 5. Busted 分派：玩家爆优先判、双倒最内层 —— 玩家爆+梵爆 → BustBoth；仅玩家 → BustPlayer；仅梵 → BustBartender
  * 6. 无人爆 → Back to Deck()：喝过的酒随机插回牌堆（spec §2.5，不消失）
+ * 7. reverse §28：NegaPulse 演出武装 —— alcoholSum ≥ MinAlcohol(5) 且启用时置 fireCount/lastMagnitude
+ *    （纯视觉，无任何玩法数值产出；TP 加倍机制不存在——§28 裁决证伪）
  */
 export function resolveCheer(state: EngineState, random: RandomFn = Math.random, asm: Assumptions = ASSUMPTIONS): EngineState {
   const mods = state.modifiers;
@@ -1186,39 +1252,66 @@ export function resolveCheer(state: EngineState, random: RandomFn = Math.random,
     bartenderAlcohol = Math.max(0, state.bartenderLimit - 6);
   }
 
-  // ---- 第二步：Apply Drink Player ----
+  // ---- 第二步：Apply Drink Player（reverse §29 统一效果变换链，✅ 第四轮逆向） ----
+  // 每杯独立走 int→int 变换链（修正 v2.1 的「总额叠加」错误实现——native 是 per-glass 变换后逐杯累加）。
+  // 变换器收集：被动卡 OffsetAlcoholResult（恶魔之肝/烂醉）+ 双杯双饮减免（ReduceAlcoholResultRandom）。
+  // 聚合语义（✅ 汇编直读，🟡 实机验证待做）：未消耗杯 max 聚合（只增不减）/ 已消耗杯串联覆盖，
+  // 由 asm.drinkGlassesUseMaxAggregation 裁决喝下杯的路径归属（见 assumptions 注释 ——
+  // 「未消耗」标注本身存疑，默认按任务书字面走 max 路径）。
+  // Multiplier 不进链（reverse §29 ✅：倍率在杯数据落桌时 baked 进整数底数 ——
+  // 恶魔的祝福/SelectGlass_MultiplyAlcohol 已是 g.alcohol 整数乘法；mods.magnitude 为轮级
+  // 规则修饰沿用「乘进杯底数」实现，与 native 蓝图层 baked 语义一致）。
+  const passiveTransforms: AlcoholTransform[] = [];
+  for (const card of state.hand) {
+    const def = playerSkillByAsset.get(card.asset);
+    if (!def?.passive) continue;
+    const offset = (def.ranks[0]?.effects.find((e) => e.effectClass.includes('OffsetAlcoholResult'))?.params as Record<string, number> | undefined)?.value ?? 0;
+    if (offset !== 0) passiveTransforms.push({ kind: 'offset', value: offset });
+  }
+  if (state.pendingTrick.doubleDrink && state.pendingTrick.doubleDrinkHalveChance > 0) {
+    // reverse §29：ReduceAlcoholResultRandom 是链内变换器（per-glass），
+    // 修正 v2.1 的「总额减半」错误实现 —— 每杯独立判定。
+    passiveTransforms.push({ kind: 'halveChance', percent: state.pendingTrick.doubleDrinkHalveChance });
+  }
+  const useMaxAggregation = asm.drinkGlassesUseMaxAggregation;
+
   let playerSum = 0;
   let tpGained = 0;
   for (const g of playerGlasses) {
     const def = drinkByAsset.get(g.drinkAsset);
-    let alcohol = followsBartenderAlcohol(g, state.bartenderAlcohol) * mods.magnitude;
+    let alcohol: number;
     if (def?.ignorePerGlassAlcoholEffects) {
-      // spec §3 水免疫单杯效果：倍率为轮级规则修饰仍应用（实现注），per-glass offset 类效果跳过
-      alcohol = g.baseAlcohol * mods.magnitude;
+      // spec §3 水免疫单杯效果（bIgnorePerGlassAlcoholEffects 数据已证实）：
+      // 跳过整个变换链；倍率为轮级规则修饰仍应用（实现注）
+      alcohol = Math.trunc(followsBartenderAlcohol(g, state.bartenderAlcohol) * mods.magnitude);
+    } else {
+      const base = Math.trunc(followsBartenderAlcohol(g, state.bartenderAlcohol) * mods.magnitude);
+      alcohol = applyAlcoholTransforms(base, passiveTransforms, !useMaxAggregation, random);
     }
-    playerSum += Math.trunc(alcohol);
+    playerSum += alcohol;
     // spec §2.8（A8 证实）：TP 累加在 native Drink() 内，推测按酒 TP 1-3 字段 —— 按此实现（asm.tpPerGlass）
+    // reverse §28 裁决：TP 纯整数加法无任何倍率，不存在 TP 加倍（原任务书误读）。
     if (asm.tpPerGlass) tpGained += def?.tp ?? 0;
   }
 
-  // spec §4 双杯双饮：概率使醉意上升量减半（仅正增量）
-  if (state.pendingTrick.doubleDrink && state.pendingTrick.doubleDrinkHalveChance > 0 && playerSum > 0) {
-    if (clampRoll(random) * 100 < state.pendingTrick.doubleDrinkHalveChance) {
-      playerSum = Math.floor(playerSum / 2);
-    }
+  // ---- reverse §28（✅ 第四轮破解）：NegaPulse 演出武装（ArmForDrinkAnimation → 门函数 0x4df8d60） ----
+  // 门：enabled && alcoholSum >= minAlcohol(=DA_NegaPulse.MinAlcohol=5，与 Drink() 烈酒标志 5 互证)。
+  // 双倍规则 tag 命中时蓝图传 alcoholSum=0 → 演出静默（不是 TP 加倍！TP 加倍机制不存在 —— §28 裁决）。
+  // 🟡 tag 具体规则归属仍在蓝图层未还原，本引擎按「度数倍率规则（双倍/三倍 magnitude>1）生效」
+  // 作为隐藏开关的近似（推断·低置信）；alcoholSum 取玩家本轮饮量（呕吐之吻转移前的杯变换和，
+  // 推断·低置信 —— Arm 时点在喝酒动画开始，转移未发生）。
+  // 纯视觉：只写 negaPulse 状态供 UI 播放脉冲 overlay，不产出任何玩法数值。
+  const alcoholSum = mods.magnitude > 1 ? 0 : Math.max(0, playerSum);
+  let negaPulse = state.negaPulse;
+  if (mods.magnitude > 1 && playerSum > 0) {
+    negaPulse = { ...negaPulse, suppressedCount: negaPulse.suppressedCount + 1 };
   }
-
-  // spec §4 被动卡 offset：恶魔之肝 -1~-4 / 烂醉 +1~+4（数据已证实 OffsetAlcoholResult）
-  // 水免疫单杯效果（bIgnorePerGlassAlcoholEffects 数据已证实）
-  const playerDrankOnlyWater = playerGlasses.length > 0
-    && playerGlasses.every((g) => drinkByAsset.get(g.drinkAsset)?.ignorePerGlassAlcoholEffects);
-  if (!playerDrankOnlyWater) {
-    for (const card of state.hand) {
-      const def = playerSkillByAsset.get(card.asset);
-      if (!def?.passive) continue;
-      const offset = (def.ranks[0]?.effects.find((e) => e.effectClass.includes('OffsetAlcoholResult'))?.params as Record<string, number> | undefined)?.value ?? 0;
-      playerSum += offset;
-    }
+  if (negaPulse.enabled && alcoholSum >= negaPulse.minAlcohol) {
+    negaPulse = {
+      ...negaPulse,
+      fireCount: negaPulse.fireCount + 1,
+      lastMagnitude: Math.max(0, alcoholSum),
+    };
   }
 
   // spec §5 梵的祝福：不喝度数比梵更高的酒则玩家上限 -10
@@ -1369,6 +1462,7 @@ export function resolveCheer(state: EngineState, random: RandomFn = Math.random,
     ...state,
     playerAlcohol,
     bartenderAlcohol,
+    negaPulse,
     // reverse §20.1：本场饮酒量饱和累加（反向修正如冷静的 −8 不扣减已喝总量 —— 「飲んだ分」按增量正向累计，推断·低置信）
     battleAlcoholConsumed: Math.max(0, Math.min(2147483647, state.battleAlcoholConsumed + Math.max(0, playerSum))),
     playerLimitBase: Math.max(1, state.playerLimitBase - playerLimitPenalty),

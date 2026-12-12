@@ -232,6 +232,19 @@ export type RoundModifiers = {
   activeRules: string[];
 };
 
+/** reverse §29（✅ 汇编直读）：int → int 变换器 —— Drink() 的效果链元素。
+ *  统一结构：效果类不是各自为政，全部折叠成「把杯醉意 int 变换成新 int」的函数。
+ *  Multiplier 不进链（蓝图层已 baked 进杯底数，reverse §29「Multiplier 消费真相」✅）；
+ *  MultiplyCoin 只作用金币、与醉意链无关（同样不进链）。
+ *  - offset：OffsetAlcoholResult ±Value（恶魔之肝 -1~-4 / 烂醉 +1~+4）
+ *  - halveChance：ReduceAlcoholResultRandom —— randomPercent% 概率减免（🟡 减免取半
+ *    「减半醉意上升」为推断实现，原作精确减免公式未直读）
+ *  - fix：FixGlassAlchool 定值覆盖（alcohol = value，存档原值数组） */
+export type AlcoholTransform =
+  | { kind: 'offset'; value: number }
+  | { kind: 'halveChance'; percent: number }
+  | { kind: 'fix'; value: number };
+
 export type HandCard = {
   asset: string;
   /** 被动卡剩余回合数（bAutoRemove / AutoRemoveRemainTurn=2，数据已证实） */
@@ -456,6 +469,21 @@ export type EngineState = {
   /** EVE_120 地狱之门选择支待决（CS_EVENT_120_00 实证：LEVEL3 最终胜利后持双钥坐凳时
    *  出现「続きがしたい / 扉を開けたい / 地獄を閉じたい / 探索を続ける」）。stoolStartBattle 前拦截。 */
   hellgateChoicePending: boolean;
+  /** reverse §28（✅ 触发门+演出全破解）：NegaPulse 负脉冲演出状态。
+ *  —— 纯视觉系统，无任何玩法数值产出（reverse §28 裁决：TP 加倍机制不存在，
+ *  全子系统只写材质参数与层计数，alcoholSum 仅用于触发门槛与幅度）。
+ *  触发门（0x4df8d60 ✅ 直读）：enabled && alcoholSum >= minAlcohol（DA MinAlcohol=5，
+ *  与 Drink() 烈酒标志 5 互证）；双倍规则 tag 命中时蓝图传 alcoholSum=0 → 演出静默
+ *  （suppressed 计数 +1，不播放）。
+ *  fireCount/lastMagnitude 供 UI 层播脉冲演出（材质后期效果的 2D 适配近似：
+ *  屏幕暗脉冲泛红涟漪，包络 attack/hold/release 见 assumptions.negaPulseEnvelope）。 */
+  negaPulse: {
+    enabled: boolean;
+    minAlcohol: number;
+    fireCount: number;
+    lastMagnitude: number;
+    suppressedCount: number;
+  };
   /** 「一杯つきあってよ」预约（CS_Search_BarDrink 注释实证：@UseBarDrink で予約し、
    *  CS_Battle_Start の @ApplyBattleStartBonus で入れる —— 次の試合は双方醉意 1、提案ゲージ 1 開始）。
    *  探索中使用后写入，开新战斗时消费清零。null = 无预约。 */

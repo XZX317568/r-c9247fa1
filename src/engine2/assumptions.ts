@@ -65,8 +65,34 @@ export const ASSUMPTIONS = {
   victoryBonusCap: 5,
 
   /** TP 累加（§2.8：native Drink() 内推测按酒的 TP 1-3 跨回合累计）。
-   *  占位：玩家喝酒时按酒 tp 字段累加 tpTrack，满 3 在胜利结算触发免费 3 选 1 并清零。 */
+   *  占位：玩家喝酒时按酒 tp 字段累加 tpTrack，满 3 在胜利结算触发免费 3 选 1 并清零。
+   *  reverse §28 裁决✅：TP 全链纯整数加法，无任何倍率 —— 原「TP 加倍」机制不存在
+   *  （逆向任务书误读），引擎不得实现任何 TP 加倍逻辑。 */
   tpPerGlass: true,
+
+  // ---------- reverse §28/§29（第四轮逆向 2026-12-13）效果链与 NegaPulse ----------
+
+  /** reverse §29（✅ 汇编直读，🟡 实机验证待做）：未消耗杯效果聚合 = 最大值聚合（只增不减）
+   *  —— `cmp eax,edi; jle skip` 序列直读，多个正增益效果取最强者而非叠加；
+   *  负向变换（恶魔之肝/减免）在 max 路径上对未消耗杯恒为惰性（永远不 > base）。
+   *  已消耗杯路径为串联覆盖（逐个变换直取最后值）。
+   *  🟡「未消耗」标注本身的语义存疑（reverse §29 标注，+0x54 疑为已消耗/开杯标志——
+   *  喝下的杯物理上正是「被消耗」的，若按「消耗杯走串联」理解则负向效果生效、
+   *  与恶魔之肝/双杯双饮的设计语义一致）。本引擎按「任务书字面口径」默认走 max 路径，
+   *  此开关可反转裁决（false = 喝下的杯按已消耗走串联覆盖路径）。 */
+  drinkGlassesUseMaxAggregation: true,
+
+  /** reverse §28（✅ 直读 + DA_NegaPulse uexp 参数）：NegaPulse 负脉冲演出 —— 纯视觉，
+   *  无任何玩法数值产出（TP 加倍证伪）。触发门 = enabled && alcoholSum >= minAlcohol；
+   *  双倍规则 tag（本引擎：度数倍率规则 magnitude>1 生效时，推断·低置信归属——
+   *  🟡 tag 具体规则归属仍在蓝图层未还原）命中时传 alcoholSum=0 → 演出静默。 */
+  negaPulseEnabled: true,
+  /** DA_NegaPulse.MinAlcohol=5（uexp 前缀 int 区疑读 🟡，与 Drink() 烈酒标志 [+0x1a1] 的 5 互证） */
+  negaPulseMinAlcohol: 5,
+  /** reverse §28 演出包络（✅ uexp 浮点直读）：attack/hold/release 三段秒数 + 几何衰减参数。
+   *  原作是材质后期效果（M_PP_NegaPulse 三轨道涟漪），2D 适配 = 屏幕暗脉冲/泛红涟漪 overlay，
+   *  视觉近似非精确还原（标注）。 */
+  negaPulseEnvelope: { attack: 0.435, hold: 0.07, release: 0.835, layerDelay: 0.677, layerDecay: 0.3, maxLayers: 3 },
 
   /** A18: 结局解锁点 —— 继续=Ending 6 / 离开=Ending 5 证实（WB_Ending_Kari 参数）；
    *  其余结局 id 按原作 @ShowEnding 资产名实证对齐（CS_EVENT_ENDxx_00 脚本
