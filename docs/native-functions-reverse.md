@@ -574,3 +574,155 @@ NORET=1 node disasm_raw.js ...                   # 跨过 early-ret 看全函数
 # 实现本体在 0x4e0xxxx-0x4e1xxxx 区；getter 多内联在 thunk 内
 # 产出证据文件：impl_X2_*.txt（thunk 全量）/ raw_*_impl.txt（本体）/ first_*.txt（thunk 首函数）
 ```
+
+## 28. NegaPulse 演出/触发全破解 ✅🟡（第四轮）
+
+> 证据文件：`reverse/raw_NegaPulse_full.txt`（0x4df8d80 起 773 行）、`raw_NegaHelper.txt`（包络）、`raw_NegaGate.txt`（触发门）、`raw_ArmImpl.txt`、`raw_PlayImpl.txt`、`raw_TickScan.txt`（tick/叠层）、`raw_Negad70.txt`（§24 档位公式复核）
+
+### 触发链（全部 ✅ 直读）
+
+```
+GA_MainGameState_Cheer 蓝图：
+  ArmForDrinkAnimation(alcoholSum, wouldBust)   // alcoholSum：双倍规则 tag 命中时传 0（隐藏演出），否则本轮饮酒量
+    → impl 0x4d1b175 → 0x4df8ee0 PreparePulse(pulseObj, alcoholSum, ...)
+       门函数 0x4df8d60（✅ 完整）：return pulseObj[+0x28]!=0 && alcoholSum >= pulseObj[+0x2c]
+       —— [+0x28]=启用标志，[+0x2c]=最小醉意阈值（=DA_NegaPulse.MinAlcohol=5，与 Drink() 烈酒标志 [+0x1a1] 的 5 互证）
+       过门后：复制 trick 配置（[+0x34]→[+0xa4] 强度，[+0x30]→[+0xac] 标志，[+0x38]→[+0xa8] 默认 0.35）
+       [+0x80] = GetNegaScale(难度)               // clamp01(per难度数组)
+       [+0x98] = 玩家 drinkerStatus 的挂点对象（[+0x4e0]）
+  喝酒动画结束后 NotifyDrinkAnimationFinished → Play(magnitude=xmm1, rate=xmm2)
+    → 0x4df95f0 StartPulse：如果 pulseObj[+0x40] 存在 → Reset 全部状态 →
+       [+0x78]=magnitude（max 0），[+0x7c]=rate（max 0），[+0x74]=层数=0，[+0x84]=rate初值
+       [+0x70]=1(激活)，scenecomp[+0xa1c]|=1 → 0x4df8d80 首次应用材质参数
+```
+
+### 演出本体（✅ 数学完整）
+
+- **包络求值 `0x4df8a50(phase, track)`**（raw_NegaHelper.txt 全解）：
+  ```
+  result = 0; weight = 1.0
+  for layer in 0..DA[+0x120]:           // DA[+0x120]=层数上限
+    if track[+0]:                        // 曲线启用 byte
+      x = phase - layer * DA[+0x124]    // 每层相位递减 ×每层系数
+      x 经 attack[+8]/hold[+10]/release[+14] 三段分段：
+        attack 段: t=x/attack → 曲线对象[+28]采样 或 pow 缓动（[+18]=ease类型,[+1c]=指数）
+        hold 段: 1.0
+        release 段: 1-缓动值
+      clamp01
+      result = max(result, weight * env)
+    weight *= DA[+0x128]                 // 几何衰减权重
+  return result * track[+4]              // track 总幅度
+  ```
+- **三条材质轨道**（0x4df8d80）：`track@+0x70/+0xb0/+0xe8` 三条 NegaPulseTrack，`结果 × obj[+0x78](magnitude) × obj[+0x7c](rate)` 写入后处理材质 M_PP_NegaPulse 的标量参数（FName 参数，非字符串常量）+ `rsi+0x48/0x58` 两个 vector 参数。✅ 纯视觉。
+- **tick 叠层/衰减（0x4df9880 起，raw_TickScan.txt）**：
+  ```
+  obj[+0x3c] += max(0, dt缩放)           // 累计强度（dt 来自 [+0x87c]）
+  while obj[+0x50] < DA[+0x120] 且 layer*DA[+0x124] <= obj[+0x3c]:
+    spawn 一层视觉涟漪（0x428923d0，带 [+0x4c] 参数）；obj[+0x50]++
+  // 结算线：调用 §24 档位公式 0x4df8c70(DA) —— max(三组4-float和) + (max(1,[+0x120])-1)*[+0x124]
+  if 公式值 > obj[+0x3c]: → 收尾 Reset（0x4df9750）
+  还有 rate 衰减路径：[+0x7c] 用 ([+0x28]时间的 qword 计数 × xmm8) 从初值递减
+  ```
+- **结束方式**：`EndFallback`/`AfterEnd` 两个 tag（宽字符串直读 0x147937208/0x147937220）：`[+0xac]==1` 用 AfterEnd，否则按 `[+0xa4]`(强度)>0 选 tag——🟡 推测对应"正常结束/强制收尾"两版收场动画。
+
+### DA_NegaPulse 参数（uexp 91 字节直读，✅ 浮点确凿/字段名🟡）
+
+```
+NegaScale 数组(难度4档) = [0.711, 0.676, 0.621, 0.641]   // @0x11..0x24，与 GetNegaScale clamp01 直读互证
+幅度基数 = 1.0 (@0x25)；每层系数 DA[+0x124] = 0.677 (@0x29)   // 层相位递减
+attack=0.435  hold=0.07  release=0.835 (@0x2f/0x33/0x37)    // 三段包络时间
+release 后值 = 1.552 (@0x3c)🟡；层权重衰减 DA[+0x128] = 0.3 (@0x41)🟡
+0.26 (@0x47)🟡、0.6 (@0x4f)🟡；结尾 4 字节 0x9e2a83c1 = float -0.0653🟡
+MinAlcohol=5（不在 uexp float 区，疑在前缀 int 区 0x00-0x10：字节块 01 04 01 02 01 02 01 08 02 02 03 05 05——🟡 尾部 "05 05" 疑为 MinAlcohol/难度槽，未完全解析）
+```
+
+### TP 加倍逻辑——❌ 不存在，推翻前提（诚实裁决）
+
+**关键结论："TP 加倍"这个机制在 native 里不存在，是逆向任务书的误读。** 证据：
+1. TP 累加链已全解（见 §29）：`Drink() r13d>0 → 0x4da7270(按 drinker 是 PLAYER_ALCOHOL_TOTAL/FAM_ALCOHOL_TOTAL 宽字符串直读分发) → 0x4e02960：[+0x258] = clamp(旧+delta, ≤0x7fffffff)，+0x41a 脏标志广播。全程**纯整数加法，无任何倍率、无任何乘法**。
+2. NegaPulse 子系统全部函数（0x4df8c50-0x4df9e00 区 773 行）**只读写视觉材质参数与层计数**，唯一读到的"玩法数值"是 alcoholSum（仅用于触发门槛和幅度）——它消费醉意，不生产 TP。
+3. TP 唯一的特殊消费是 `ChoiseSkillItem` 蓝图：`TotalTP==3 → SetTotalTP(0) + 免费3选1`（§2.8 已裁决，字节码直读）。
+4. "双倍规则 tag"（Cheer 字节码 `SelectInt(0, alcoholSum, hasTag)`）是**隐藏演出**开关：tag 命中时 NegaPulse 静默，传 0 给 Arm——不是加倍 TP，是"该规则下演出不播"。🟡 该 tag 的具体规则归属仍在蓝图层。
+5. `CoinGainedMultiplier`/`CoinUsedMultiplier` 的乘除对称模式（GA_SkillEffect_MultiplyCoin）只作用于金币，与 TP 无关。
+
+🟡 残留疑点：ticks 结算线 `0x4df8c70(档位公式) > obj[+0x3c]` 触发 Reset——档位公式**复用**在 NegaPulse 衰减判定里（max(组1,组2,组3)+(层数-1)×系数 的形状不变，但三组 float 来自 DA[+0xf0-0xfc]/[+0xb8-0xc4] 等轨道字段，不是玩法加成）。§24 的"档位加成公式"语境应重新理解为**视觉包络的层叠结算**，不是玩法数值。
+
+## 29. Drink() effects 多态区段——✅ 破解（统一结构，不是各自为政）
+
+> 证据：`raw_PerDrinkAlcohol.txt`（0x4da7430）、`raw_EffectXform.txt`（0x4cf45c0）、`raw_TPhelper1/2.txt`、`raw_AddTPsink.txt`（0x4e02960）、`raw_TPAccum.txt`（0x4dd70f0）、`raw_EffectApply.txt`（0x4dd9230）
+
+### 统一模式裁决：✅ 单一接口，覆盖全部效果类
+
+**核心发现：`effects` 数组元素的统一约定是「int → int 变换器」，分发点唯一**：
+
+```
+0x4cf45c0 TransformDispatcher(effectObj, value):          // ✅ 全解
+  FindFunction(effectObj->class, FName) 或 vtable[+0x250] 调用
+  (UE 标准 ProcessEvent 模式：in/out 结构体 8 字节 {in:int32, out:int32})
+  default native（0x4cf4650）= return value（恒等直通）
+```
+
+**每杯酒的处理管线（0x4da7430 PerDrinkAlcohol，✅ 全解）**：
+```
+alcohol = clamp(drink 原醉意, -99, +99)          // ebp=0x63, -0x63 双 clamp 直读
+if drink[+0x54]==0 (未消耗标志):                  // je 分支
+  foreach effect in effects:
+    newV = TransformDispatcher(effect, alcohol)
+    if newV > alcohol: alcohol = newV            // ✅ 只增不减（取最大值链！）
+else:                                            // 已消耗
+  foreach effect: alcohol = TransformDispatcher(effect, alcohol)  // 直取最后值
+final = clamp(alcohol, -99, +99)；写回 drink[+0x58]；Σ 累加进 r13d（回合醉意增量）
+```
+
+**客观语义**：效果链是**最大值聚合**（未消耗杯）——多个增益效果取最强者而非叠加！🟡（`cmp eax,edi; jle skip` 序列直读，语义反直觉但汇编确凿。消耗杯路径则直接串联覆盖。）
+
+### 效果类语义（蓝图源直读 + DA 参数交叉验证 ✅）
+
+| 类 | 频次 | 精确语义 | 参数 |
+|---|---|---|---|
+| OffsetAlcoholResult | 8 | 变换结果 ±value（恶魔之肝 -1..-4 减醉意；烂醉 +1..+4 增醉意） | `Value` int ✅ |
+| ReduceAlcoholResultRandom | 3 | randomPercent% 概率减免（双杯双饮 10/25%） | `RandomPercent` ✅🟡 |
+| MultiplyGlassAlcohol (GA) | 4 | 玻璃上 `DrinkData.Alcohol ×= MultiplyValue`（MultiplyValue=AbilityLevel=技能 rank），**改的是杯底数不是变换器** | ✅ 蓝图源直读 |
+| SelectGlass_MultiplyAlcohol (GA) | 4 | 选中杯 `EffectToDrink.Multiplier = 杯原Multiplier × AbilityLevel`+翻开演出 | ✅ 蓝图源直读 |
+| MultiplyCoin (GA) | — | 激活时 `CoinGainedMultiplier ×= level`、`CoinUsedMultiplier = level`；结束时**除回去**复原 ✅ 对称乘除模式 | ✅ |
+| SelectGlass_CheckGlassAlcohol | 4 | 辨认杯种类（纯信息，不变换） | 无参数 ✅ |
+| SelectGlassTwice/Fam | 4+4 | 选两杯（流程类，不变换） | ✅ |
+| RemoveGlass | 4 | GlassPlacementHandler.RemoveGlassFromBoard 直移杯 | ✅ |
+| ChangeDrink_CoinFlip | 4 | 硬币翻转换酒（DrinkTransform 规则） | ✅🟡 |
+| FixGlassAlchool | — | `Alcohol = FixAlchoolValue` 定值覆盖（存档原值数组） | ✅ |
+| AddDrawCard | 6 | randomPercent% 概率把 additionalSkillItemDataAssets 加进抽卡池 | ✅ |
+| AddAlcoholToPlayer/AddAlcoholMax | 4+4 | 直接改 drinkerStatus 醉意/上限（冷静 -8/-10、-3..-1）——**不走 Transform 链，直接写字段** | `Value` ✅ |
+| GiveDeltaAlcohol | 4 | 把醉意差值转移给对方（呕吐之吻）🟡 | — |
+| ClearCards/ChangeOtherCardRandom | 4+4 | 手牌操作（replacementSkillItems 替换池） | ✅ |
+
+### "Multiplier 消费"真相 ✅
+
+`EffectToDrink.Multiplier`（glass 结构体字段，BCS_GlassEffectToDrink native struct）**不由 Drink() 的 Transform 链消费**——它在 GA 蓝图层直接乘进 `DrinkData.Alcohol`（MultiplyGlassAlcohol 蓝图源：`Multiply_IntInt(DrinkData.Alcohol, MultiplyValue)` 然后写回 `DrinkData.Alcohol`）。即：**倍率在杯数据落桌时 already baked 进 alcohol int，Drink() 读到的就是乘后值**。native 侧不存在"乘倍率"的浮点逻辑——全部是 int 变换。✅（这也解释了为什么 Drink() 1130 行汇编里完全没有 mulss 作用于醉意。）
+
+### TP 累加补充（✅ 完整闭环）
+
+```
+0x4da7270：取 drinker 的 class 判定（0x4ce99e0 IsA），按 PLAYER_ALCOHOL_TOTAL/FAM_ALCOHOL_TOTAL
+  （宽字符串 0x1479355d8/0x147935608 直读）分发 → 0x4e02960 加进对应统计器 [+0x258]（int 溢出 clamp INT_MAX，脏标志 +0x41a 广播）
+0x4da70a0：成就/统计并行路径（0x4dd70f0 遍历账本记录 +0x18 状态字节，0/2 两态；byte=2 且计数>0 时清零记账）
+——🟡 账本语义疑为"按酒统计成就进度"（GetDrunkTotalXP 类），不影响主流程
+```
+
+## 30. 第四轮卡点与未解（最终）
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| TP 加倍 | ❌→✅裁决 | **机制不存在**——任务前提推翻；TP 全链纯整数加法，满 3 清零换卡 |
+| NegaPulse MinAlcohol 字段解析 | 🟡 | uexp 前缀 int 区 12 字节未完全 parse；触发门"启用+alcoholSum≥阈值"形状 ✅ |
+| 效果 Transform 的 FName | 🟡 | 统一入口 ✅，但具体函数名未能从 FName 池解码（不影响移植——蓝图效果类按语义表实现即可） |
+| 最大值聚合 vs 直觉叠加 | 🟡 | 汇编确凿但建议实机验证一次（双增益场景） |
+| 双倍规则 tag 归属 | 🟡 | 蓝图层 HasMatchingGameplayTag，tag 内容被 disasm 抹成空 struct（BytecodeDumper 局限） |
+| NegaPulse track 三个材质参数名 | 🟡 | FName 常量非字符串，美术层移植时按 M_PP_NegaPulse 材质球直读更快 |
+
+## 31. 复现指南（第四轮增补）
+
+```
+cd E:\游戏移植\酒鬼\reverse
+NORET=1 node disasm_raw.js <名> <rva> <len>   # 本轮新增证据：raw_NegaPulse_full/NegaHelper/NegaGate/
+                                             # raw_ArmImpl/PlayImpl/TickScan/PerDrinkAlcohol/EffectXform/
+                  
