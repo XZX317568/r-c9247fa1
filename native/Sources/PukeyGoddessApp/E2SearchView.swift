@@ -321,6 +321,7 @@ struct E2SearchView: View {
         case .stool: return "🪑"
         case .famroomDocuments: return "📜"
         case .famroomExit: return "🚪"
+        case .famroomDoor: return "🚪" // 梵房间门（吧台侧 —— 闭门期三择入口）
         case .flavor: return "🔍"
         }
     }
